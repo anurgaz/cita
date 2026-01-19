@@ -1,0 +1,98 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id         String    @id @default(uuid())
+  email      String    @unique
+  password   String
+  name       String?
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Business {
+  id          String    @id @default(uuid())
+  slug        String    @unique // номер телефона как slug, например "77771234567"
+  name        String
+  description String?
+  phone       String
+  email       String
+  address     String
+  admins      Admin[]
+  services    Service[]
+  masters     Master[]
+  bookings    Booking[]
+  schedules   Schedule[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  name        String
+  duration    Int       // в минутах
+  price       Float
+  description String?
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  bookings    Booking[]
+  masters     Master[]  @relation("MasterServices")
+}
+
+model Master {
+  id         String    @id @default(uuid())
+  name       String
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  bookings   Booking[]
+  services   Service[] @relation("MasterServices")
+}
+
+model Booking {
+  id         String   @id @default(uuid())
+  firstName  String
+  phone      String
+  notes      String?
+  date       DateTime
+  time       String
+  status     String   @default("pending") // pending, confirmed, cancelled, completed
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id])
+
+  masterId String
+  master   Master @relation(fields: [masterId], references: [id])
+}
+
+model Schedule {
+  id         String   @id @default(uuid())
+  dayOfWeek  Int      // 0-6 (0 = воскресенье, 1 = понедельник, ...)
+  startTime  String   // формат "09:00"
+  endTime    String   // формат "18:00"
+  isActive   Boolean  @default(true)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([businessId, dayOfWeek])
+}
+
