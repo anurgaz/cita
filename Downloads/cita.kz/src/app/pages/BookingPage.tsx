@@ -5,6 +5,7 @@ import { AppFooter } from '@/app/components/AppFooter';
 import { MasterServiceStep } from '@/app/components/MasterServiceStep';
 import { DateTimeStep } from '@/app/components/DateTimeStep';
 import { ConfirmationStep } from '@/app/components/ConfirmationStep';
+import { publicAPI } from '@/services/api';
 
 interface Service {
     id: string;
@@ -13,8 +14,15 @@ interface Service {
     price: number;
 }
 
+interface Master {
+    id: string;
+    name: string;
+    services?: Service[];
+}
+
 interface MasterServiceData {
     master: string;
+    masterId: string;
     service: Service;
 }
 
@@ -35,16 +43,38 @@ export function BookingPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [businessName, setBusinessName] = useState<string>('');
+    const [masters, setMasters] = useState<Master[]>([]);
+    const [services, setServices] = useState<Service[]>([]);
 
     useEffect(() => {
-        // Здесь мы будем загружать данные бизнеса по slug
-        // api.getBusinessBySlug(slug).then(...)
-        console.log('Loading business:', slug);
-        // Имитация загрузки
-        setTimeout(() => {
-            setBusinessName(`Салон ${slug}`);
-            setLoading(false);
-        }, 1000);
+        const loadBusinessData = async () => {
+            if (!slug) {
+                setError('Неверная ссылка');
+                setLoading(false);
+                return;
+            }
+
+            try {
+                // Fetch all data in parallel
+                const [businessData, mastersData, servicesData] = await Promise.all([
+                    publicAPI.getBusinessBySlug(slug),
+                    publicAPI.getMastersBySlug(slug),
+                    publicAPI.getServicesBySlug(slug),
+                ]);
+
+                setBusinessName(businessData.name || `Салон ${slug}`);
+                setMasters(mastersData || []);
+                setServices(servicesData || []);
+                setError(null);
+            } catch (err) {
+                console.error('Error loading business data:', err);
+                setError('Бизнес не найден или временно недоступен');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadBusinessData();
     }, [slug]);
 
     const handleMasterServiceNext = (data: MasterServiceData) => {
@@ -58,14 +88,26 @@ export function BookingPage() {
     };
 
     const handleConfirm = async () => {
+        if (!slug || !masterServiceData || !dateTimeContactData) {
+            alert('Не все данные заполнены');
+            return;
+        }
+
         try {
-            // Здесь будет вызов API для создания бронирования
-            // await api.createBooking(slug, ...)
+            await publicAPI.createBooking(slug, {
+                serviceId: masterServiceData.service.id,
+                masterId: masterServiceData.masterId === 'any' ? undefined : masterServiceData.masterId,
+                date: dateTimeContactData.date.toISOString().split('T')[0],
+                time: dateTimeContactData.time,
+                firstName: dateTimeContactData.firstName,
+                phone: dateTimeContactData.phone,
+                notes: dateTimeContactData.notes,
+            });
 
             setIsBookingConfirmed(true);
-            alert('Запись подтверждена! Вам отправлено уведомление в WhatsApp.');
         } catch (err) {
-            alert('Ошибка при создании записи');
+            const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
+            alert(errorMessage);
         }
     };
 
@@ -112,6 +154,8 @@ export function BookingPage() {
                             <MasterServiceStep
                                 onNext={handleMasterServiceNext}
                                 initialData={masterServiceData || undefined}
+                                masters={masters}
+                                services={services}
                             />
                         )}
                         {currentStep === 2 && (
