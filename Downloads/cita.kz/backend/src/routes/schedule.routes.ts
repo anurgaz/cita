@@ -62,8 +62,20 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
         }
 
         const data = scheduleSchema.parse(req.body);
+        const scheduleId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that schedule belongs to this business
+        const existing = await prisma.schedule.findFirst({
+            where: { id: scheduleId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Schedule not found' });
+        }
+
         const schedule = await prisma.schedule.update({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: scheduleId },
             data,
         });
 

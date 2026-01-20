@@ -90,9 +90,20 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
         }
 
         const { name, serviceIds } = masterSchema.parse(req.body);
+        const masterId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that master belongs to this business
+        const existing = await prisma.master.findFirst({
+            where: { id: masterId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Master not found' });
+        }
 
         const master = await prisma.master.update({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: masterId },
             data: {
                 name,
                 services: serviceIds ? { set: serviceIds.map((id) => ({ id })) } : undefined,
@@ -117,8 +128,20 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(400).json({ error: 'No business associated' });
         }
 
+        const masterId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that master belongs to this business
+        const existing = await prisma.master.findFirst({
+            where: { id: masterId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Master not found' });
+        }
+
         await prisma.master.delete({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: masterId },
         });
 
         res.status(204).send();

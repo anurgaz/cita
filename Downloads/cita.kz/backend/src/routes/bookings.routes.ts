@@ -1,4 +1,3 @@
-/// <reference path="./telegram-service.d.ts" />
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { z } from 'zod';
@@ -57,7 +56,11 @@ router.get('/business/:slug/slots', async (req, res) => {
             },
             select: {
                 time: true,
-                duration: true // Optionally use duration to block multiple slots
+                service: {
+                    select: {
+                        duration: true
+                    }
+                }
             }
         });
 
@@ -86,7 +89,7 @@ router.get('/business/:slug/slots', async (req, res) => {
         const busySlotsSet = new Set<string>();
 
         bookings.forEach(booking => {
-            const bookingSlots = generateBusySlots(booking.time, booking.duration);
+            const bookingSlots = generateBusySlots(booking.time, booking.service.duration);
             bookingSlots.forEach(slot => busySlotsSet.add(slot));
         });
 
@@ -133,11 +136,10 @@ router.post('/business/:slug', async (req, res) => {
             businessName: business.name,
             serviceName: booking.service.name,
             masterName: booking.master.name,
-            date: booking.date.toLocaleDateString('ru-RU'),
+            date: booking.date,
             time: booking.time,
             price: booking.service.price,
             address: business.address,
-            notes: data.notes
         };
 
         // 1. WhatsApp Notifications (Twilio)
@@ -186,9 +188,20 @@ router.patch('/:id', authenticateToken, async (req: AuthRequest, res) => {
         }
 
         const { status } = updateBookingSchema.parse(req.body);
+        const bookingId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that booking belongs to this business
+        const existing = await prisma.booking.findFirst({
+            where: { id: bookingId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
 
         const booking = await prisma.booking.update({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: bookingId },
             data: { status },
             include: { service: true, master: true },
         });
@@ -210,8 +223,20 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(400).json({ error: 'No business associated' });
         }
 
+        const bookingId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that booking belongs to this business
+        const existing = await prisma.booking.findFirst({
+            where: { id: bookingId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
         await prisma.booking.delete({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: bookingId },
         });
 
         res.status(204).send();
