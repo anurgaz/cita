@@ -26,28 +26,14 @@ interface MasterServiceStepProps {
   services?: Service[];
 }
 
-// Fallback mock data if no API data provided
-const defaultMasters: Master[] = [
-  { id: "marat", name: "Марат" },
-  { id: "lesha", name: "Леша" },
-  { id: "sayan", name: "Саян" },
-];
-
-const defaultServices: Service[] = [
-  { id: "s1", name: "Стрижка коротких волос", duration: 20, price: 2000 },
-  { id: "s2", name: "Стрижка длинных волос +7см", duration: 40, price: 3500 },
-  { id: "s3", name: "Бритье", duration: 20, price: 2500 },
-  { id: "s4", name: "Детская стрижка до 12 лет", duration: 30, price: 1500 },
-];
-
 export function MasterServiceStep({
   onNext,
   initialData,
-  masters: propMasters,
-  services: propServices,
+  masters: propMasters = [],
+  services: propServices = [],
 }: MasterServiceStepProps) {
-  const masters = propMasters && propMasters.length > 0 ? propMasters : defaultMasters;
-  const allServices = propServices && propServices.length > 0 ? propServices : defaultServices;
+  const masters = propMasters;
+  const allServices = propServices;
 
   const [selectedMasterId, setSelectedMasterId] = useState<string>(
     initialData?.masterId || "",
