@@ -119,6 +119,7 @@ export function BookingPage() {
                                 onNext={handleDateTimeContactNext}
                                 initialData={dateTimeContactData || undefined}
                                 onBack={handleBack}
+                                serviceDuration={masterServiceData?.service.duration || 30}
                             />
                         )}
                         {currentStep === 3 && masterServiceData && dateTimeContactData && (

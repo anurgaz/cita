@@ -23,9 +23,14 @@ export function MultiViewCalendar({
   showViewToggle = true,
   bookings = [],
 }: MultiViewCalendarProps) {
-  const [currentViewMode, setCurrentViewMode] = useState(viewMode);
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
+
+  // Update month/year view when selectedDate changes (external sync)
+  useState(() => {
+    setCurrentMonth(selectedDate.getMonth());
+    setCurrentYear(selectedDate.getFullYear());
+  });
 
   const monthNames = [
     'Январь',
@@ -101,7 +106,10 @@ export function MultiViewCalendar({
   };
 
   const getBookingsForDate = (date: Date) => {
-    return bookings.filter((booking) => isSameDay(booking.date, date));
+    return bookings.filter((booking) => {
+      const bDate = new Date(booking.date);
+      return isSameDay(bDate, date);
+    });
   };
 
   const renderMonthView = () => {
@@ -123,23 +131,21 @@ export function MultiViewCalendar({
         <button
           key={day}
           onClick={() => onDateSelect(date)}
-          className={`aspect-square flex flex-col items-center justify-center rounded-lg transition-colors relative ${
-            isSelected
-              ? 'bg-[#ff3131] text-white'
-              : isCurrentDay
+          className={`aspect-square flex flex-col items-center justify-center rounded-lg transition-colors relative p-1 ${isSelected
+            ? 'bg-[#ff3131] text-white'
+            : isCurrentDay
               ? 'bg-red-100 text-[#ff3131] font-medium'
               : 'hover:bg-gray-100'
-          }`}
+            }`}
         >
-          <span>{day}</span>
+          <span className="text-sm">{day}</span>
           {dayBookings.length > 0 && (
-            <div className="absolute bottom-1 flex gap-0.5">
+            <div className="flex gap-0.5 mt-1">
               {dayBookings.slice(0, 3).map((_, index) => (
                 <div
                   key={index}
-                  className={`w-1 h-1 rounded-full ${
-                    isSelected ? 'bg-white' : 'bg-[#ff3131]'
-                  }`}
+                  className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-[#ff3131]'
+                    }`}
                 />
               ))}
             </div>
@@ -167,14 +173,14 @@ export function MultiViewCalendar({
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-2 mb-2">
+        <div className="grid grid-cols-7 gap-1 mb-2">
           {dayNames.map((name) => (
-            <div key={name} className="text-center text-sm text-gray-500 font-medium">
+            <div key={name} className="text-center text-xs text-gray-500 font-medium">
               {name}
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-2">{days}</div>
+        <div className="grid grid-cols-7 gap-1">{days}</div>
       </div>
     );
   };
@@ -192,10 +198,9 @@ export function MultiViewCalendar({
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h3 className="font-semibold text-lg">
+          <h3 className="font-semibold text-lg text-center flex-1">
             {selectedDate.toLocaleDateString('ru-RU', {
               weekday: 'long',
-              year: 'numeric',
               month: 'long',
               day: 'numeric',
             })}
@@ -209,11 +214,11 @@ export function MultiViewCalendar({
         </div>
         <div className="max-h-[600px] overflow-y-auto">
           {hours.map((hour) => (
-            <div key={hour} className="flex border-b border-gray-100">
-              <div className="w-20 p-4 text-sm text-gray-500 font-medium">
+            <div key={hour} className="flex border-b border-gray-100 last:border-0">
+              <div className="w-16 p-4 text-xs text-gray-500 font-medium">
                 {hour}:00
               </div>
-              <div className="flex-1 p-2 min-h-[60px]">
+              <div className="flex-1 p-2 min-h-[70px] bg-gray-50/30">
                 {dayBookings
                   .filter((booking) => {
                     const bookingHour = parseInt(booking.time.split(':')[0]);
@@ -222,13 +227,13 @@ export function MultiViewCalendar({
                   .map((booking) => (
                     <div
                       key={booking.id}
-                      className="bg-red-50 border border-red-200 rounded-lg p-2 mb-2"
+                      className="bg-white border-l-4 border-l-[#ff3131] shadow-sm rounded-r-lg p-2 mb-2"
                     >
-                      <div className="font-medium text-sm">{booking.clientName}</div>
+                      <div className="font-semibold text-sm">{booking.clientName}</div>
                       <div className="text-xs text-gray-600">
-                        {booking.time} - {booking.service}
+                        {booking.time} • {booking.service}
                       </div>
-                      <div className="text-xs text-gray-500">{booking.master}</div>
+                      <div className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{booking.master}</div>
                     </div>
                   ))}
               </div>
@@ -241,31 +246,7 @@ export function MultiViewCalendar({
 
   return (
     <div className="space-y-4">
-      {showViewToggle && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => setCurrentViewMode('day')}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm ${
-              currentViewMode === 'day'
-                ? 'bg-[#ff3131] text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            День
-          </button>
-          <button
-            onClick={() => setCurrentViewMode('month')}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm ${
-              currentViewMode === 'month'
-                ? 'bg-[#ff3131] text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            Месяц
-          </button>
-        </div>
-      )}
-      {currentViewMode === 'month' ? renderMonthView() : renderDayView()}
+      {viewMode === 'month' ? renderMonthView() : renderDayView()}
     </div>
   );
 }

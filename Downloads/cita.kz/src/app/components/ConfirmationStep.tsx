@@ -145,14 +145,62 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
       {/* Additional Actions */}
       <div className="max-w-4xl mx-auto mt-6 flex flex-wrap gap-3 justify-center">
         <button
-          onClick={() => alert('Функция напоминания в Telegram будет добавлена')}
+          onClick={() => {
+            const message = encodeURIComponent(
+              `🔔 *Напоминание о записи*\n\n` +
+              `✂️ Услуга: ${masterData.service.name}\n` +
+              `👨‍💼 Мастер: ${masterNames[masterData.master]}\n` +
+              `📅 Дата: ${formatDate(dateTimeData.date)}\n` +
+              `🕐 Время: ${dateTimeData.time}\n` +
+              `💰 Стоимость: ${masterData.service.price} ₸\n\n` +
+              `📍 Адрес: Салон красоты`
+            );
+            // Используем tg://msg_url или https://t.me/share/url
+            // Для отправки "самому себе" (Saved Messages) лучший способ - это share link, который пользователь может переслать в Saved Messages.
+            // Или прямой линк на бота, который эхом вернет сообщение?
+            // Самый надежный universal способ - t.me/share со ссылкой.
+            // Но пользователь просит "в Saved Message". 
+            // К сожалению, нет deeplink прямо в Saved Messages.
+            // Но стандартный share диалог позволяет выбрать "Saved Messages".
+            window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
+          }}
           className="flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm"
         >
           <img src={telegramLogo} alt="Telegram" className="w-4 h-4" />
           Поставить напоминание в Telegram
         </button>
         <button
-          onClick={() => alert('Функция добавления в Google Calendar будет добавлена')}
+          onClick={() => {
+            const dateStr = dateTimeData.date.toISOString().split('T')[0];
+            const [hours, minutes] = dateTimeData.time.split(':').map(Number);
+
+            const startDate = new Date(dateTimeData.date);
+            startDate.setHours(hours, minutes, 0, 0);
+
+            const endDate = new Date(startDate.getTime() + masterData.service.duration * 60000); // duration in minutes to ms
+
+            // Helper to format date as YYYYMMDDTHHMMSS
+            const formatForCalendar = (date: Date) => {
+              return date.toISOString().replace(/-|:|\.\d+/g, '');
+            };
+
+            const startStr = formatForCalendar(startDate);
+            const endStr = formatForCalendar(endDate);
+
+            const title = encodeURIComponent(`Запись: ${masterData.service.name} - ${masterNames[masterData.master]}`);
+            const details = encodeURIComponent(
+              `Услуга: ${masterData.service.name}\n` +
+              `Мастер: ${masterNames[masterData.master]}\n` +
+              `Стоимость: ${masterData.service.price} ₸\n` +
+              `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})\n\n` +
+              `Создано через Cita.kz`
+            );
+            const location = encodeURIComponent('Салон красоты'); // Можно прокинуть реальный адрес
+
+            const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
+
+            window.open(url, '_blank');
+          }}
           className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:border-[#4285F4] hover:text-[#4285F4] transition-colors text-sm"
         >
           <img src={googleCalendarLogo} alt="Google Calendar" className="w-4 h-4" />
