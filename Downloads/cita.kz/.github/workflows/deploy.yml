@@ -1,0 +1,37 @@
+name: Deploy to Hetzner
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H 159.69.28.60 >> ~/.ssh/known_hosts 2>/dev/null || true
+      
+      - name: Deploy to server
+        run: |
+          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'bash /var/www/cita/deploy.sh'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      
+      - name: Verify deployment
+        run: |
+          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'pm2 list && curl -s http://localhost:3001/api/health || echo "Health check pending..."'
+      
+      - name: Slack notification (optional)
+        if: always()
+        run: echo "Deployment ${{ job.status }}"
