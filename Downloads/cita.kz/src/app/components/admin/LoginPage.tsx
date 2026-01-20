@@ -1,37 +1,56 @@
 import { useState } from "react";
-import { LogIn, X, Mail } from "lucide-react";
+import { LogIn, X, Phone, Loader2 } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
+import { authAPI } from "@/services/api";
 
 interface LoginPageProps {
   onLogin: () => void;
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPasswordRecovery, setShowPasswordRecovery] =
-    useState(false);
-  const [recoveryEmail, setRecoveryEmail] = useState("");
-  const [showSuccessMessage, setShowSuccessMessage] =
-    useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [showPasswordRecovery, setShowPasswordRecovery] = useState(false);
+  const [recoveryPhone, setRecoveryPhone] = useState("");
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [recoveryError, setRecoveryError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simple mock authentication
-    if (username && password) {
+    setError("");
+    setLoading(true);
+
+    try {
+      await authAPI.login(email, password);
       onLogin();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ошибка входа");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handlePasswordRecovery = (e: React.FormEvent) => {
+  const handlePasswordRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (recoveryEmail) {
+    setRecoveryError("");
+    setRecoveryLoading(true);
+
+    try {
+      await authAPI.resetPassword(recoveryPhone);
       setShowSuccessMessage(true);
       setTimeout(() => {
         setShowPasswordRecovery(false);
         setShowSuccessMessage(false);
-        setRecoveryEmail("");
+        setRecoveryPhone("");
       }, 3000);
+    } catch (err) {
+      setRecoveryError(err instanceof Error ? err.message : "Ошибка отправки");
+    } finally {
+      setRecoveryLoading(false);
     }
   };
 
@@ -53,13 +72,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
-            <label className="block text-sm mb-2">Логин</label>
+            <label className="block text-sm mb-2">Email</label>
             <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-              placeholder="jonedoe"
+              placeholder="email@example.com"
+              required
             />
           </div>
 
@@ -71,8 +91,16 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
               placeholder="••••••"
+              required
+              minLength={6}
             />
           </div>
+
+          {error && (
+            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
 
           <div className="flex items-center justify-between mb-6">
             <button
@@ -84,9 +112,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             </button>
             <button
               type="submit"
-              className="bg-[#ff3131] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center gap-2"
+              disabled={loading}
+              className="bg-[#ff3131] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center gap-2 disabled:opacity-50"
             >
-              <LogIn className="w-4 h-4" />
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LogIn className="w-4 h-4" />
+              )}
               ВОЙТИ
             </button>
           </div>
@@ -113,38 +146,43 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <>
                 <div className="mb-6">
                   <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mb-4">
-                    <Mail className="w-7 h-7 text-[#ff3131]" />
+                    <Phone className="w-7 h-7 text-[#ff3131]" />
                   </div>
                   <h2 className="text-2xl font-semibold mb-2">
                     Восстановление пароля
                   </h2>
                   <p className="text-sm text-gray-600">
-                    Введите ваш email, и мы отправим новый
-                    пароль
+                    Введите номер телефона, и мы отправим новый пароль через WhatsApp
                   </p>
                 </div>
 
                 <form onSubmit={handlePasswordRecovery}>
                   <div className="mb-6">
                     <label className="block text-sm mb-2 font-medium">
-                      Email
+                      Номер телефона
                     </label>
                     <input
-                      type="email"
-                      value={recoveryEmail}
-                      onChange={(e) =>
-                        setRecoveryEmail(e.target.value)
-                      }
+                      type="tel"
+                      value={recoveryPhone}
+                      onChange={(e) => setRecoveryPhone(e.target.value)}
                       className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                      placeholder="example@example.com"
+                      placeholder="+7 777 123 4567"
                       required
                     />
                   </div>
 
+                  {recoveryError && (
+                    <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+                      {recoveryError}
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full bg-[#ff3131] text-white py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors"
+                    disabled={recoveryLoading}
+                    className="w-full bg-[#ff3131] text-white py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
+                    {recoveryLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                     Отправить новый пароль
                   </button>
                 </form>
@@ -170,14 +208,11 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   Пароль отправлен!
                 </h3>
                 <p className="text-gray-600">
-                  Новый пароль отправлен на ваш email:
+                  Новый пароль отправлен в WhatsApp на номер:
                   <br />
                   <span className="font-medium text-gray-800">
-                    {recoveryEmail}
+                    {recoveryPhone}
                   </span>
-                </p>
-                <p className="text-sm text-gray-500 mt-4">
-                  Проверьте папку "Спам", если письмо не пришло
                 </p>
               </div>
             )}

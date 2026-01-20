@@ -9,7 +9,9 @@ import {
   Users,
   Calendar,
   FileText,
+  Loader2,
 } from "lucide-react";
+import { authAPI } from "@/services/api";
 
 interface Service {
   id: string;
@@ -155,6 +157,9 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
 
   // Success state
   const [showSuccess, setShowSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [bookingSlug, setBookingSlug] = useState<string | null>(null);
 
   const addService = () => {
     const newService: Service = {
@@ -299,29 +304,71 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
     });
   };
 
-  const handleSave = () => {
-    // Save configuration to localStorage or backend
-    const config = {
-      business: {
-        businessName,
-        businessDescription,
-        businessAddress,
-        businessPhone,
-        businessEmail,
+  const handleSave = async () => {
+    // Validate required fields
+    if (!businessName.trim()) {
+      setError("Введите название заведения");
+      setActiveTab("business");
+      return;
+    }
+    if (!businessPhone.trim()) {
+      setError("Введите номер телефона");
+      setActiveTab("business");
+      return;
+    }
+    if (!businessEmail.trim()) {
+      setError("Введите email");
+      setActiveTab("business");
+      return;
+    }
+    if (!password) {
+      setError("Введите пароль");
+      setActiveTab("business");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Пароли не совпадают");
+      setActiveTab("business");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Пароль должен содержать минимум 6 символов");
+      setActiveTab("business");
+      return;
+    }
+
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await authAPI.register({
+        email: businessEmail,
         password,
-        confirmPassword,
-      },
-      services,
-      masters,
-      workingHours,
-      useIndividualSchedules,
-      masterSchedules,
-    };
-    localStorage.setItem(
-      "providerConfig",
-      JSON.stringify(config),
-    );
-    setShowSuccess(true);
+        name: businessName,
+        phone: businessPhone,
+        businessName,
+      });
+
+      // Store the booking slug from response
+      setBookingSlug(response.bookingUrl || formatPhoneForUrl(businessPhone));
+
+      // Save additional config to localStorage for later use in admin panel
+      const config = {
+        services,
+        masters,
+        workingHours,
+        useIndividualSchedules,
+        masterSchedules,
+      };
+      localStorage.setItem("providerConfig", JSON.stringify(config));
+
+      setShowSuccess(true);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Ошибка при регистрации";
+      setError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const formatPhoneForUrl = (phone: string) => {
@@ -373,8 +420,7 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                 <div className="flex items-center justify-center gap-2 mb-4">
                   <span className="text-2xl font-bold text-[#ff3131]">
                     cita.kz/
-                    {formatPhoneForUrl(businessPhone) ||
-                      "ваш-номер-телефона"}
+                    {bookingSlug || formatPhoneForUrl(businessPhone) || "ваш-номер-телефона"}
                   </span>
                 </div>
                 <p className="text-sm text-gray-500">
@@ -446,6 +492,13 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
             <X className="w-6 h-6" />
           </button>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="mx-8 mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-700 text-sm">{error}</p>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="bg-gray-50 border-b border-gray-200 px-8 py-4">
@@ -1376,16 +1429,27 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
         <div className="bg-gray-50 px-8 py-4 border-t border-gray-200 flex items-center justify-end gap-4">
           <button
             onClick={onClose}
-            className="px-6 py-2 text-gray-700 hover:bg-gray-200 rounded-lg transition-colors"
+            disabled={isLoading}
+            className="px-6 py-2 text-gray-700 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50"
           >
             Отмена
           </button>
           <button
             onClick={handleSave}
-            className="flex items-center gap-2 px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors"
+            disabled={isLoading}
+            className="flex items-center gap-2 px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50"
           >
-            <Save className="w-4 h-4" />
-            <span>Сохранить</span>
+            {isLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Регистрация...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" />
+                <span>Сохранить</span>
+              </>
+            )}
           </button>
         </div>
       </div>

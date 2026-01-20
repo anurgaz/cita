@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
+import { publicAPI } from '@/services/api';
 
 interface DateTimeStepProps {
   onNext: (data: { date: Date; time: string; firstName: string; phone: string; notes: string }) => void;
@@ -28,13 +29,11 @@ export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: D
       if (!slug) return;
       try {
         const dateStr = selectedDate.toISOString().split('T')[0];
-        const response = await fetch(`http://localhost:3001/api/bookings/business/${slug}/slots?date=${dateStr}`);
-        if (response.ok) {
-          const slots = await response.json();
-          setBusySlots(slots);
-        }
+        const slots = await publicAPI.getBusySlots(slug, dateStr);
+        setBusySlots(slots || []);
       } catch (error) {
         console.error('Error fetching slots:', error);
+        setBusySlots([]);
       }
     };
 

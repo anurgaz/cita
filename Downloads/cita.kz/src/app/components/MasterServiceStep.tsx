@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   ChevronRight,
   User,
@@ -13,116 +13,64 @@ interface Service {
   price: number;
 }
 
-interface MasterServiceStepProps {
-  onNext: (data: { master: string; service: Service }) => void;
-  initialData?: { master?: string; service?: Service };
+interface Master {
+  id: string;
+  name: string;
+  services?: Service[];
 }
 
-const masters = [
-  { id: "marat", name: "Марат" },
-  { id: "lesha", name: "Леша" },
-  { id: "sayan", name: "Саян" },
-  { id: "any", name: "Бәрібір" },
-];
-
-const servicesMap: Record<string, Service[]> = {
-  marat: [
-    {
-      id: "s1",
-      name: "Стрижка коротких волос",
-      duration: 20,
-      price: 2000,
-    },
-    {
-      id: "s2",
-      name: "Стрижка длинных волос +7см",
-      duration: 40,
-      price: 3500,
-    },
-    { id: "s3", name: "Бритье", duration: 20, price: 2500 },
-  ],
-  lesha: [
-    {
-      id: "s1",
-      name: "Стрижка коротких волос",
-      duration: 20,
-      price: 2000,
-    },
-    { id: "s3", name: "Бритье", duration: 20, price: 2500 },
-    {
-      id: "s4",
-      name: "Детская стрижка до 12 лет",
-      duration: 30,
-      price: 1500,
-    },
-  ],
-  sayan: [
-    {
-      id: "s2",
-      name: "Стрижка длинных волос +7см",
-      duration: 40,
-      price: 3500,
-    },
-    { id: "s3", name: "Бритье", duration: 20, price: 2500 },
-    {
-      id: "s4",
-      name: "Детская стрижка до 12 лет",
-      duration: 30,
-      price: 1500,
-    },
-  ],
-  any: [
-    {
-      id: "s1",
-      name: "Стрижка коротких волос",
-      duration: 20,
-      price: 2000,
-    },
-    {
-      id: "s2",
-      name: "Стрижка длинных волос +7см",
-      duration: 40,
-      price: 3500,
-    },
-    { id: "s3", name: "Бритье", duration: 20, price: 2500 },
-    {
-      id: "s4",
-      name: "Детская стрижка до 12 лет",
-      duration: 30,
-      price: 1500,
-    },
-  ],
-};
+interface MasterServiceStepProps {
+  onNext: (data: { master: string; masterId: string; service: Service }) => void;
+  initialData?: { master?: string; masterId?: string; service?: Service };
+  masters?: Master[];
+  services?: Service[];
+}
 
 export function MasterServiceStep({
   onNext,
   initialData,
+  masters: propMasters = [],
+  services: propServices = [],
 }: MasterServiceStepProps) {
-  const [selectedMaster, setSelectedMaster] = useState<string>(
-    initialData?.master || "",
+  const masters = propMasters;
+  const allServices = propServices;
+
+  const [selectedMasterId, setSelectedMasterId] = useState<string>(
+    initialData?.masterId || "",
   );
   const [selectedService, setSelectedService] =
     useState<Service | null>(initialData?.service || null);
 
-  const availableServices = selectedMaster
-    ? servicesMap[selectedMaster]
-    : [];
+  // Get services available for selected master
+  const availableServices = useMemo(() => {
+    if (selectedMasterId === "any") {
+      return allServices;
+    }
+    const master = masters.find(m => m.id === selectedMasterId);
+    if (master?.services && master.services.length > 0) {
+      return master.services;
+    }
+    // If master has no specific services, show all services
+    return allServices;
+  }, [selectedMasterId, masters, allServices]);
 
   const handleMasterChange = (masterId: string) => {
-    setSelectedMaster(masterId);
+    setSelectedMasterId(masterId);
     setSelectedService(null); // Reset service when master changes
   };
 
   const handleNext = () => {
-    if (selectedMaster && selectedService) {
+    if (selectedMasterId && selectedService) {
+      const selectedMaster = masters.find(m => m.id === selectedMasterId);
       onNext({
-        master: selectedMaster,
+        master: selectedMaster?.name || selectedMasterId,
+        masterId: selectedMasterId,
         service: selectedService,
       });
     }
   };
 
-  const isValid = selectedMaster && selectedService;
+  const isValid = selectedMasterId && selectedService;
 
   return (
     <div className="flex-1 px-8 py-12">
@@ -136,12 +84,12 @@ export function MasterServiceStep({
             </h3>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {masters.slice(0, 3).map((master) => (
+            {masters.map((master) => (
               <button
                 key={master.id}
                 onClick={() => handleMasterChange(master.id)}
                 className={`p-6 rounded-xl border-2 transition-all text-center ${
-                  selectedMaster === master.id
+                  selectedMasterId === master.id
                     ? "border-[#ff3131] bg-[#ff3131] text-white shadow-lg"
                     : "border-gray-300 hover:border-[#ff3131] bg-white text-gray-700"
                 }`}
@@ -155,7 +103,7 @@ export function MasterServiceStep({
             <button
               onClick={() => handleMasterChange("any")}
               className={`p-6 rounded-xl border-2 transition-all text-center ${
-                selectedMaster === "any"
+                selectedMasterId === "any"
                   ? "border-[#ff3131] bg-[#ff3131] text-white shadow-lg"
                   : "border-dashed border-gray-400 hover:border-[#ff3131] bg-gray-50 text-gray-600"
               }`}
@@ -168,7 +116,7 @@ export function MasterServiceStep({
         </div>
 
         {/* Service Selection */}
-        {selectedMaster && (
+        {selectedMasterId && (
           <div>
             <div className="flex items-center gap-2 mb-4">
               <Scissors className="w-5 h-5 text-[#ff3131]" />
