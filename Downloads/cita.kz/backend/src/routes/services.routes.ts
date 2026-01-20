@@ -66,8 +66,13 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
         const data = serviceSchema.parse(req.body);
         const service = await prisma.service.create({
             data: {
-                ...data,
-                businessId: req.businessId,
+                name: data.name,
+                duration: data.duration,
+                price: data.price,
+                description: data.description,
+                business: {
+                    connect: { id: req.businessId }
+                }
             },
         });
 
@@ -89,8 +94,20 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
         }
 
         const data = serviceSchema.parse(req.body);
+        const serviceId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that service belongs to this business
+        const existing = await prisma.service.findFirst({
+            where: { id: serviceId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Service not found' });
+        }
+
         const service = await prisma.service.update({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: serviceId },
             data,
         });
 
@@ -111,8 +128,20 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(400).json({ error: 'No business associated' });
         }
 
+        const serviceId = req.params.id as string;
+        const businessId = req.businessId as string;
+
+        // Check that service belongs to this business
+        const existing = await prisma.service.findFirst({
+            where: { id: serviceId, businessId },
+        });
+
+        if (!existing) {
+            return res.status(404).json({ error: 'Service not found' });
+        }
+
         await prisma.service.delete({
-            where: { id: req.params.id, businessId: req.businessId },
+            where: { id: serviceId },
         });
 
         res.status(204).send();
