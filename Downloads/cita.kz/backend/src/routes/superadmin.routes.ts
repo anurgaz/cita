@@ -119,7 +119,7 @@ router.get('/businesses', authenticateSuperAdmin, async (req: SuperAdminRequest,
 
 router.get('/businesses/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
 
         const business = await prisma.business.findUnique({
             where: { id },
@@ -149,7 +149,7 @@ router.get('/businesses/:id', authenticateSuperAdmin, async (req: SuperAdminRequ
 
 router.put('/businesses/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const data = updateBusinessSchema.parse(req.body);
 
         const business = await prisma.business.update({
@@ -174,7 +174,7 @@ router.put('/businesses/:id', authenticateSuperAdmin, async (req: SuperAdminRequ
 
 router.delete('/businesses/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
 
         // Delete in order due to foreign keys
         await prisma.$transaction(async (tx) => {
@@ -266,7 +266,7 @@ router.get('/bookings', authenticateSuperAdmin, async (req: SuperAdminRequest, r
 
 router.get('/bookings/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
 
         const booking = await prisma.booking.findUnique({
             where: { id },
@@ -290,7 +290,7 @@ router.get('/bookings/:id', authenticateSuperAdmin, async (req: SuperAdminReques
 
 router.patch('/bookings/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const { status } = updateBookingSchema.parse(req.body);
 
         const booking = await prisma.booking.update({
@@ -318,7 +318,7 @@ router.patch('/bookings/:id', authenticateSuperAdmin, async (req: SuperAdminRequ
 
 router.delete('/bookings/:id', authenticateSuperAdmin, async (req: SuperAdminRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = req.params.id as string;
 
         await prisma.booking.delete({ where: { id } });
 
