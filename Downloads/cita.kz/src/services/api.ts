@@ -252,3 +252,135 @@ export const businessAPI = {
         body: JSON.stringify(data),
     }),
 };
+
+// ============================================
+// SUPER ADMIN API
+// ============================================
+
+export interface SuperAdminBusiness extends Business {
+    admins?: { id: string; email: string; name: string }[];
+    _count?: {
+        services: number;
+        masters: number;
+        bookings: number;
+    };
+    createdAt?: string;
+}
+
+export interface SuperAdminBooking extends Booking {
+    business?: { id: string; name: string; slug: string };
+    createdAt?: string;
+}
+
+export interface PaginatedResponse<T> {
+    pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+    };
+}
+
+export interface SuperAdminStats {
+    totalBusinesses: number;
+    totalBookings: number;
+    totalServices: number;
+    totalMasters: number;
+    pendingBookings: number;
+    todayBookings: number;
+}
+
+// Helper for superadmin API calls (uses separate token)
+async function superadminApiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
+    const token = localStorage.getItem('superadmin_token');
+
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers: {
+            'Content-Type': 'application/json',
+            ...(token && { Authorization: `Bearer ${token}` }),
+            ...options?.headers,
+        },
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(error.error || `HTTP ${response.status}`);
+    }
+
+    if (response.status === 204) {
+        return null as T;
+    }
+
+    return response.json();
+}
+
+export const superadminAPI = {
+    // Auth
+    login: async (email: string, password: string) => {
+        const response = await superadminApiCall<{ token: string; admin: { email: string; role: string } }>(
+            '/superadmin/login',
+            {
+                method: 'POST',
+                body: JSON.stringify({ email, password }),
+            }
+        );
+        localStorage.setItem('superadmin_token', response.token);
+        return response;
+    },
+
+    logout: () => {
+        localStorage.removeItem('superadmin_token');
+    },
+
+    isAuthenticated: () => !!localStorage.getItem('superadmin_token'),
+
+    // Stats
+    getStats: () => superadminApiCall<SuperAdminStats>('/superadmin/stats'),
+
+    // Businesses
+    getBusinesses: (params?: { page?: number; limit?: number; search?: string }) => {
+        const query = new URLSearchParams();
+        if (params?.page) query.set('page', params.page.toString());
+        if (params?.limit) query.set('limit', params.limit.toString());
+        if (params?.search) query.set('search', params.search);
+        return superadminApiCall<{ businesses: SuperAdminBusiness[] } & PaginatedResponse<SuperAdminBusiness>>(
+            `/superadmin/businesses?${query.toString()}`
+        );
+    },
+
+    getBusiness: (id: string) => superadminApiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`),
+
+    updateBusiness: (id: string, data: Partial<Business>) =>
+        superadminApiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data),
+        }),
+
+    deleteBusiness: (id: string) =>
+        superadminApiCall<void>(`/superadmin/businesses/${id}`, { method: 'DELETE' }),
+
+    // Bookings
+    getBookings: (params?: { page?: number; limit?: number; status?: string; businessId?: string; search?: string }) => {
+        const query = new URLSearchParams();
+        if (params?.page) query.set('page', params.page.toString());
+        if (params?.limit) query.set('limit', params.limit.toString());
+        if (params?.status) query.set('status', params.status);
+        if (params?.businessId) query.set('businessId', params.businessId);
+        if (params?.search) query.set('search', params.search);
+        return superadminApiCall<{ bookings: SuperAdminBooking[] } & PaginatedResponse<SuperAdminBooking>>(
+            `/superadmin/bookings?${query.toString()}`
+        );
+    },
+
+    getBooking: (id: string) => superadminApiCall<SuperAdminBooking>(`/superadmin/bookings/${id}`),
+
+    updateBookingStatus: (id: string, status: Booking['status']) =>
+        superadminApiCall<SuperAdminBooking>(`/superadmin/bookings/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status }),
+        }),
+
+    deleteBooking: (id: string) =>
+        superadminApiCall<void>(`/superadmin/bookings/${id}`, { method: 'DELETE' }),
+};

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { BookingPage } from './pages/BookingPage';
 import { AdminPage } from './pages/AdminPage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 
 export default function App() {
   return (
@@ -8,6 +9,9 @@ export default function App() {
       <Routes>
         {/* Главная страница - вход для админов/провайдеров */}
         <Route path="/" element={<AdminPage />} />
+
+        {/* Super Admin панель */}
+        <Route path="/superadmin" element={<SuperAdminPage />} />
 
         {/* Страница записи для клиентов конкретного бизнеса */}
         <Route path="/:slug" element={<BookingPage />} />
