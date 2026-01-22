@@ -10,6 +10,9 @@ export default function App() {
         {/* Главная страница - вход для админов/провайдеров */}
         <Route path="/" element={<AdminPage />} />
 
+        {/* Альтернативный путь для админ-панели */}
+        <Route path="/admin" element={<AdminPage />} />
+
         {/* Super Admin панель */}
         <Route path="/superadmin" element={<SuperAdminPage />} />
 
