@@ -27,11 +27,26 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     const [showMasterModal, setShowMasterModal] = useState(false);
 
     // Form states
-    const [serviceForm, setServiceForm] = useState({ name: '', duration: 30, price: 0, description: '' });
+    const [serviceForm, setServiceForm] = useState({ name: '', duration: '' as string | number, price: '' as string | number, description: '' });
     const [masterForm, setMasterForm] = useState({ name: '', serviceIds: [] as string[] });
-    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '' });
+    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '', telegramChatId: '' });
 
-    const dayNames = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+    // Per-master schedule states
+    const [selectedMasterForSchedule, setSelectedMasterForSchedule] = useState<string | null>(null);
+    const [masterSchedules, setMasterSchedules] = useState<Schedule[]>([]);
+    const [loadingMasterSchedule, setLoadingMasterSchedule] = useState(false);
+
+    // Days of week - Monday first, Sunday last (Russian standard)
+    const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+    const dayNames: Record<number, string> = {
+        0: 'Воскресенье',
+        1: 'Понедельник',
+        2: 'Вторник',
+        3: 'Среда',
+        4: 'Четверг',
+        5: 'Пятница',
+        6: 'Суббота',
+    };
 
     useEffect(() => {
         loadData();
@@ -57,6 +72,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 email: businessData.email || '',
                 address: businessData.address || '',
                 description: businessData.description || '',
+                telegramChatId: businessData.telegramChatId || '',
             });
         } catch (err) {
             setError('Ошибка загрузки данных');
@@ -69,15 +85,21 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     // Service handlers
     const handleSaveService = async () => {
         try {
+            const data = {
+                name: serviceForm.name,
+                duration: Number(serviceForm.duration) || 30,
+                price: Number(serviceForm.price) || 0,
+                description: serviceForm.description,
+            };
             if (editingService) {
-                await servicesAPI.update(editingService.id, serviceForm);
+                await servicesAPI.update(editingService.id, data);
             } else {
-                await servicesAPI.create(serviceForm);
+                await servicesAPI.create(data);
             }
             await loadData();
             setShowServiceModal(false);
             setEditingService(null);
-            setServiceForm({ name: '', duration: 30, price: 0, description: '' });
+            setServiceForm({ name: '', duration: '', price: '', description: '' });
         } catch (err) {
             setError('Ошибка сохранения услуги');
         }
@@ -166,6 +188,63 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         }
     };
 
+    // Master schedule handlers
+    const loadMasterSchedule = async (masterId: string | null) => {
+        setSelectedMasterForSchedule(masterId);
+        if (!masterId) {
+            setMasterSchedules([]);
+            return;
+        }
+
+        setLoadingMasterSchedule(true);
+        try {
+            const schedule = await scheduleAPI.getMasterSchedule(masterId);
+            setMasterSchedules(schedule);
+        } catch (err) {
+            console.error('Error loading master schedule:', err);
+            setMasterSchedules([]);
+        } finally {
+            setLoadingMasterSchedule(false);
+        }
+    };
+
+    const handleCreateMasterSchedule = async (masterId: string) => {
+        try {
+            const schedule = await scheduleAPI.createMasterSchedule(masterId);
+            setMasterSchedules(schedule);
+        } catch (err) {
+            setError('Ошибка создания расписания мастера');
+        }
+    };
+
+    const handleDeleteMasterSchedule = async (masterId: string) => {
+        if (!confirm('Удалить индивидуальное расписание? Мастер будет работать по общему расписанию.')) return;
+        try {
+            await scheduleAPI.deleteMasterSchedule(masterId);
+            setMasterSchedules([]);
+        } catch (err) {
+            setError('Ошибка удаления расписания мастера');
+        }
+    };
+
+    const handleUpdateMasterSchedule = async (schedule: Schedule, updates: Partial<Schedule>) => {
+        try {
+            await scheduleAPI.update(schedule.id, {
+                dayOfWeek: schedule.dayOfWeek,
+                startTime: updates.startTime || schedule.startTime,
+                endTime: updates.endTime || schedule.endTime,
+                isActive: updates.isActive !== undefined ? updates.isActive : schedule.isActive,
+            });
+            // Reload master schedule
+            if (selectedMasterForSchedule) {
+                const updatedSchedule = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
+                setMasterSchedules(updatedSchedule);
+            }
+        } catch (err) {
+            setError('Ошибка обновления расписания');
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -236,7 +315,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                             <button
                                 onClick={() => {
                                     setEditingService(null);
-                                    setServiceForm({ name: '', duration: 30, price: 0, description: '' });
+                                    setServiceForm({ name: '', duration: '', price: '', description: '' });
                                     setShowServiceModal(true);
                                 }}
                                 className="flex items-center gap-2 px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727]"
@@ -316,44 +395,142 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
 
                 {/* Schedule Tab */}
                 {activeTab === 'schedule' && (
-                    <div className="bg-white rounded-xl shadow-lg p-6">
-                        <h2 className="text-lg font-semibold mb-4">Расписание работы</h2>
-                        <div className="space-y-3">
-                            {schedules
-                                .sort((a, b) => a.dayOfWeek - b.dayOfWeek)
-                                .map(schedule => (
-                                    <div key={schedule.id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                                        <label className="flex items-center gap-2 w-32">
-                                            <input
-                                                type="checkbox"
-                                                checked={schedule.isActive}
-                                                onChange={(e) => handleUpdateSchedule(schedule, { isActive: e.target.checked })}
-                                                className="w-4 h-4 text-[#ff3131] rounded"
-                                            />
-                                            <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
-                                                {dayNames[schedule.dayOfWeek]}
-                                            </span>
-                                        </label>
-                                        {schedule.isActive && (
-                                            <div className="flex items-center gap-2">
+                    <div className="space-y-6">
+                        {/* Business Default Schedule */}
+                        <div className="bg-white rounded-xl shadow-lg p-6">
+                            <h2 className="text-lg font-semibold mb-4">Общее расписание</h2>
+                            <p className="text-sm text-gray-500 mb-4">Это расписание по умолчанию для всех мастеров.</p>
+                            <div className="space-y-3">
+                                {dayOrder
+                                    .map(dayNum => schedules.find(s => s.dayOfWeek === dayNum))
+                                    .filter((schedule): schedule is Schedule => !!schedule)
+                                    .map(schedule => (
+                                        <div key={schedule.id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                                            <label className="flex items-center gap-2 w-32">
                                                 <input
-                                                    type="time"
-                                                    value={schedule.startTime}
-                                                    onChange={(e) => handleUpdateSchedule(schedule, { startTime: e.target.value })}
-                                                    className="px-3 py-2 border rounded-lg"
+                                                    type="checkbox"
+                                                    checked={schedule.isActive}
+                                                    onChange={(e) => handleUpdateSchedule(schedule, { isActive: e.target.checked })}
+                                                    className="w-4 h-4 text-[#ff3131] rounded"
                                                 />
-                                                <span>-</span>
-                                                <input
-                                                    type="time"
-                                                    value={schedule.endTime}
-                                                    onChange={(e) => handleUpdateSchedule(schedule, { endTime: e.target.value })}
-                                                    className="px-3 py-2 border rounded-lg"
-                                                />
+                                                <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
+                                                    {dayNames[schedule.dayOfWeek]}
+                                                </span>
+                                            </label>
+                                            {schedule.isActive && (
+                                                <div className="flex items-center gap-2">
+                                                    <input
+                                                        type="time"
+                                                        value={schedule.startTime}
+                                                        onChange={(e) => handleUpdateSchedule(schedule, { startTime: e.target.value })}
+                                                        className="px-3 py-2 border rounded-lg"
+                                                    />
+                                                    <span>-</span>
+                                                    <input
+                                                        type="time"
+                                                        value={schedule.endTime}
+                                                        onChange={(e) => handleUpdateSchedule(schedule, { endTime: e.target.value })}
+                                                        className="px-3 py-2 border rounded-lg"
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                            </div>
+                        </div>
+
+                        {/* Per-Master Schedule */}
+                        {masters.length > 0 && (
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <h2 className="text-lg font-semibold mb-4">Индивидуальное расписание мастера</h2>
+                                <p className="text-sm text-gray-500 mb-4">
+                                    Установите отдельное расписание для каждого мастера, если оно отличается от общего.
+                                </p>
+
+                                {/* Master selector */}
+                                <div className="mb-4">
+                                    <select
+                                        value={selectedMasterForSchedule || ''}
+                                        onChange={(e) => loadMasterSchedule(e.target.value || null)}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    >
+                                        <option value="">Выберите мастера...</option>
+                                        {masters.map(master => (
+                                            <option key={master.id} value={master.id}>
+                                                {master.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {/* Master schedule content */}
+                                {selectedMasterForSchedule && (
+                                    <div>
+                                        {loadingMasterSchedule ? (
+                                            <div className="text-center py-4 text-gray-500">Загрузка...</div>
+                                        ) : masterSchedules.length === 0 ? (
+                                            <div className="text-center py-6 bg-gray-50 rounded-lg">
+                                                <p className="text-gray-600 mb-4">
+                                                    Мастер работает по общему расписанию.
+                                                </p>
+                                                <button
+                                                    onClick={() => handleCreateMasterSchedule(selectedMasterForSchedule)}
+                                                    className="px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727]"
+                                                >
+                                                    Создать индивидуальное расписание
+                                                </button>
                                             </div>
+                                        ) : (
+                                            <>
+                                                <div className="space-y-3 mb-4">
+                                                    {dayOrder
+                                                        .map(dayNum => masterSchedules.find(s => s.dayOfWeek === dayNum))
+                                                        .filter((schedule): schedule is Schedule => !!schedule)
+                                                        .map(schedule => (
+                                                            <div key={schedule.id} className="flex items-center gap-4 p-4 bg-blue-50 rounded-lg">
+                                                                <label className="flex items-center gap-2 w-32">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={schedule.isActive}
+                                                                        onChange={(e) => handleUpdateMasterSchedule(schedule, { isActive: e.target.checked })}
+                                                                        className="w-4 h-4 text-blue-600 rounded"
+                                                                    />
+                                                                    <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
+                                                                        {dayNames[schedule.dayOfWeek]}
+                                                                    </span>
+                                                                </label>
+                                                                {schedule.isActive && (
+                                                                    <div className="flex items-center gap-2">
+                                                                        <input
+                                                                            type="time"
+                                                                            value={schedule.startTime}
+                                                                            onChange={(e) => handleUpdateMasterSchedule(schedule, { startTime: e.target.value })}
+                                                                            className="px-3 py-2 border rounded-lg"
+                                                                        />
+                                                                        <span>-</span>
+                                                                        <input
+                                                                            type="time"
+                                                                            value={schedule.endTime}
+                                                                            onChange={(e) => handleUpdateMasterSchedule(schedule, { endTime: e.target.value })}
+                                                                            className="px-3 py-2 border rounded-lg"
+                                                                        />
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                </div>
+                                                <button
+                                                    onClick={() => handleDeleteMasterSchedule(selectedMasterForSchedule)}
+                                                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                                                >
+                                                    Сбросить на общее расписание
+                                                </button>
+                                            </>
                                         )}
                                     </div>
-                                ))}
-                        </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -407,6 +584,22 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                                 />
                             </div>
+                            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Telegram Chat ID (для уведомлений)
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="Например: 123456789"
+                                    value={businessForm.telegramChatId}
+                                    onChange={(e) => setBusinessForm({ ...businessForm, telegramChatId: e.target.value })}
+                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none mb-2"
+                                />
+                                <p className="text-xs text-gray-500">
+                                    Напишите боту <a href="https://t.me/citakz_bot" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">@citakz_bot</a> команду /start, чтобы получить ваш Chat ID.
+                                    После ввода Chat ID вы будете получать уведомления о новых записях в Telegram.
+                                </p>
+                            </div>
                             {business?.slug && (
                                 <div className="p-4 bg-gray-50 rounded-lg">
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Ссылка для клиентов</label>
@@ -448,16 +641,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                             />
                             <input
                                 type="number"
-                                placeholder="Длительность (мин)"
-                                value={serviceForm.duration}
-                                onChange={(e) => setServiceForm({ ...serviceForm, duration: parseInt(e.target.value) || 0 })}
+                                placeholder="Длительность (минуты)"
+                                value={serviceForm.duration === '' ? '' : serviceForm.duration}
+                                onChange={(e) => setServiceForm({ ...serviceForm, duration: e.target.value === '' ? '' : parseInt(e.target.value) })}
                                 className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                             />
                             <input
                                 type="number"
-                                placeholder="Цена (тг)"
-                                value={serviceForm.price}
-                                onChange={(e) => setServiceForm({ ...serviceForm, price: parseInt(e.target.value) || 0 })}
+                                placeholder="Стоимость (тенге)"
+                                value={serviceForm.price === '' ? '' : serviceForm.price}
+                                onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value === '' ? '' : parseInt(e.target.value) })}
                                 className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                             />
                             <textarea

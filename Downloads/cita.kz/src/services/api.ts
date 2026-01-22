@@ -28,6 +28,17 @@ export interface Booking {
     master: Master;
 }
 
+export interface BookingStatus {
+    id: string;
+    status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+    firstName: string;
+    date: Date;
+    time: string;
+    service: { name: string };
+    master: { name: string };
+    business: { name: string; address: string };
+}
+
 export interface Schedule {
     id: string;
     dayOfWeek: number;
@@ -44,6 +55,7 @@ export interface Business {
     phone: string;
     email: string;
     address: string;
+    telegramChatId?: string;
     services?: Service[];
     masters?: Master[];
     schedules?: Schedule[];
@@ -188,6 +200,10 @@ export const publicAPI = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+
+    // Get booking status by ID (for client success page)
+    getBookingStatus: (bookingId: string) =>
+        apiCall<BookingStatus>(`/bookings/status/${bookingId}`),
 };
 
 // ============================================
@@ -236,11 +252,23 @@ export const bookingsAPI = {
 };
 
 // Schedule API
+export interface MasterSchedule extends Schedule {
+    masterId: string | null;
+}
+
 export const scheduleAPI = {
-    getAll: () => apiCall<Schedule[]>('/schedule'),
+    getAll: (masterId?: string) => apiCall<Schedule[]>(`/schedule${masterId ? `?masterId=${masterId}` : ''}`),
     update: (id: string, data: Omit<Schedule, 'id'>) => apiCall<Schedule>(`/schedule/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
+    }),
+    // Master-specific schedule methods
+    getMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule/master/${masterId}`),
+    createMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule/master/${masterId}`, {
+        method: 'POST',
+    }),
+    deleteMasterSchedule: (masterId: string) => apiCall<void>(`/schedule/master/${masterId}`, {
+        method: 'DELETE',
     }),
 };
 

@@ -1,7 +1,10 @@
-import { Calendar, Clock, User, Phone, FileText, Scissors, DollarSign } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar, Clock, User, Phone, FileText, Scissors, DollarSign, CheckCircle, Loader2, XCircle, Bell } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
+import { publicAPI } from '@/services/api';
+import { normalizePhone } from '@/utils/phone';
 
 interface Service {
   id: string;
@@ -11,22 +14,59 @@ interface Service {
 }
 
 interface ConfirmationStepProps {
-  masterData: { master: string; service: Service };
+  masterData: { master: string; masterId?: string; service: Service };
   dateTimeData: { date: Date; time: string; firstName: string; phone: string; notes: string };
   onConfirm: () => void;
   onBack: () => void;
   isConfirmed?: boolean;
   onNewBooking?: () => void;
+  bookingId?: string | null;
+  customerPhone?: string;
 }
 
-const masterNames: Record<string, string> = {
-  marat: 'Марат',
-  lesha: 'Леша',
-  sayan: 'Саян',
-  any: 'Бәрібір',
-};
+export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, isConfirmed, onNewBooking, bookingId, customerPhone }: ConfirmationStepProps) {
+  const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'completed'>('pending');
+  const [isPolling, setIsPolling] = useState(false);
 
-export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, isConfirmed, onNewBooking }: ConfirmationStepProps) {
+  // Poll for status updates when booking is created
+  useEffect(() => {
+    if (!isConfirmed || !bookingId) return;
+
+    setIsPolling(true);
+    let intervalId: ReturnType<typeof setInterval>;
+
+    const pollStatus = async () => {
+      try {
+        const status = await publicAPI.getBookingStatus(bookingId);
+        setBookingStatus(status.status);
+
+        // Stop polling if status is final
+        if (status.status === 'confirmed' || status.status === 'cancelled') {
+          clearInterval(intervalId);
+          setIsPolling(false);
+        }
+      } catch (error) {
+        console.error('Error polling status:', error);
+      }
+    };
+
+    // Initial fetch
+    pollStatus();
+
+    // Poll every 3 seconds
+    intervalId = setInterval(pollStatus, 3000);
+
+    return () => {
+      clearInterval(intervalId);
+      setIsPolling(false);
+    };
+  }, [isConfirmed, bookingId]);
+
+  // Generate telegram subscribe link
+  const getTelegramSubscribeLink = () => {
+    const phone = customerPhone ? normalizePhone(customerPhone) : '';
+    return `https://t.me/citakz_bot?start=subscribe_${phone}`;
+  };
   const formatDate = (date: Date) => {
     const day = date.getDate().toString().padStart(2, '0');
     const month = (date.getMonth() + 1).toString().padStart(2, '0');
@@ -34,18 +74,59 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     return `${day}/${month}/${year}`;
   };
 
+  // Use master name directly from API (no more hardcoded mapping)
+  const masterName = masterData.master === 'any' ? 'Любой мастер' : masterData.master;
+
   return (
-    <div className="flex-1 px-8 py-12">
-      <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12">
+    <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
+      {/* Status Banner when confirmed */}
+      {isConfirmed && (
+        <div className="max-w-4xl mx-auto mb-6">
+          {bookingStatus === 'pending' && (
+            <div className="bg-yellow-50 border-2 border-yellow-500 rounded-xl p-4 sm:p-6">
+              <div className="flex items-center gap-4">
+                <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-yellow-500 flex-shrink-0 animate-spin" />
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-yellow-800">Ожидание подтверждения</h2>
+                  <p className="text-sm sm:text-base text-yellow-700">Не закрывайте эту страницу - здесь появится статус вашей записи</p>
+                </div>
+              </div>
+              {isPolling && (
+                <p className="text-xs text-yellow-600 mt-2">Проверяем статус...</p>
+              )}
+            </div>
+          )}
+          {bookingStatus === 'confirmed' && (
+            <div className="bg-green-50 border-2 border-green-500 rounded-xl p-4 sm:p-6 flex items-center gap-4">
+              <CheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-green-500 flex-shrink-0" />
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-green-800">Запись подтверждена!</h2>
+                <p className="text-sm sm:text-base text-green-700">Ждём вас в назначенное время</p>
+              </div>
+            </div>
+          )}
+          {bookingStatus === 'cancelled' && (
+            <div className="bg-red-50 border-2 border-red-500 rounded-xl p-4 sm:p-6 flex items-center gap-4">
+              <XCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-500 flex-shrink-0" />
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-red-800">Запись отклонена</h2>
+                <p className="text-sm sm:text-base text-red-700">Свяжитесь с салоном для записи на другое время</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-12">
         {/* Service Info */}
         <div>
-          <h3 className="text-2xl font-bold mb-6">Услуга</h3>
-          <div className="space-y-4">
+          <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Услуга</h3>
+          <div className="space-y-3 sm:space-y-4">
             <div className="flex items-start gap-3">
               <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
                 <p className="text-sm text-gray-500">Мастер</p>
-                <p className="text-gray-900 font-medium">{masterNames[masterData.master]}</p>
+                <p className="text-gray-900 font-medium">{masterName}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
@@ -81,8 +162,8 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
 
         {/* Contact Info */}
         <div>
-          <h3 className="text-2xl font-bold mb-6">Контактная информация</h3>
-          <div className="space-y-4">
+          <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Контактная информация</h3>
+          <div className="space-y-3 sm:space-y-4">
             <div className="flex items-start gap-3">
               <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
@@ -110,102 +191,115 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto mt-8 flex justify-between items-center gap-4">
-        {!isConfirmed && onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-gray-900 border-2 border-gray-300 rounded-lg hover:border-gray-400 transition-colors font-medium"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>НАЗАД</span>
-          </button>
+      {/* Action Buttons */}
+      <div className="max-w-4xl mx-auto mt-6 sm:mt-8 pb-4">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
+          {!isConfirmed && onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center justify-center gap-2 px-4 py-3 text-gray-700 hover:text-gray-900 border-2 border-gray-300 rounded-lg hover:border-gray-400 transition-colors font-medium order-2 sm:order-1"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>НАЗАД</span>
+            </button>
+          )}
+          {(isConfirmed || !onBack) && <div className="order-2 sm:order-1" />}
+
+          {!isConfirmed ? (
+            <button
+              onClick={onConfirm}
+              className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
+            >
+              <CheckCircle className="w-6 h-6" />
+              ПОДТВЕРДИТЬ ЗАПИСЬ
+            </button>
+          ) : (
+            <button
+              onClick={onNewBooking}
+              className="bg-[#ff3131] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 order-1 sm:order-2"
+            >
+              <span>➕</span>
+              СОЗДАТЬ НОВУЮ ЗАПИСЬ
+            </button>
+          )}
+        </div>
+
+        {/* Additional Actions - only show after confirmation */}
+        {isConfirmed && (
+          <div className="mt-6 space-y-4">
+            {/* Telegram Subscribe Button - prominent */}
+            <div className="flex justify-center">
+              <a
+                href={getTelegramSubscribeLink()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 px-6 py-3 bg-[#0088cc] text-white rounded-xl hover:bg-[#006699] transition-colors font-medium shadow-lg"
+              >
+                <Bell className="w-5 h-5" />
+                <span>Подписаться на уведомления в Telegram</span>
+                <img src={telegramLogo} alt="Telegram" className="w-5 h-5" />
+              </a>
+            </div>
+            <p className="text-center text-xs text-gray-500">
+              Получайте уведомления о статусе всех ваших записей
+            </p>
+
+            {/* Other actions */}
+            <div className="flex flex-wrap gap-3 justify-center pt-2">
+              <button
+                onClick={() => {
+                  const message = encodeURIComponent(
+                    `🔔 Напоминание о записи\n\n` +
+                    `✂️ Услуга: ${masterData.service.name}\n` +
+                    `👨‍💼 Мастер: ${masterName}\n` +
+                    `📅 Дата: ${formatDate(dateTimeData.date)}\n` +
+                    `🕐 Время: ${dateTimeData.time}\n` +
+                    `💰 Стоимость: ${masterData.service.price} ₸`
+                  );
+                  window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-[#0088cc] text-[#0088cc] rounded-lg hover:bg-[#0088cc] hover:text-white transition-colors text-sm"
+              >
+                <img src={telegramLogo} alt="Telegram" className="w-4 h-4" />
+                Поделиться в Telegram
+              </button>
+              <button
+                onClick={() => {
+                  const [hours, minutes] = dateTimeData.time.split(':').map(Number);
+
+                  const startDate = new Date(dateTimeData.date);
+                  startDate.setHours(hours, minutes, 0, 0);
+
+                  const endDate = new Date(startDate.getTime() + masterData.service.duration * 60000);
+
+                  const formatForCalendar = (date: Date) => {
+                    return date.toISOString().replace(/-|:|\.\d+/g, '');
+                  };
+
+                  const startStr = formatForCalendar(startDate);
+                  const endStr = formatForCalendar(endDate);
+
+                  const title = encodeURIComponent(`Запись: ${masterData.service.name} - ${masterName}`);
+                  const details = encodeURIComponent(
+                    `Услуга: ${masterData.service.name}\n` +
+                    `Мастер: ${masterName}\n` +
+                    `Стоимость: ${masterData.service.price} ₸\n` +
+                    `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})`
+                  );
+                  const location = encodeURIComponent('Салон красоты');
+
+                  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
+
+                  window.open(url, '_blank');
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:border-[#4285F4] hover:text-[#4285F4] transition-colors text-sm"
+              >
+                <img src={googleCalendarLogo} alt="Google Calendar" className="w-4 h-4" />
+                Добавить в Google Calendar
+              </button>
+            </div>
+          </div>
         )}
-        {isConfirmed && <div />}
-        {!isConfirmed && !onBack && <div />}
-
-        {!isConfirmed ? (
-          <button
-            onClick={onConfirm}
-            className="bg-[#ff3131] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center gap-2"
-          >
-            <span>☑</span>
-            ПОДТВЕРДИТЬ
-          </button>
-        ) : (
-          <button
-            onClick={onNewBooking}
-            className="bg-[#ff3131] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center gap-2"
-          >
-            <span>➕</span>
-            СОЗДАТЬ НОВУЮ ЗАПИСЬ
-          </button>
-        )}
-      </div>
-
-      {/* Additional Actions */}
-      <div className="max-w-4xl mx-auto mt-6 flex flex-wrap gap-3 justify-center">
-        <button
-          onClick={() => {
-            const message = encodeURIComponent(
-              `🔔 *Напоминание о записи*\n\n` +
-              `✂️ Услуга: ${masterData.service.name}\n` +
-              `👨‍💼 Мастер: ${masterNames[masterData.master]}\n` +
-              `📅 Дата: ${formatDate(dateTimeData.date)}\n` +
-              `🕐 Время: ${dateTimeData.time}\n` +
-              `💰 Стоимость: ${masterData.service.price} ₸\n\n` +
-              `📍 Адрес: Салон красоты`
-            );
-            // Используем tg://msg_url или https://t.me/share/url
-            // Для отправки "самому себе" (Saved Messages) лучший способ - это share link, который пользователь может переслать в Saved Messages.
-            // Или прямой линк на бота, который эхом вернет сообщение?
-            // Самый надежный universal способ - t.me/share со ссылкой.
-            // Но пользователь просит "в Saved Message". 
-            // К сожалению, нет deeplink прямо в Saved Messages.
-            // Но стандартный share диалог позволяет выбрать "Saved Messages".
-            window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
-          }}
-          className="flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm"
-        >
-          <img src={telegramLogo} alt="Telegram" className="w-4 h-4" />
-          Поставить напоминание в Telegram
-        </button>
-        <button
-          onClick={() => {
-            const dateStr = dateTimeData.date.toISOString().split('T')[0];
-            const [hours, minutes] = dateTimeData.time.split(':').map(Number);
-
-            const startDate = new Date(dateTimeData.date);
-            startDate.setHours(hours, minutes, 0, 0);
-
-            const endDate = new Date(startDate.getTime() + masterData.service.duration * 60000); // duration in minutes to ms
-
-            // Helper to format date as YYYYMMDDTHHMMSS
-            const formatForCalendar = (date: Date) => {
-              return date.toISOString().replace(/-|:|\.\d+/g, '');
-            };
-
-            const startStr = formatForCalendar(startDate);
-            const endStr = formatForCalendar(endDate);
-
-            const title = encodeURIComponent(`Запись: ${masterData.service.name} - ${masterNames[masterData.master]}`);
-            const details = encodeURIComponent(
-              `Услуга: ${masterData.service.name}\n` +
-              `Мастер: ${masterNames[masterData.master]}\n` +
-              `Стоимость: ${masterData.service.price} ₸\n` +
-              `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})\n\n` +
-              `Создано через Cita.kz`
-            );
-            const location = encodeURIComponent('Салон красоты'); // Можно прокинуть реальный адрес
-
-            const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
-
-            window.open(url, '_blank');
-          }}
-          className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:border-[#4285F4] hover:text-[#4285F4] transition-colors text-sm"
-        >
-          <img src={googleCalendarLogo} alt="Google Calendar" className="w-4 h-4" />
-          Установить встречу в Google Calendar
-        </button>
       </div>
     </div>
   );

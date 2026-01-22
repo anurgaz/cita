@@ -21,20 +21,21 @@ model Admin {
 }
 
 model Business {
-  id          String    @id @default(uuid())
-  slug        String    @unique // номер телефона как slug, например "77771234567"
-  name        String
-  description String?
-  phone       String
-  email       String
-  address     String
-  admins      Admin[]
-  services    Service[]
-  masters     Master[]
-  bookings    Booking[]
-  schedules   Schedule[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id              String    @id @default(uuid())
+  slug            String    @unique // номер телефона как slug, например "77771234567"
+  name            String
+  description     String?
+  phone           String
+  email           String
+  address         String
+  telegramChatId  String?   // Telegram chat ID для уведомлений
+  admins          Admin[]
+  services        Service[]
+  masters         Master[]
+  bookings        Booking[]
+  schedules       Schedule[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model Service {
@@ -60,6 +61,7 @@ model Master {
   updatedAt  DateTime  @updatedAt
   bookings   Booking[]
   services   Service[] @relation("MasterServices")
+  schedules  Schedule[]
 }
 
 model Booking {
@@ -90,9 +92,20 @@ model Schedule {
   isActive   Boolean  @default(true)
   businessId String
   business   Business @relation(fields: [businessId], references: [id])
+  masterId   String?  // null = business default schedule, set = master-specific schedule
+  master     Master?  @relation(fields: [masterId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([businessId, dayOfWeek])
+  @@unique([businessId, dayOfWeek, masterId])
+}
+
+// Подписчики на Telegram уведомления (клиенты)
+model TelegramSubscriber {
+  id             String   @id @default(uuid())
+  phone          String   @unique // нормализованный телефон клиента
+  telegramChatId String   // Telegram chat ID клиента
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 

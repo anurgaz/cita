@@ -10,6 +10,7 @@ const scheduleSchema = z.object({
     startTime: z.string(),
     endTime: z.string(),
     isActive: z.boolean(),
+    masterId: z.string().optional().nullable(),
 });
 
 // Get schedule by business slug (public)
@@ -36,14 +37,20 @@ router.get('/business/:slug', async (req, res) => {
 });
 
 // Get schedule for current business (requires auth)
+// Query param: masterId (optional) - if provided, returns master-specific schedule
 router.get('/', authenticateToken, async (req: AuthRequest, res) => {
     try {
         if (!req.businessId) {
             return res.status(400).json({ error: 'No business associated' });
         }
 
+        const masterId = req.query.masterId as string | undefined;
+
         const schedule = await prisma.schedule.findMany({
-            where: { businessId: req.businessId },
+            where: {
+                businessId: req.businessId,
+                masterId: masterId || null, // null = business default schedule
+            },
             orderBy: { dayOfWeek: 'asc' },
         });
 
@@ -51,6 +58,126 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
     } catch (error) {
         console.error('Error fetching schedule:', error);
         res.status(500).json({ error: 'Failed to fetch schedule' });
+    }
+});
+
+// Get schedule for a specific master
+router.get('/master/:masterId', authenticateToken, async (req: AuthRequest, res) => {
+    try {
+        if (!req.businessId) {
+            return res.status(400).json({ error: 'No business associated' });
+        }
+
+        const masterId = req.params.masterId as string;
+
+        // Verify master belongs to this business
+        const master = await prisma.master.findFirst({
+            where: { id: masterId, businessId: req.businessId },
+        });
+
+        if (!master) {
+            return res.status(404).json({ error: 'Master not found' });
+        }
+
+        // Get master-specific schedule, or create from business default if not exists
+        const schedule = await prisma.schedule.findMany({
+            where: { businessId: req.businessId, masterId },
+            orderBy: { dayOfWeek: 'asc' },
+        });
+
+        // If no master-specific schedule exists, return empty array
+        // Frontend will use business default in this case
+        res.json(schedule);
+    } catch (error) {
+        console.error('Error fetching master schedule:', error);
+        res.status(500).json({ error: 'Failed to fetch master schedule' });
+    }
+});
+
+// Create master schedule (copy from business default or create new)
+router.post('/master/:masterId', authenticateToken, async (req: AuthRequest, res) => {
+    try {
+        if (!req.businessId) {
+            return res.status(400).json({ error: 'No business associated' });
+        }
+
+        const masterId = req.params.masterId as string;
+        const businessId = req.businessId as string;
+
+        // Verify master belongs to this business
+        const master = await prisma.master.findFirst({
+            where: { id: masterId, businessId },
+        });
+
+        if (!master) {
+            return res.status(404).json({ error: 'Master not found' });
+        }
+
+        // Check if master schedule already exists
+        const existingSchedule = await prisma.schedule.findMany({
+            where: { businessId, masterId },
+        });
+
+        if (existingSchedule.length > 0) {
+            return res.status(400).json({ error: 'Master schedule already exists' });
+        }
+
+        // Copy from business default schedule
+        const businessSchedule = await prisma.schedule.findMany({
+            where: { businessId, masterId: null },
+        });
+
+        // Create master-specific schedules
+        const createdSchedules = await prisma.$transaction(
+            businessSchedule.map(s =>
+                prisma.schedule.create({
+                    data: {
+                        dayOfWeek: s.dayOfWeek,
+                        startTime: s.startTime,
+                        endTime: s.endTime,
+                        isActive: s.isActive,
+                        businessId,
+                        masterId,
+                    },
+                })
+            )
+        );
+
+        res.json(createdSchedules);
+    } catch (error) {
+        console.error('Error creating master schedule:', error);
+        res.status(500).json({ error: 'Failed to create master schedule' });
+    }
+});
+
+// Delete master schedule (revert to business default)
+router.delete('/master/:masterId', authenticateToken, async (req: AuthRequest, res) => {
+    try {
+        if (!req.businessId) {
+            return res.status(400).json({ error: 'No business associated' });
+        }
+
+        const masterId = req.params.masterId as string;
+        const businessId = req.businessId as string;
+
+        // Verify master belongs to this business
+        const master = await prisma.master.findFirst({
+            where: { id: masterId, businessId },
+        });
+
+        if (!master) {
+            return res.status(404).json({ error: 'Master not found' });
+        }
+
+        // Delete all master-specific schedules
+        await prisma.schedule.deleteMany({
+            where: { businessId, masterId },
+        });
+
+        res.status(204).send();
+    } catch (error) {
+        console.error('Error deleting master schedule:', error);
+        res.status(500).json({ error: 'Failed to delete master schedule' });
     }
 });
 

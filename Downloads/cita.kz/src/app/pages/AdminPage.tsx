@@ -20,9 +20,9 @@ export function AdminPage() {
     useEffect(() => {
         const user = authAPI.getStoredUser();
         if (user && authAPI.isAuthenticated()) {
-            // Если на главной странице и есть авторизация - редирект на /:slug/admin
+            // Если на главной странице и есть авторизация - редирект на /my/:slug
             if (!slug && user.businessSlug) {
-                navigate(`/${user.businessSlug}/admin`, { replace: true });
+                navigate(`/my/${user.businessSlug}`, { replace: true });
             } else if (slug && user.businessSlug === slug) {
                 // Slug совпадает - показываем dashboard
                 setIsAuthenticated(true);
@@ -41,9 +41,9 @@ export function AdminPage() {
         setIsAuthenticated(true);
         setCurrentView('dashboard');
 
-        // Редирект на правильный URL с slug
+        // Редирект на /my/:slug
         if (user?.businessSlug && !slug) {
-            navigate(`/${user.businessSlug}/admin`, { replace: true });
+            navigate(`/my/${user.businessSlug}`, { replace: true });
         }
     };
 

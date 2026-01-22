@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { z } from 'zod';
-import { sendBookingNotification, sendNewBookingToProvider } from '../services/whatsapp.service';
-// import { sendTelegramMessage, formatBookingMessage, formatClientConfirmationMessage } from '../services/telegram.service'; // REMOVED
+import { sendNewBookingToProviderTelegram, sendBookingStatusToClient } from '../services/telegram.service';
+import { normalizePhone } from '../utils/phone';
 
 const router = Router();
 
@@ -19,6 +19,100 @@ const bookingSchema = z.object({
 
 const updateBookingSchema = z.object({
     status: z.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+});
+
+const editBookingSchema = z.object({
+    firstName: z.string().min(1).optional(),
+    phone: z.string().min(1).optional(),
+    notes: z.string().optional(),
+    date: z.string().optional(),
+    time: z.string().optional(),
+    serviceId: z.string().optional(),
+    masterId: z.string().optional(),
+    status: z.enum(['pending', 'confirmed', 'cancelled', 'completed']).optional(),
+});
+
+// Get booking status by ID (public - for client success page)
+router.get('/status/:id', async (req, res) => {
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: req.params.id },
+            select: {
+                id: true,
+                status: true,
+                firstName: true,
+                date: true,
+                time: true,
+                service: { select: { name: true } },
+                master: { select: { name: true } },
+                business: { select: { name: true, address: true } },
+            },
+        });
+
+        if (!booking) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
+        res.json(booking);
+    } catch (error) {
+        console.error('Error fetching booking status:', error);
+        res.status(500).json({ error: 'Failed to fetch booking status' });
+    }
+});
+
+// Confirm/reject booking via Telegram bot callback (public - called by bot)
+router.post('/telegram-action/:id', async (req, res) => {
+    try {
+        const { action, chatId } = req.body;
+        const bookingId = req.params.id;
+
+        if (!action || !['confirm', 'reject'].includes(action)) {
+            return res.status(400).json({ error: 'Invalid action' });
+        }
+
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { business: true, service: true, master: true },
+        });
+
+        if (!booking) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
+        // Verify that chatId matches business telegramChatId
+        if (booking.business.telegramChatId !== chatId) {
+            return res.status(403).json({ error: 'Unauthorized' });
+        }
+
+        const newStatus = action === 'confirm' ? 'confirmed' : 'cancelled';
+
+        const updatedBooking = await prisma.booking.update({
+            where: { id: bookingId },
+            data: { status: newStatus },
+            include: { service: true, master: true, business: true },
+        });
+
+        // Notify client via Telegram if subscribed
+        const subscriber = await prisma.telegramSubscriber.findUnique({
+            where: { phone: booking.phone },
+        });
+
+        if (subscriber) {
+            sendBookingStatusToClient(subscriber.telegramChatId, {
+                status: newStatus,
+                businessName: booking.business.name,
+                serviceName: booking.service.name,
+                masterName: booking.master.name,
+                date: booking.date,
+                time: booking.time,
+            }).catch(console.error);
+        }
+
+        res.json(updatedBooking);
+    } catch (error) {
+        console.error('Error processing telegram action:', error);
+        res.status(500).json({ error: 'Failed to process action' });
+    }
 });
 
 // Get busy slots for a date (public)
@@ -115,10 +209,13 @@ router.post('/business/:slug', async (req, res) => {
 
         const data = bookingSchema.parse(req.body);
 
+        // Нормализуем телефон клиента
+        const normalizedPhone = normalizePhone(data.phone);
+
         const booking = await prisma.booking.create({
             data: {
                 firstName: data.firstName,
-                phone: data.phone,
+                phone: normalizedPhone,
                 notes: data.notes,
                 date: new Date(data.date),
                 time: data.time,
@@ -131,7 +228,8 @@ router.post('/business/:slug', async (req, res) => {
         });
 
         const commonData = {
-            customerPhone: data.phone,
+            bookingId: booking.id,
+            customerPhone: normalizedPhone,
             customerName: data.firstName,
             businessName: business.name,
             serviceName: booking.service.name,
@@ -140,13 +238,13 @@ router.post('/business/:slug', async (req, res) => {
             time: booking.time,
             price: booking.service.price,
             address: business.address,
+            notes: data.notes,
         };
 
-        // 1. WhatsApp Notifications (Twilio)
-        sendBookingNotification(commonData).catch(console.error);
-        sendNewBookingToProvider(business.phone, commonData).catch(console.error);
-
-        // 2. Telegram Notifications (REMOVED per user request)
+        // Send Telegram notification to provider if they have chat ID
+        if (business.telegramChatId) {
+            sendNewBookingToProviderTelegram(business.telegramChatId, commonData).catch(console.error);
+        }
 
         res.status(201).json(booking);
     } catch (error) {
@@ -180,31 +278,61 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
     }
 });
 
-// Update booking status (requires auth)
+// Update booking (full edit - requires auth)
 router.patch('/:id', authenticateToken, async (req: AuthRequest, res) => {
     try {
         if (!req.businessId) {
             return res.status(400).json({ error: 'No business associated' });
         }
 
-        const { status } = updateBookingSchema.parse(req.body);
+        const data = editBookingSchema.parse(req.body);
         const bookingId = req.params.id as string;
         const businessId = req.businessId as string;
 
         // Check that booking belongs to this business
         const existing = await prisma.booking.findFirst({
             where: { id: bookingId, businessId },
+            include: { business: true, service: true, master: true },
         });
 
         if (!existing) {
             return res.status(404).json({ error: 'Booking not found' });
         }
 
+        // Prepare update data
+        const updateData: any = {};
+        if (data.firstName) updateData.firstName = data.firstName;
+        if (data.phone) updateData.phone = normalizePhone(data.phone);
+        if (data.notes !== undefined) updateData.notes = data.notes;
+        if (data.date) updateData.date = new Date(data.date);
+        if (data.time) updateData.time = data.time;
+        if (data.serviceId) updateData.serviceId = data.serviceId;
+        if (data.masterId) updateData.masterId = data.masterId;
+        if (data.status) updateData.status = data.status;
+
         const booking = await prisma.booking.update({
             where: { id: bookingId },
-            data: { status },
-            include: { service: true, master: true },
+            data: updateData,
+            include: { service: true, master: true, business: true },
         });
+
+        // If status changed to confirmed/cancelled, notify client
+        if (data.status && data.status !== existing.status) {
+            const subscriber = await prisma.telegramSubscriber.findUnique({
+                where: { phone: existing.phone },
+            });
+
+            if (subscriber && (data.status === 'confirmed' || data.status === 'cancelled')) {
+                sendBookingStatusToClient(subscriber.telegramChatId, {
+                    status: data.status,
+                    businessName: booking.business.name,
+                    serviceName: booking.service.name,
+                    masterName: booking.master.name,
+                    date: booking.date,
+                    time: booking.time,
+                }).catch(console.error);
+            }
+        }
 
         res.json(booking);
     } catch (error) {

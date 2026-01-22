@@ -40,6 +40,7 @@ export function BookingPage() {
     const [masterServiceData, setMasterServiceData] = useState<MasterServiceData | null>(null);
     const [dateTimeContactData, setDateTimeContactData] = useState<DateTimeContactData | null>(null);
     const [isBookingConfirmed, setIsBookingConfirmed] = useState(false);
+    const [bookingId, setBookingId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [businessName, setBusinessName] = useState<string>('');
@@ -94,7 +95,7 @@ export function BookingPage() {
         }
 
         try {
-            await publicAPI.createBooking(slug, {
+            const booking = await publicAPI.createBooking(slug, {
                 serviceId: masterServiceData.service.id,
                 masterId: masterServiceData.masterId === 'any' ? undefined : masterServiceData.masterId,
                 date: dateTimeContactData.date.toISOString().split('T')[0],
@@ -104,6 +105,7 @@ export function BookingPage() {
                 notes: dateTimeContactData.notes,
             });
 
+            setBookingId(booking.id);
             setIsBookingConfirmed(true);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
@@ -116,6 +118,7 @@ export function BookingPage() {
         setMasterServiceData(null);
         setDateTimeContactData(null);
         setIsBookingConfirmed(false);
+        setBookingId(null);
     };
 
     const handleBack = () => {
@@ -131,7 +134,7 @@ export function BookingPage() {
         return <div className="min-h-screen flex items-center justify-center">Загрузка...</div>;
     }
 
-    if (error || (!loading && services.length === 0)) {
+    if (error) {
         return (
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md text-center">
@@ -141,8 +144,25 @@ export function BookingPage() {
                         </svg>
                     </div>
                     <h2 className="text-xl font-bold text-gray-800 mb-2">Страница не найдена</h2>
-                    <p className="text-gray-600 mb-4">{error || 'У этого заведения пока нет доступных услуг'}</p>
-                    <p className="text-sm text-gray-500">Проверьте правильность ссылки или обратитесь к владельцу заведения</p>
+                    <p className="text-gray-600 mb-4">{error}</p>
+                    <p className="text-sm text-gray-500">Проверьте правильность ссылки</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!loading && services.length === 0) {
+        return (
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md text-center">
+                    <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-8 h-8 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-800 mb-2">{businessName}</h2>
+                    <p className="text-gray-600 mb-4">Услуги временно недоступны</p>
+                    <p className="text-sm text-gray-500">Заведение еще не добавило услуги. Пожалуйста, свяжитесь с владельцем.</p>
                 </div>
             </div>
         );
@@ -187,6 +207,8 @@ export function BookingPage() {
                                 onBack={handleBack}
                                 isConfirmed={isBookingConfirmed}
                                 onNewBooking={handleNewBooking}
+                                bookingId={bookingId}
+                                customerPhone={dateTimeContactData.phone}
                             />
                         )}
                     </div>
