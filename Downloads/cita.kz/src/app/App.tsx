@@ -7,14 +7,14 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Главная страница - вход для админов/провайдеров */}
+        {/* Главная страница - общий вход для провайдеров */}
         <Route path="/" element={<AdminPage />} />
-
-        {/* Альтернативный путь для админ-панели */}
-        <Route path="/admin" element={<AdminPage />} />
 
         {/* Super Admin панель */}
         <Route path="/superadmin" element={<SuperAdminPage />} />
+
+        {/* Админ-панель конкретного бизнеса */}
+        <Route path="/:slug/admin" element={<AdminPage />} />
 
         {/* Страница записи для клиентов конкретного бизнеса */}
         <Route path="/:slug" element={<BookingPage />} />
