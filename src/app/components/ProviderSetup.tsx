@@ -60,38 +60,10 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // Services
-  const [services, setServices] = useState<Service[]>([
-    {
-      id: "1",
-      name: "Стрижка мужская",
-      description: "Классическая мужская стрижка",
-      duration: 30,
-      price: 3000,
-      executors: ["Бәрібір"],
-    },
-    {
-      id: "2",
-      name: "Стрижка женская",
-      description: "Женская стрижка",
-      duration: 60,
-      price: 5000,
-      executors: ["Бәрібір"],
-    },
-  ]);
+  const [services, setServices] = useState<Service[]>([]);
 
   // Masters
-  const [masters, setMasters] = useState<Master[]>([
-    {
-      id: "1",
-      name: "Марат",
-      specialties: ["Стрижка мужская", "Бритье"],
-    },
-    {
-      id: "2",
-      name: "Леша",
-      specialties: ["Стрижка женская", "Окрашивание"],
-    },
-  ]);
+  const [masters, setMasters] = useState<Master[]>([]);
 
   // Working hours (general)
   const [workingHours, setWorkingHours] = useState<
@@ -349,8 +321,11 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
         businessName,
       });
 
-      // Store the booking slug from response
-      setBookingSlug(response.bookingUrl || formatPhoneForUrl(businessPhone));
+      // Store the booking slug from response (strip any URL prefix if present)
+      let slug = response.bookingUrl || formatPhoneForUrl(businessPhone);
+      // Remove URL prefix if the API returns full URL like "https://cita.kz/..."
+      slug = slug.replace(/^https?:\/\/[^/]+\//, '');
+      setBookingSlug(slug);
 
       // Save additional config to localStorage for later use in admin panel
       const config = {
