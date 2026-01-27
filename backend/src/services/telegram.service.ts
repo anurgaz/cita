@@ -30,6 +30,7 @@ interface BookingStatusData {
     masterName: string;
     date: Date;
     time: string;
+    isDeleted?: boolean;
 }
 
 interface TelegramResponse {
@@ -130,13 +131,21 @@ export async function sendBookingStatusToClient(
 ): Promise<boolean> {
     let emoji = '📋';
     let statusText = 'обновлена';
+    let footerText = '';
 
     if (data.status === 'confirmed') {
         emoji = '✅';
         statusText = 'подтверждена';
+        footerText = 'Ждем вас!';
     } else if (data.status === 'cancelled') {
         emoji = '❌';
-        statusText = 'отклонена';
+        if (data.isDeleted) {
+            statusText = 'удалена';
+            footerText = 'К сожалению, ваша запись была удалена администратором. Свяжитесь с салоном для записи на другое время.';
+        } else {
+            statusText = 'отклонена';
+            footerText = 'Свяжитесь с салоном для записи на другое время.';
+        }
     }
 
     const message = `${emoji} *Ваша запись ${statusText}!*
@@ -147,7 +156,7 @@ export async function sendBookingStatusToClient(
 📅 *Дата:* ${formatDate(data.date)}
 🕐 *Время:* ${data.time}
 
-${data.status === 'confirmed' ? 'Ждем вас!' : 'Свяжитесь с салоном для записи на другое время.'}`;
+${footerText}`;
 
     return sendTelegramMessage(chatId, message);
 }

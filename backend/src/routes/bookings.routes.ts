@@ -354,18 +354,37 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
         const bookingId = req.params.id as string;
         const businessId = req.businessId as string;
 
-        // Check that booking belongs to this business
+        // Check that booking belongs to this business and get full details for notification
         const existing = await prisma.booking.findFirst({
             where: { id: bookingId, businessId },
+            include: { business: true, service: true, master: true },
         });
 
         if (!existing) {
             return res.status(404).json({ error: 'Booking not found' });
         }
 
+        // Delete the booking
         await prisma.booking.delete({
             where: { id: bookingId },
         });
+
+        // Notify client via Telegram if subscribed
+        const subscriber = await prisma.telegramSubscriber.findUnique({
+            where: { phone: existing.phone },
+        });
+
+        if (subscriber) {
+            sendBookingStatusToClient(subscriber.telegramChatId, {
+                status: 'cancelled',
+                businessName: existing.business.name,
+                serviceName: existing.service.name,
+                masterName: existing.master.name,
+                date: existing.date,
+                time: existing.time,
+                isDeleted: true,
+            }).catch(console.error);
+        }
 
         res.status(204).send();
     } catch (error) {
