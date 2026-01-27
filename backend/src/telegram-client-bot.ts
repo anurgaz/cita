@@ -150,12 +150,17 @@ async function showWelcome(chatId: number): Promise<void> {
 Бот для уведомлений о ваших записях.
 
 После подписки вы будете получать уведомления когда:
-- Ваша запись подтверждена
-- Ваша запись отклонена
-- Запись изменена или отменена
+✅ Ваша запись подтверждена
+❌ Ваша запись отклонена
+📝 Запись изменена или отменена
 
 *Как подписаться:*
-После создания записи на cita.kz нажмите кнопку "Подписаться в Telegram" - и вы автоматически будете подписаны!
+1. Создайте запись на cita.kz
+2. Нажмите "Подписаться в Telegram"
+3. Нажмите Start в этом боте
+4. *Отправьте текст из поля ввода* (ID записи)
+
+⬇️ *Если у вас предзаполнено поле ввода - просто отправьте его!*
 
 Или нажмите кнопку ниже чтобы подписаться по номеру телефона:`, [
         [{ text: '📱 Подписаться по номеру телефона', callback_data: 'subscribe_phone' }]
@@ -421,8 +426,52 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
         return;
     }
 
+    // Check if text looks like a booking UUID (cuid format)
+    // CUIDs are typically 25 characters starting with 'c'
+    if (text.length >= 20 && text.length <= 30 && /^[a-z0-9]+$/.test(text)) {
+        try {
+            const booking = await prisma.booking.findUnique({
+                where: { id: text },
+                include: { business: true, service: true, master: true },
+            });
+
+            if (booking) {
+                // Subscribe client using phone from booking
+                await prisma.telegramSubscriber.upsert({
+                    where: { phone: booking.phone },
+                    update: { telegramChatId: String(chatId) },
+                    create: { phone: booking.phone, telegramChatId: String(chatId) },
+                });
+
+                await sendMessage(chatId, `✅ *Вы подписались на уведомления!*
+
+📍 *Салон:* ${booking.business.name}
+✂️ *Услуга:* ${booking.service.name}
+👨‍💼 *Мастер:* ${booking.master.name}
+📅 *Дата:* ${formatDate(booking.date)}
+🕐 *Время:* ${booking.time}
+
+📞 Телефон: ${formatPhone(booking.phone)}
+
+🎉 *Теперь все уведомления будут приходить автоматически!*
+При следующих записях (в том числе к другим салонам) вам не нужно будет повторно подписываться - бот сам пришлёт уведомления.
+
+Чтобы отписаться: /unsubscribe`, [
+                    [{ text: '◀️ В начало', callback_data: 'back_to_start' }]
+                ]);
+
+                console.log(`✅ [Client Bot] Subscribed via booking ID: ${booking.phone} -> ${chatId} (booking: ${text})`);
+                return;
+            }
+        } catch (error) {
+            console.error('Error checking booking ID:', error);
+        }
+    }
+
     // Unknown command
-    await sendMessage(chatId, `Используйте /start для начала работы или /help для справки.`);
+    await sendMessage(chatId, `Используйте /start для начала работы или /help для справки.
+
+Если у вас есть ID записи - просто отправьте его сюда.`);
 }
 
 async function handleUpdate(update: TelegramUpdate): Promise<void> {
