@@ -53,16 +53,33 @@ interface GetUpdatesResponse {
 
 let lastUpdateId = 0;
 
-async function sendMessage(chatId: number, text: string): Promise<void> {
+// User states for conversation flow
+const userStates: Map<number, { state: string; data?: Record<string, string> }> = new Map();
+
+interface InlineKeyboardButton {
+    text: string;
+    callback_data?: string;
+    url?: string;
+}
+
+async function sendMessage(chatId: number, text: string, inlineKeyboard?: InlineKeyboardButton[][]): Promise<void> {
     try {
+        const body: Record<string, unknown> = {
+            chat_id: chatId,
+            text: text,
+            parse_mode: 'Markdown',
+        };
+
+        if (inlineKeyboard) {
+            body.reply_markup = {
+                inline_keyboard: inlineKeyboard,
+            };
+        }
+
         await fetch(`${TELEGRAM_API_URL}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                chat_id: chatId,
-                text: text,
-                parse_mode: 'Markdown',
-            }),
+            body: JSON.stringify(body),
         });
     } catch (error) {
         console.error('Error sending message:', error);
@@ -84,6 +101,54 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
     const chatId = callbackQuery.message.chat.id;
     const messageId = callbackQuery.message.message_id;
     const data = callbackQuery.data;
+    const firstName = callbackQuery.from.first_name;
+
+    // Обработка выбора роли
+    if (data === 'role_client') {
+        userStates.set(chatId, { state: 'awaiting_phone' });
+        await answerCallbackQuery(callbackQuery.id, 'Вы выбрали: Клиент');
+        await sendMessage(chatId, `👤 *Вы выбрали: Клиент*
+
+Чтобы получать уведомления о ваших записях, отправьте ваш номер телефона в формате:
+
+\`77071234567\`
+
+(без пробелов и дефисов)`);
+        return;
+    }
+
+    if (data === 'role_provider') {
+        userStates.delete(chatId);
+        await answerCallbackQuery(callbackQuery.id, 'Вы выбрали: Поставщик');
+        await sendMessage(chatId, `🏢 *Вы выбрали: Поставщик услуг*
+
+🆔 *Ваш Chat ID:* \`${chatId}\`
+
+*Инструкция:*
+1. Зарегистрируйтесь на [cita.kz/hey](https://cita.kz/hey)
+2. Войдите в панель управления
+3. Откройте "Настройки" → "О бизнесе"
+4. Вставьте Chat ID в поле "Telegram Chat ID"
+5. Сохраните
+
+После этого вы будете получать уведомления о новых записях прямо в Telegram!`, [
+            [{ text: '🌐 Открыть cita.kz/hey', url: 'https://cita.kz/hey' }],
+            [{ text: '◀️ Назад', callback_data: 'back_to_start' }]
+        ]);
+        return;
+    }
+
+    if (data === 'back_to_start') {
+        userStates.delete(chatId);
+        await answerCallbackQuery(callbackQuery.id);
+        await sendMessage(chatId, `👋 *Добро пожаловать в Cita.kz!*
+
+Выберите кто вы:`, [
+            [{ text: '👤 Я КЛИЕНТ', callback_data: 'role_client' }],
+            [{ text: '🏢 Я поставщик услуг', callback_data: 'role_provider' }]
+        ]);
+        return;
+    }
 
     // Парсим callback_data: confirm_bookingId или reject_bookingId
     const [action, bookingId] = data.split('_');
@@ -173,6 +238,47 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
     const text = update.message.text.trim();
     const firstName = update.message.from.first_name;
 
+    // Проверяем состояние пользователя (ожидание телефона)
+    const userState = userStates.get(chatId);
+    if (userState?.state === 'awaiting_phone' && !text.startsWith('/')) {
+        const phone = normalizePhone(text);
+
+        if (phone.length === 11) {
+            try {
+                await prisma.telegramSubscriber.upsert({
+                    where: { phone },
+                    update: { telegramChatId: String(chatId) },
+                    create: { phone, telegramChatId: String(chatId) },
+                });
+
+                userStates.delete(chatId);
+
+                await sendMessage(chatId, `✅ *Вы успешно подписались!*
+
+📞 Телефон: +${phone.slice(0, 1)} ${phone.slice(1, 4)} ${phone.slice(4, 7)} ${phone.slice(7)}
+
+Теперь вы будете получать уведомления о статусе ваших записей на Cita.kz.
+
+Чтобы отписаться: /unsubscribe`, [
+                    [{ text: '◀️ В начало', callback_data: 'back_to_start' }]
+                ]);
+
+                console.log(`✅ Client subscribed: ${phone} -> ${chatId}`);
+                return;
+            } catch (error) {
+                console.error('Error subscribing:', error);
+                await sendMessage(chatId, '❌ Ошибка подписки. Попробуйте позже.');
+                return;
+            }
+        } else {
+            await sendMessage(chatId, `⚠️ Неверный формат номера.
+
+Отправьте номер в формате: \`77071234567\`
+(11 цифр, без пробелов)`);
+            return;
+        }
+    }
+
     // Команда /start с параметром (deep link)
     if (text.startsWith('/start')) {
         const parts = text.split(' ');
@@ -195,7 +301,9 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
 
 Теперь вы будете получать уведомления о статусе ваших записей на Cita.kz.
 
-Чтобы отписаться: /unsubscribe`);
+Чтобы отписаться: /unsubscribe`, [
+                        [{ text: '◀️ В начало', callback_data: 'back_to_start' }]
+                    ]);
 
                     console.log(`✅ Client subscribed via deep link: ${phone} -> ${chatId}`);
                     return;
@@ -207,25 +315,16 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
             }
         }
 
-        // Обычный /start без параметра
-        await sendMessage(chatId, `👋 Привет, ${firstName}!
+        // Обычный /start без параметра - показываем две кнопки
+        userStates.delete(chatId);
+        await sendMessage(chatId, `👋 *Добро пожаловать в Cita.kz!*
 
-🆔 *Ваш Chat ID:* \`${chatId}\`
+Сервис онлайн-записи на услуги.
 
-*Для владельцев бизнеса:*
-1. Скопируйте Chat ID выше
-2. Зайдите в вашу панель управления
-3. Откройте "Настройки" → "О бизнесе"
-4. Вставьте Chat ID в поле "Telegram Chat ID"
-5. Сохраните
-
-*Для клиентов:*
-Чтобы получать уведомления о ваших записях, отправьте:
-/subscribe ваш\\_номер\\_телефона
-
-Например: /subscribe 77071234567
-
-🎉 Готово!`);
+Выберите кто вы:`, [
+            [{ text: '👤 Я КЛИЕНТ', callback_data: 'role_client' }],
+            [{ text: '🏢 Я поставщик услуг', callback_data: 'role_provider' }]
+        ]);
         return;
     }
 

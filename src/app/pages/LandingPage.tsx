@@ -1,25 +1,33 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Smile, Heart } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
 import { ProviderSetup } from "../components/ProviderSetup";
-import boundedFont from "@/assets/Bounded-Regular.otf";
 
 export function LandingPage() {
   const [showSetup, setShowSetup] = useState(false);
 
+  // Load Bounded font only for this page
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @font-face {
+        font-family: 'Bounded';
+        src: url('/fonts/Bounded-Regular.otf') format('opentype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+    `;
+    document.head.appendChild(style);
+
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100" style={{ fontFamily: 'Bounded, sans-serif' }}>
-      {/* Font face definition */}
-      <style>{`
-        @font-face {
-          font-family: 'Bounded';
-          src: url('${boundedFont}') format('opentype');
-          font-weight: normal;
-          font-style: normal;
-        }
-      `}</style>
-
       {/* Registration Modal */}
       {showSetup && <ProviderSetup onClose={() => setShowSetup(false)} />}
       {/* Hero Section */}
