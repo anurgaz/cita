@@ -13,7 +13,7 @@ interface DateTimeStepProps {
 
 export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: DateTimeStepProps) {
   const { slug } = useParams<{ slug: string }>();
-  const [selectedDate, setSelectedDate] = useState<Date>(initialData?.date || new Date(2026, 0, 16));
+  const [selectedDate, setSelectedDate] = useState<Date>(initialData?.date || new Date());
   const [selectedTime, setSelectedTime] = useState<string>(initialData?.time || '');
   const [firstName, setFirstName] = useState(initialData?.firstName || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
@@ -114,6 +114,7 @@ export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: D
               }}
               viewMode="month"
               showViewToggle={false}
+              minDate={new Date()}
             />
           </div>
         </div>

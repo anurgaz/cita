@@ -6,6 +6,7 @@ interface MultiViewCalendarProps {
   onDateSelect: (date: Date) => void;
   viewMode: 'day' | '3day' | 'week' | 'month';
   showViewToggle?: boolean;
+  minDate?: Date; // Minimum selectable date (dates before this are disabled)
   bookings?: Array<{
     id: string;
     date: Date;
@@ -21,6 +22,7 @@ export function MultiViewCalendar({
   onDateSelect,
   viewMode,
   showViewToggle = true,
+  minDate,
   bookings = [],
 }: MultiViewCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
@@ -79,6 +81,11 @@ export function MultiViewCalendar({
   const prevDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() - 1);
+    // Don't go before minDate
+    if (minDate) {
+      const minDateStart = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
+      if (newDate < minDateStart) return;
+    }
     onDateSelect(newDate);
   };
 
@@ -105,6 +112,14 @@ export function MultiViewCalendar({
     );
   };
 
+  // Check if a date is before minDate (disabled)
+  const isBeforeMinDate = (day: number) => {
+    if (!minDate) return false;
+    const date = new Date(currentYear, currentMonth, day);
+    const minDateStart = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
+    return date < minDateStart;
+  };
+
   const getBookingsForDate = (date: Date) => {
     return bookings.filter((booking) => {
       const bDate = new Date(booking.date);
@@ -125,21 +140,25 @@ export function MultiViewCalendar({
       const date = new Date(currentYear, currentMonth, day);
       const isSelected = isSameDay(date, selectedDate);
       const isCurrentDay = isToday(day);
+      const isDisabled = isBeforeMinDate(day);
       const dayBookings = getBookingsForDate(date);
 
       days.push(
         <button
           key={day}
-          onClick={() => onDateSelect(date)}
-          className={`aspect-square flex flex-col items-center justify-center rounded-lg transition-colors relative p-1 ${isSelected
-            ? 'bg-[#ff3131] text-white'
-            : isCurrentDay
-              ? 'bg-red-100 text-[#ff3131] font-medium'
-              : 'hover:bg-gray-100'
+          onClick={() => !isDisabled && onDateSelect(date)}
+          disabled={isDisabled}
+          className={`aspect-square flex flex-col items-center justify-center rounded-lg transition-colors relative p-1 ${isDisabled
+            ? 'text-gray-300 cursor-not-allowed'
+            : isSelected
+              ? 'bg-[#ff3131] text-white'
+              : isCurrentDay
+                ? 'bg-red-100 text-[#ff3131] font-medium'
+                : 'hover:bg-gray-100'
             }`}
         >
           <span className="text-sm">{day}</span>
-          {dayBookings.length > 0 && (
+          {dayBookings.length > 0 && !isDisabled && (
             <div className="flex gap-0.5 mt-1">
               {dayBookings.slice(0, 3).map((_, index) => (
                 <div
