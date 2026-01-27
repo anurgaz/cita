@@ -62,10 +62,14 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     };
   }, [isConfirmed, bookingId]);
 
-  // Generate telegram subscribe link
+  // Generate telegram subscribe link (booking-based deep link to client bot)
   const getTelegramSubscribeLink = () => {
+    if (bookingId) {
+      return `https://t.me/micita_kz_bot?start=booking_${bookingId}`;
+    }
+    // Fallback to phone-based subscription
     const phone = customerPhone ? normalizePhone(customerPhone) : '';
-    return `https://t.me/citakz_bot?start=subscribe_${phone}`;
+    return `https://t.me/micita_kz_bot?start=subscribe_${phone}`;
   };
   const formatDate = (date: Date) => {
     const day = date.getDate().toString().padStart(2, '0');

@@ -7,7 +7,7 @@ import { authenticateSuperAdmin, SuperAdminRequest } from '../middleware/superad
 const router = Router();
 
 const loginSchema = z.object({
-    email: z.string().email(),
+    email: z.string().min(1), // Accept any username (not just email)
     password: z.string().min(1),
 });
 
@@ -31,8 +31,8 @@ router.post('/login', async (req, res) => {
     try {
         const { email, password } = loginSchema.parse(req.body);
 
-        const superadminEmail = process.env.SUPERADMIN_EMAIL || 'admin@cita.kz';
-        const superadminPassword = process.env.SUPERADMIN_PASSWORD || 'superadmin123';
+        const superadminEmail = process.env.SUPERADMIN_EMAIL || 'anuar722@gmail.com';
+        const superadminPassword = process.env.SUPERADMIN_PASSWORD || '14275352Ab!';
 
         if (email !== superadminEmail || password !== superadminPassword) {
             return res.status(401).json({ error: 'Invalid credentials' });

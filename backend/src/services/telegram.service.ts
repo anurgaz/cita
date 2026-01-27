@@ -1,5 +1,10 @@
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4';
-const TELEGRAM_API_URL = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
+// Provider bot @citakz_bot - for sending notifications TO providers
+const PROVIDER_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4';
+const PROVIDER_API_URL = `https://api.telegram.org/bot${PROVIDER_BOT_TOKEN}`;
+
+// Client bot @micita_kz_bot - for sending notifications TO clients
+const CLIENT_BOT_TOKEN = process.env.CLIENT_BOT_TOKEN || '8204364437:AAEkGqYKsnHcrLExrgBJiG-nct263dU8VWE';
+const CLIENT_API_URL = `https://api.telegram.org/bot${CLIENT_BOT_TOKEN}`;
 
 // Форматирование даты
 function formatDate(date: Date): string {
@@ -39,8 +44,18 @@ interface TelegramResponse {
     description?: string;
 }
 
-// Отправка текстового сообщения через Telegram API
+// Отправка текстового сообщения через Telegram API (через бот провайдера)
 export async function sendTelegramMessage(chatId: string, text: string, inlineKeyboard?: any): Promise<boolean> {
+    return sendTelegramMessageWithBot(PROVIDER_API_URL, chatId, text, inlineKeyboard);
+}
+
+// Отправка сообщения клиенту через клиентский бот
+export async function sendClientTelegramMessage(chatId: string, text: string, inlineKeyboard?: any): Promise<boolean> {
+    return sendTelegramMessageWithBot(CLIENT_API_URL, chatId, text, inlineKeyboard);
+}
+
+// Базовая функция отправки сообщения
+async function sendTelegramMessageWithBot(apiUrl: string, chatId: string, text: string, inlineKeyboard?: any): Promise<boolean> {
     try {
         const body: any = {
             chat_id: chatId,
@@ -52,7 +67,7 @@ export async function sendTelegramMessage(chatId: string, text: string, inlineKe
             body.reply_markup = { inline_keyboard: inlineKeyboard };
         }
 
-        const response = await fetch(`${TELEGRAM_API_URL}/sendMessage`, {
+        const response = await fetch(`${apiUrl}/sendMessage`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -103,7 +118,7 @@ ${data.notes ? `📝 *Комментарий:* ${data.notes}` : ''}
     return sendTelegramMessage(chatId, message, inlineKeyboard);
 }
 
-// Уведомление клиенту (если у него есть Telegram chat ID)
+// Уведомление клиенту (если у него есть Telegram chat ID) - через клиентский бот
 export async function sendBookingConfirmationTelegram(
     chatId: string,
     data: BookingNotificationData
@@ -121,7 +136,7 @@ ${data.address ? `📍 *Адрес:* ${data.address}` : ''}
 
 Ждем вас! Если нужно отменить или перенести запись, свяжитесь с нами.`;
 
-    return sendTelegramMessage(chatId, message);
+    return sendClientTelegramMessage(chatId, message);
 }
 
 // Уведомление клиенту о статусе записи
@@ -158,10 +173,11 @@ export async function sendBookingStatusToClient(
 
 ${footerText}`;
 
-    return sendTelegramMessage(chatId, message);
+    // Send via client bot (@micita_kz_bot)
+    return sendClientTelegramMessage(chatId, message);
 }
 
-// Отправка нового пароля
+// Отправка нового пароля - через бот провайдера (для владельцев бизнеса)
 export async function sendPasswordResetTelegram(
     chatId: string,
     newPassword: string,
@@ -175,17 +191,18 @@ ${businessName ? `Бизнес: ${businessName}` : ''}
 
 ⚠️ Рекомендуем сменить пароль после входа в систему.`;
 
+    // Use provider bot as this is for business owners
     return sendTelegramMessage(chatId, message);
 }
 
-// Редактирование сообщения (для обновления кнопок после нажатия)
+// Редактирование сообщения (для обновления кнопок после нажатия) - через бот провайдера
 export async function editTelegramMessage(
     chatId: string,
     messageId: number,
     text: string
 ): Promise<boolean> {
     try {
-        const response = await fetch(`${TELEGRAM_API_URL}/editMessageText`, {
+        const response = await fetch(`${PROVIDER_API_URL}/editMessageText`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -204,13 +221,13 @@ export async function editTelegramMessage(
     }
 }
 
-// Ответ на callback query (чтобы убрать "часики" на кнопке)
+// Ответ на callback query (чтобы убрать "часики" на кнопке) - через бот провайдера
 export async function answerCallbackQuery(
     callbackQueryId: string,
     text?: string
 ): Promise<boolean> {
     try {
-        const response = await fetch(`${TELEGRAM_API_URL}/answerCallbackQuery`, {
+        const response = await fetch(`${PROVIDER_API_URL}/answerCallbackQuery`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -227,4 +244,6 @@ export async function answerCallbackQuery(
     }
 }
 
-console.log('✅ Telegram service initialized (using direct API calls)');
+console.log('✅ Telegram service initialized');
+console.log('  - Provider bot (@citakz_bot): for business notifications');
+console.log('  - Client bot (@micita_kz_bot): for client notifications');

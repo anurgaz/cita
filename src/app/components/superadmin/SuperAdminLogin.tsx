@@ -42,13 +42,13 @@ export function SuperAdminLogin({ onLogin }: SuperAdminLoginProps) {
 
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
-                        <label className="block text-sm mb-2 text-gray-300">Email</label>
+                        <label className="block text-sm mb-2 text-gray-300">Login</label>
                         <input
-                            type="email"
+                            type="text"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             className="w-full px-4 py-3 rounded-lg bg-gray-700 border border-gray-600 text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                            placeholder="admin@cita.kz"
+                            placeholder="Enter login"
                             required
                         />
                     </div>
