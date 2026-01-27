@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { BookingPage } from './pages/BookingPage';
 import { AdminPage } from './pages/AdminPage';
 import { SuperAdminPage } from './pages/SuperAdminPage';
+import { LandingPage } from './pages/LandingPage';
 
 export default function App() {
   return (
@@ -9,6 +10,9 @@ export default function App() {
       <Routes>
         {/* Главная страница - вход для провайдеров */}
         <Route path="/" element={<AdminPage />} />
+
+        {/* Landing page */}
+        <Route path="/hey" element={<LandingPage />} />
 
         {/* Super Admin панель */}
         <Route path="/superadmin" element={<SuperAdminPage />} />
