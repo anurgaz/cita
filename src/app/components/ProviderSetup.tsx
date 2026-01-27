@@ -10,6 +10,7 @@ import {
   Calendar,
   FileText,
   Loader2,
+  ArrowRight,
 } from "lucide-react";
 import { authAPI } from "@/services/api";
 
@@ -447,8 +448,15 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
     );
   }
 
+  // Navigate to next tab
+  const goToNextTab = () => {
+    if (activeTab === "business") setActiveTab("services");
+    else if (activeTab === "services") setActiveTab("masters");
+    else if (activeTab === "masters") setActiveTab("schedule");
+  };
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" style={{ fontFamily: 'Arial, sans-serif' }}>
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-[#ff3131] text-white px-8 py-6 flex items-center justify-between">
@@ -549,7 +557,7 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                     setBusinessName(e.target.value)
                   }
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3366FF]"
-                  placeholder="Напр��мер: Barbershop Premium"
+                  placeholder="Название заведения"
                 />
               </div>
               <div>
@@ -1409,23 +1417,33 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
           >
             Отмена
           </button>
-          <button
-            onClick={handleSave}
-            disabled={isLoading}
-            className="flex items-center gap-2 px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Регистрация...</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>Сохранить</span>
-              </>
-            )}
-          </button>
+          {activeTab === "schedule" ? (
+            <button
+              onClick={handleSave}
+              disabled={isLoading}
+              className="flex items-center gap-2 px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Регистрация...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>Сохранить</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              onClick={goToNextTab}
+              className="flex items-center gap-2 px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors"
+            >
+              <span>Дальше</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     </div>
