@@ -84,13 +84,25 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
 
     // Service handlers
     const handleSaveService = async () => {
+        // Validate required fields
+        if (!serviceForm.name.trim()) {
+            setError('Введите название услуги');
+            return;
+        }
+        const duration = Number(serviceForm.duration);
+        if (!duration || duration <= 0) {
+            setError('Введите длительность услуги (больше 0)');
+            return;
+        }
+
         try {
             const data = {
-                name: serviceForm.name,
-                duration: Number(serviceForm.duration) || 30,
+                name: serviceForm.name.trim(),
+                duration: duration,
                 price: Number(serviceForm.price) || 0,
-                description: serviceForm.description,
+                description: serviceForm.description || '',
             };
+            console.log('Saving service:', data);
             if (editingService) {
                 await servicesAPI.update(editingService.id, data);
             } else {
@@ -100,8 +112,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             setShowServiceModal(false);
             setEditingService(null);
             setServiceForm({ name: '', duration: '', price: '', description: '' });
+            setError(null);
         } catch (err) {
-            setError('Ошибка сохранения услуги');
+            const errorMsg = err instanceof Error ? err.message : 'Ошибка сохранения услуги';
+            console.error('Error saving service:', err);
+            setError(errorMsg);
         }
     };
 

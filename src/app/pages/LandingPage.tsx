@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Smile, Heart } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
-import { ProviderSetup } from "../components/ProviderSetup";
 
 export function LandingPage() {
-  const [showSetup, setShowSetup] = useState(false);
+  const navigate = useNavigate();
 
   // Load Bounded font only for this page
   useEffect(() => {
@@ -28,8 +28,6 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100" style={{ fontFamily: 'Bounded, sans-serif' }}>
-      {/* Registration Modal */}
-      {showSetup && <ProviderSetup onClose={() => setShowSetup(false)} />}
       {/* Hero Section */}
       <div className="px-6 pt-3 pb-12 text-center">
         <div className="w-48 h-48 mx-auto mb-2 flex items-center justify-center relative">
@@ -52,7 +50,7 @@ export function LandingPage() {
         </p>
 
         <button
-          onClick={() => setShowSetup(true)}
+          onClick={() => navigate("/register")}
           className="w-full max-w-sm bg-gradient-to-r from-cyan-50 to-teal-100 text-[#ff3131] border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:from-cyan-100 hover:to-teal-200 hover:scale-105 transition-all mx-auto block shadow-lg hover:shadow-xl animate-pulse"
         >
           СОЗДАТЬ РАСПИСАНИЕ

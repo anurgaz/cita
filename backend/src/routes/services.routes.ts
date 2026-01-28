@@ -7,8 +7,8 @@ const router = Router();
 
 const serviceSchema = z.object({
     name: z.string().min(1),
-    duration: z.number().positive(),
-    price: z.number().positive(),
+    duration: z.number().positive(), // Must be > 0 minutes
+    price: z.number().nonnegative(), // Can be 0 for free services
     description: z.string().optional(),
 });
 

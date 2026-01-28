@@ -3,6 +3,7 @@ import { BookingPage } from './pages/BookingPage';
 import { AdminPage } from './pages/AdminPage';
 import { SuperAdminPage } from './pages/SuperAdminPage';
 import { LandingPage } from './pages/LandingPage';
+import { RegistrationPage } from './pages/RegistrationPage';
 
 export default function App() {
   return (
@@ -13,6 +14,9 @@ export default function App() {
 
         {/* Landing page */}
         <Route path="/hey" element={<LandingPage />} />
+
+        {/* Registration page (full page) */}
+        <Route path="/register" element={<RegistrationPage />} />
 
         {/* Super Admin панель */}
         <Route path="/superadmin" element={<SuperAdminPage />} />

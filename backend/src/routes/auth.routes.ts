@@ -12,12 +12,28 @@ const loginSchema = z.object({
     password: z.string().min(6),
 });
 
+const serviceInputSchema = z.object({
+    name: z.string().min(1),
+    description: z.string().optional().default(''),
+    duration: z.number().positive(),
+    price: z.number().nonnegative(),
+    executors: z.array(z.string()).optional().default([]),
+});
+
+const masterInputSchema = z.object({
+    name: z.string().min(1),
+    specialties: z.array(z.string()).optional().default([]),
+});
+
 const registerSchema = z.object({
     email: z.string().email(),
     password: z.string().min(6),
     name: z.string().min(1),
     phone: z.string().min(10), // номер телефона станет slug
     businessName: z.string().min(1),
+    // Optional services and masters to create during registration
+    services: z.array(serviceInputSchema).optional().default([]),
+    masters: z.array(masterInputSchema).optional().default([]),
 });
 
 const resetPasswordSchema = z.object({
@@ -89,7 +105,7 @@ router.post('/login', async (req, res) => {
 // Register new provider
 router.post('/register', async (req, res) => {
     try {
-        const { email, password, name, phone, businessName } = registerSchema.parse(req.body);
+        const { email, password, name, phone, businessName, services, masters } = registerSchema.parse(req.body);
 
         // Проверяем, что email не занят
         const existingAdmin = await prisma.admin.findUnique({ where: { email } });
@@ -145,7 +161,44 @@ router.post('/register', async (req, res) => {
                 },
             });
 
-            return { business, admin };
+            // Создаем мастеров если они указаны
+            const createdMasters: { id: string; name: string }[] = [];
+            if (masters && masters.length > 0) {
+                for (const masterData of masters) {
+                    const master = await tx.master.create({
+                        data: {
+                            name: masterData.name,
+                            businessId: business.id,
+                        },
+                    });
+                    createdMasters.push({ id: master.id, name: master.name });
+                }
+            }
+
+            // Создаем услуги если они указаны
+            if (services && services.length > 0) {
+                for (const serviceData of services) {
+                    // Find master IDs by name from executors
+                    const masterIds = serviceData.executors
+                        .map(executorName => createdMasters.find(m => m.name === executorName)?.id)
+                        .filter((id): id is string => !!id);
+
+                    await tx.service.create({
+                        data: {
+                            name: serviceData.name,
+                            description: serviceData.description || '',
+                            duration: serviceData.duration,
+                            price: serviceData.price,
+                            businessId: business.id,
+                            masters: masterIds.length > 0 ? {
+                                connect: masterIds.map(id => ({ id }))
+                            } : undefined,
+                        },
+                    });
+                }
+            }
+
+            return { business, admin, mastersCount: createdMasters.length, servicesCount: services?.length || 0 };
         });
 
         // Создаем токен

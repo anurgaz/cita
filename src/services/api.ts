@@ -69,12 +69,27 @@ export interface AdminUser {
     businessSlug?: string;
 }
 
+export interface ServiceInput {
+    name: string;
+    description?: string;
+    duration: number;
+    price: number;
+    executors?: string[];
+}
+
+export interface MasterInput {
+    name: string;
+    specialties?: string[];
+}
+
 export interface RegisterData {
     email: string;
     password: string;
     name: string;
     phone: string;
     businessName: string;
+    services?: ServiceInput[];
+    masters?: MasterInput[];
 }
 
 export interface LoginResponse {

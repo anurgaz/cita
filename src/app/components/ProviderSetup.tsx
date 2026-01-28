@@ -314,12 +314,33 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
     setIsLoading(true);
 
     try {
+      // Prepare services data for API (filter out empty ones)
+      const servicesData = services
+        .filter(s => s.name.trim())
+        .map(s => ({
+          name: s.name,
+          description: s.description || '',
+          duration: s.duration || 30,
+          price: s.price || 0,
+          executors: s.executors.filter(e => e !== 'Бәрібір'), // Remove "Any" option for executors
+        }));
+
+      // Prepare masters data for API (filter out empty ones)
+      const mastersData = masters
+        .filter(m => m.name.trim())
+        .map(m => ({
+          name: m.name,
+          specialties: m.specialties || [],
+        }));
+
       const response = await authAPI.register({
         email: businessEmail,
         password,
         name: businessName,
         phone: businessPhone,
         businessName,
+        services: servicesData,
+        masters: mastersData,
       });
 
       // Store the booking slug from response (strip any URL prefix if present)
@@ -327,16 +348,6 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
       // Remove URL prefix if the API returns full URL like "https://cita.kz/..."
       slug = slug.replace(/^https?:\/\/[^/]+\//, '');
       setBookingSlug(slug);
-
-      // Save additional config to localStorage for later use in admin panel
-      const config = {
-        services,
-        masters,
-        workingHours,
-        useIndividualSchedules,
-        masterSchedules,
-      };
-      localStorage.setItem("providerConfig", JSON.stringify(config));
 
       setShowSuccess(true);
     } catch (err) {
