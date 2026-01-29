@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useGoogleReCaptcha } from 'react-google-recaptcha-v3';
 import { AppHeader } from '@/app/components/AppHeader';
 import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
@@ -26,7 +26,6 @@ interface ServiceData {
 
 export function BookingPage() {
     const { slug } = useParams<{ slug: string }>();
-    const navigate = useNavigate();
     const { executeRecaptcha } = useGoogleReCaptcha();
     const [currentStep, setCurrentStep] = useState(1);
     const [serviceData, setServiceData] = useState<ServiceData | null>(null);
@@ -212,7 +211,6 @@ export function BookingPage() {
                                 onNext={handleServiceNext}
                                 initialData={serviceData || undefined}
                                 services={services}
-                                onBack={() => navigate(-1)}
                             />
                         )}
                         {currentStep === 2 && serviceData && (
