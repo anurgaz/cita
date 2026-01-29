@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useGoogleReCaptcha } from 'react-google-recaptcha-v3';
 import { AppHeader } from '@/app/components/AppHeader';
 import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
 import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/components/MasterDateTimeStep';
@@ -26,6 +27,7 @@ interface ServiceData {
 export function BookingPage() {
     const { slug } = useParams<{ slug: string }>();
     const navigate = useNavigate();
+    const { executeRecaptcha } = useGoogleReCaptcha();
     const [currentStep, setCurrentStep] = useState(1);
     const [serviceData, setServiceData] = useState<ServiceData | null>(null);
     const [masterDateTimeData, setMasterDateTimeData] = useState<MasterDateTimeContactData | null>(null);
@@ -79,13 +81,19 @@ export function BookingPage() {
         setCurrentStep(3);
     };
 
-    const handleConfirm = async () => {
+    const handleConfirm = useCallback(async () => {
         if (!slug || !serviceData || !masterDateTimeData) {
             alert('Не все данные заполнены');
             return;
         }
 
         try {
+            // Execute reCAPTCHA v3 verification
+            let recaptchaToken: string | undefined;
+            if (executeRecaptcha) {
+                recaptchaToken = await executeRecaptcha('booking');
+            }
+
             // Format date using local timezone (not UTC) to prevent date shift
             const year = masterDateTimeData.date.getFullYear();
             const month = String(masterDateTimeData.date.getMonth() + 1).padStart(2, '0');
@@ -100,6 +108,7 @@ export function BookingPage() {
                 firstName: masterDateTimeData.firstName,
                 phone: masterDateTimeData.phone,
                 notes: masterDateTimeData.notes,
+                recaptchaToken,
             });
 
             setBookingId(booking.id);
@@ -109,7 +118,7 @@ export function BookingPage() {
             const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
             alert(errorMessage);
         }
-    };
+    }, [slug, serviceData, masterDateTimeData, executeRecaptcha]);
 
     const handleNewBooking = () => {
         setCurrentStep(1);

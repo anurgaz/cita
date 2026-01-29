@@ -215,6 +215,7 @@ export const publicAPI = {
         time: string;
         serviceId: string;
         masterId?: string;
+        recaptchaToken?: string;
     }) => apiCall<Booking>(`/bookings/business/${slug}`, {
         method: 'POST',
         body: JSON.stringify(data),

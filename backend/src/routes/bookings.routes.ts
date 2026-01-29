@@ -14,7 +14,27 @@ const bookingSchema = z.object({
     time: z.string(),
     serviceId: z.string(),
     masterId: z.string().optional(),
+    recaptchaToken: z.string().optional(),
 });
+
+// Verify reCAPTCHA v3 token with Google
+async function verifyRecaptcha(token: string): Promise<boolean> {
+    const secretKey = process.env.RECAPTCHA_SECRET_KEY;
+    if (!secretKey) return true; // Skip if not configured
+
+    try {
+        const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `secret=${secretKey}&response=${token}`,
+        });
+        const data = await response.json() as { success: boolean; score?: number };
+        return data.success && (data.score === undefined || data.score >= 0.3);
+    } catch {
+        console.error('reCAPTCHA verification failed');
+        return false;
+    }
+}
 
 const updateBookingSchema = z.object({
     status: z.enum(['pending', 'confirmed', 'cancelled', 'completed']),
@@ -264,6 +284,17 @@ router.post('/business/:slug', async (req, res) => {
         }
 
         const data = bookingSchema.parse(req.body);
+
+        // Verify reCAPTCHA token if secret key is configured
+        if (process.env.RECAPTCHA_SECRET_KEY) {
+            if (!data.recaptchaToken) {
+                return res.status(400).json({ error: 'reCAPTCHA verification required' });
+            }
+            const isHuman = await verifyRecaptcha(data.recaptchaToken);
+            if (!isHuman) {
+                return res.status(403).json({ error: 'reCAPTCHA verification failed' });
+            }
+        }
 
         const normalizedPhone = normalizePhone(data.phone);
 
