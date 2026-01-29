@@ -44,6 +44,7 @@ describe('Auth Routes', () => {
                     phone: '+77771234567',
                     email: 'business@example.com',
                     address: 'Test Address',
+                    telegramChatId: null,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 }
@@ -77,6 +78,7 @@ describe('Auth Routes', () => {
                     phone: '+77771234567',
                     email: 'business@example.com',
                     address: 'Test Address',
+                    telegramChatId: null,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 }
@@ -138,6 +140,7 @@ describe('Auth Routes', () => {
                 phone: '+77771234567',
                 email: 'existing@example.com',
                 address: 'Address',
+                telegramChatId: null,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             });
@@ -168,6 +171,7 @@ describe('Auth Routes', () => {
                 phone: '+77771234567',
                 email: 'new@example.com',
                 address: '',
+                telegramChatId: null,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };

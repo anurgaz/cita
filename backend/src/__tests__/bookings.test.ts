@@ -12,6 +12,7 @@ describe('Bookings Routes', () => {
         phone: '+77771234567',
         email: 'business@example.com',
         address: 'Test Address',
+        telegramChatId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     };
