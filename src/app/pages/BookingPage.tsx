@@ -137,6 +137,15 @@ export function BookingPage() {
         }
     };
 
+    const handleStepClick = (step: number) => {
+        if (step < currentStep && !isBookingConfirmed) {
+            if (currentStep === 3) {
+                setIsBookingConfirmed(false);
+            }
+            setCurrentStep(step);
+        }
+    };
+
     if (loading) {
         return <div className="min-h-screen flex items-center justify-center">Загрузка...</div>;
     }
@@ -202,6 +211,7 @@ export function BookingPage() {
                             currentStep === 2 ? "МАСТЕР, ДАТА И ВРЕМЯ" :
                                 "ПОДТВЕРЖДЕНИЕ ЗАПИСИ"
                     }
+                    onStepClick={!isBookingConfirmed ? handleStepClick : undefined}
                 />
 
                 <div className="relative bg-gray-50 min-h-[600px] flex flex-col">

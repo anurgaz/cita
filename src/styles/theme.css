@@ -119,6 +119,11 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Hide reCAPTCHA v3 badge (required disclosure is in the footer) */
+.grecaptcha-badge {
+  visibility: hidden !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

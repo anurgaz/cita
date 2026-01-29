@@ -4,12 +4,14 @@ interface AppHeaderProps {
   currentStep: number;
   totalSteps: number;
   stepTitle?: string;
+  onStepClick?: (step: number) => void;
 }
 
 export function AppHeader({
   currentStep,
   totalSteps,
   stepTitle,
+  onStepClick,
 }: AppHeaderProps) {
   return (
     <div className="bg-[rgb(244,203,203)] text-white rounded-t-3xl px-[15px] py-[0px] m-[0px] h-[180px] overflow-hidden relative">
@@ -25,17 +27,24 @@ export function AppHeader({
           {Array.from(
             { length: totalSteps },
             (_, i) => i + 1,
-          ).map((step) => (
-            <div
-              key={step}
-              className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-medium transition-all ${step === currentStep
-                  ? "bg-[#ff3131] text-white"
-                  : "bg-white text-[#ff3131]"
-                }`}
-            >
-              {step}
-            </div>
-          ))}
+          ).map((step) => {
+            const canClick = onStepClick && step < currentStep;
+            return (
+              <button
+                key={step}
+                onClick={() => canClick && onStepClick(step)}
+                disabled={!canClick}
+                className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-medium transition-all ${step === currentStep
+                    ? "bg-[#ff3131] text-white"
+                    : step < currentStep
+                      ? "bg-white text-[#ff3131] cursor-pointer hover:bg-[#ff3131]/10"
+                      : "bg-white text-[#ff3131] opacity-50"
+                  }`}
+              >
+                {step}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
