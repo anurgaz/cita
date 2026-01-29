@@ -21,6 +21,18 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H 159.69.28.60 >> ~/.ssh/known_hosts 2>/dev/null || true
       
+      - name: Set environment variables on server
+        run: |
+          ssh -i ~/.ssh/deploy_key root@159.69.28.60 '
+            grep -q "^RECAPTCHA_SECRET_KEY=" /var/www/cita/backend/.env 2>/dev/null \
+              && sed -i "s|^RECAPTCHA_SECRET_KEY=.*|RECAPTCHA_SECRET_KEY=${{ secrets.RECAPTCHA_SECRET_KEY }}|" /var/www/cita/backend/.env \
+              || echo "RECAPTCHA_SECRET_KEY=${{ secrets.RECAPTCHA_SECRET_KEY }}" >> /var/www/cita/backend/.env
+
+            grep -q "^VITE_RECAPTCHA_SITE_KEY=" /var/www/cita/.env 2>/dev/null \
+              && sed -i "s|^VITE_RECAPTCHA_SITE_KEY=.*|VITE_RECAPTCHA_SITE_KEY=${{ secrets.VITE_RECAPTCHA_SITE_KEY }}|" /var/www/cita/.env \
+              || echo "VITE_RECAPTCHA_SITE_KEY=${{ secrets.VITE_RECAPTCHA_SITE_KEY }}" >> /var/www/cita/.env
+          '
+
       - name: Deploy to server
         run: |
           ssh -i ~/.ssh/deploy_key root@159.69.28.60 'bash /var/www/cita/deploy.sh'
