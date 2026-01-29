@@ -200,9 +200,11 @@ export const publicAPI = {
     getScheduleBySlug: (slug: string) =>
         apiCall<Schedule[]>(`/schedule/business/${slug}`),
 
-    // Get busy time slots for a specific date
-    getBusySlots: (slug: string, date: string) =>
-        apiCall<string[]>(`/bookings/business/${slug}/slots?date=${date}`),
+    // Get busy time slots for a specific date (optionally filtered by master)
+    getBusySlots: (slug: string, date: string, masterId?: string) =>
+        apiCall<string[]>(
+            `/bookings/business/${slug}/slots?date=${date}${masterId ? `&masterId=${masterId}` : ''}`
+        ),
 
     // Create a booking (public, no auth needed)
     createBooking: (slug: string, data: {

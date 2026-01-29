@@ -1,0 +1,389 @@
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { ChevronLeft, ChevronRight, Lock, User } from 'lucide-react';
+import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
+import { useParams } from 'react-router-dom';
+import { publicAPI } from '@/services/api';
+
+interface Service {
+  id: string;
+  name: string;
+  duration: number;
+  price: number;
+}
+
+interface Master {
+  id: string;
+  name: string;
+  services?: Service[];
+}
+
+export interface MasterDateTimeContactData {
+  masterId: string;    // "any" or uuid
+  masterName: string;
+  date: Date;
+  time: string;
+  firstName: string;
+  phone: string;
+  notes: string;
+}
+
+interface MasterDateTimeStepProps {
+  onNext: (data: MasterDateTimeContactData) => void;
+  initialData?: Partial<MasterDateTimeContactData>;
+  onBack?: () => void;
+  selectedService: Service;
+  masters: Master[];
+}
+
+export function MasterDateTimeStep({
+  onNext,
+  initialData,
+  onBack,
+  selectedService,
+  masters: allMasters,
+}: MasterDateTimeStepProps) {
+  const { slug } = useParams<{ slug: string }>();
+
+  // Filter masters by selected service
+  const availableMasters = useMemo(() => {
+    return allMasters.filter((m) => {
+      if (!m.services || m.services.length === 0) return true;
+      return m.services.some((s) => s.id === selectedService.id);
+    });
+  }, [allMasters, selectedService.id]);
+
+  const [selectedMasterId, setSelectedMasterId] = useState<string>(
+    initialData?.masterId || 'any',
+  );
+  const [selectedDate, setSelectedDate] = useState<Date>(
+    initialData?.date || new Date(),
+  );
+  const [selectedTime, setSelectedTime] = useState<string>(
+    initialData?.time || '',
+  );
+  const [firstName, setFirstName] = useState(initialData?.firstName || '');
+  const [phone, setPhone] = useState(initialData?.phone || '');
+  const [notes, setNotes] = useState(initialData?.notes || '');
+  const [busySlots, setBusySlots] = useState<string[]>([]);
+
+  // Timeline interaction state
+  const [hoverTime, setHoverTime] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const masterScrollRef = useRef<HTMLDivElement>(null);
+
+  // Fetch busy slots when date or master changes
+  useEffect(() => {
+    const fetchSlots = async () => {
+      if (!slug) return;
+      try {
+        const dateStr = selectedDate.toISOString().split('T')[0];
+        const masterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
+        const slots = await publicAPI.getBusySlots(slug, dateStr, masterId);
+        setBusySlots(slots || []);
+      } catch (error) {
+        console.error('Error fetching slots:', error);
+        setBusySlots([]);
+      }
+    };
+
+    fetchSlots();
+    setSelectedTime(''); // Reset time on date/master change
+  }, [selectedDate, selectedMasterId, slug]);
+
+  const handleMasterChange = (masterId: string) => {
+    setSelectedMasterId(masterId);
+    // time reset is handled by the useEffect above
+  };
+
+  const handleNext = () => {
+    if (selectedDate && selectedTime && firstName && phone) {
+      const master = availableMasters.find((m) => m.id === selectedMasterId);
+      onNext({
+        masterId: selectedMasterId,
+        masterName: selectedMasterId === 'any' ? 'Любой мастер' : (master?.name || selectedMasterId),
+        date: selectedDate,
+        time: selectedTime,
+        firstName,
+        phone,
+        notes,
+      });
+    }
+  };
+
+  const isValid = selectedDate && selectedTime && firstName && phone;
+
+  // Constants for timeline
+  const START_HOUR = 9;
+  const END_HOUR = 21;
+  const HOUR_HEIGHT = 80;
+  const PIXELS_PER_MINUTE = HOUR_HEIGHT / 60;
+  const serviceDuration = selectedService.duration;
+
+  const timeToOffset = (time: string | undefined): number => {
+    if (!time) return 0;
+    const [h, m] = time.split(':').map(Number);
+    return ((h - START_HOUR) * 60 + m) * PIXELS_PER_MINUTE;
+  };
+
+  const offsetToTime = (offsetY: number): string | null => {
+    const minutesFromStart = Math.floor(offsetY / PIXELS_PER_MINUTE);
+    const snapedMinutes = Math.floor(minutesFromStart / 5) * 5;
+
+    const totalMinutes = START_HOUR * 60 + snapedMinutes;
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+
+    if (h < START_HOUR || h >= END_HOUR) return null;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+  };
+
+  const checkCollision = (startTime: string, duration: number): boolean => {
+    const [startH, startM] = startTime.split(':').map(Number);
+    const startTotal = startH * 60 + startM;
+    const endTotal = startTotal + duration;
+
+    for (const busyTime of busySlots) {
+      const [busyH, busyM] = busyTime.split(':').map(Number);
+      const busyTotal = busyH * 60 + busyM;
+
+      if (startTotal < busyTotal + 15 && endTotal > busyTotal) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  return (
+    <div className="flex-1 px-4 sm:px-8 py-8">
+      <div className="max-w-3xl mx-auto space-y-8">
+
+        {/* Master Selection — horizontal radio tags */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="p-4 bg-gray-50 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+              <User className="w-5 h-5 text-[#ff3131]" />
+              Мастер
+            </h3>
+          </div>
+          <div className="p-4">
+            <div
+              ref={masterScrollRef}
+              className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              {/* "Any master" option */}
+              <button
+                onClick={() => handleMasterChange('any')}
+                className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${
+                  selectedMasterId === 'any'
+                    ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
+                    : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
+                }`}
+              >
+                Любой мастер
+              </button>
+              {availableMasters.map((master) => (
+                <button
+                  key={master.id}
+                  onClick={() => handleMasterChange(master.id)}
+                  className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${
+                    selectedMasterId === master.id
+                      ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
+                      : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
+                  }`}
+                >
+                  {master.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Calendar Section */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="p-4 bg-gray-50 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+              <span className="w-2 h-6 bg-[#ff3131] rounded-full"></span>
+              1. Выберите дату
+            </h3>
+          </div>
+          <div className="p-4">
+            <MultiViewCalendar
+              selectedDate={selectedDate}
+              onDateSelect={(date) => setSelectedDate(date)}
+              viewMode="month"
+              showViewToggle={false}
+              minDate={new Date()}
+            />
+          </div>
+        </div>
+
+        {/* Timeline Time Selection */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all duration-300">
+          <div className="p-4 bg-gray-50 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+              <span className="w-2 h-6 bg-[#ff3131] rounded-full"></span>
+              2. Выберите время ({serviceDuration} мин)
+            </h3>
+          </div>
+
+          <div
+            className="relative h-[300px] overflow-y-auto custom-scrollbar bg-white select-none"
+            ref={scrollRef}
+            onMouseMove={(e) => {
+              if (!scrollRef.current) return;
+              const rect = scrollRef.current.getBoundingClientRect();
+              const offsetY = e.clientY - rect.top + scrollRef.current.scrollTop;
+              const time = offsetToTime(offsetY);
+              if (time) setHoverTime(time);
+            }}
+            onMouseLeave={() => setHoverTime(null)}
+            onClick={() => {
+              if (hoverTime && !checkCollision(hoverTime, serviceDuration)) {
+                setSelectedTime(hoverTime);
+              }
+            }}
+          >
+            {/* Hour Grid Lines */}
+            {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
+              const hour = START_HOUR + i;
+              return (
+                <div
+                  key={hour}
+                  className="absolute w-full border-t border-gray-100 flex items-center"
+                  style={{ top: i * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+                >
+                  <span className="absolute -top-3 left-4 bg-white px-1 text-xs text-gray-400 font-medium z-10">
+                    {hour}:00
+                  </span>
+                </div>
+              );
+            })}
+
+            {/* Busy Slots Rendering */}
+            {busySlots.map((slot) => {
+              const top = timeToOffset(slot);
+              const height = 15 * PIXELS_PER_MINUTE;
+              return (
+                <div
+                  key={slot}
+                  className="absolute left-16 right-4 bg-gray-100 border-l-4 border-gray-300 opacity-70 flex items-center justify-center transition-all"
+                  style={{ top: top + 1, height: height - 2 }}
+                >
+                  <Lock className="w-4 h-4 text-gray-400" />
+                </div>
+              );
+            })}
+
+            {/* Selected Block */}
+            {selectedTime && (
+              <div
+                className="absolute left-16 right-4 bg-[#ff3131] rounded-lg shadow-lg border border-red-600 text-white z-20 flex items-center justify-center font-bold transition-all"
+                style={{
+                  top: timeToOffset(selectedTime),
+                  height: serviceDuration * PIXELS_PER_MINUTE,
+                }}
+              >
+                {selectedTime}
+              </div>
+            )}
+
+            {/* Ghost Block (Hover) */}
+            {hoverTime && !selectedTime && (
+              <div
+                className={`absolute left-16 right-4 rounded-lg border-2 z-10 flex items-center justify-center transition-all duration-75 pointer-events-none
+                  ${
+                    checkCollision(hoverTime, serviceDuration)
+                      ? 'bg-red-50 border-red-300 text-red-400'
+                      : 'bg-green-50 border-green-400 text-green-600'
+                  }`}
+                style={{
+                  top: timeToOffset(hoverTime),
+                  height: serviceDuration * PIXELS_PER_MINUTE,
+                }}
+              >
+                <span className="font-medium text-sm">
+                  {hoverTime} ({serviceDuration} мин)
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="p-4 bg-gray-50 border-t border-gray-100 text-center text-xs text-gray-400">
+            * Нажмите на свободное место, чтобы выбрать время начала
+          </div>
+        </div>
+
+        {/* Contact Information Section */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="p-4 bg-gray-50 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+              <span className="w-2 h-6 bg-[#ff3131] rounded-full"></span>
+              3. Ваши данные
+            </h3>
+          </div>
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Имя <span className="text-[#ff3131]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
+                  placeholder="Ваше имя"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Телефон <span className="text-[#ff3131]">*</span>
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
+                  placeholder="+7 (___) ___-__-__"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                Заметка для мастера
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full h-[126px] px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all resize-none"
+                placeholder="Если есть особые пожелания..."
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation buttons */}
+        <div className="flex justify-between items-center pt-4">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 px-6 py-3 text-gray-500 hover:text-gray-900 transition-colors font-semibold"
+          >
+            <ChevronLeft className="w-5 h-5" />
+            <span>НАЗАД</span>
+          </button>
+
+          <button
+            onClick={handleNext}
+            disabled={!isValid}
+            className="bg-[#ff3131] text-white px-10 py-4 rounded-2xl font-bold shadow-lg shadow-red-200 hover:bg-[#cc2727] hover:shadow-red-300 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed flex items-center gap-2"
+          >
+            ДАЛЕЕ
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { AppHeader } from '@/app/components/AppHeader';
-import { AppFooter } from '@/app/components/AppFooter';
-import { MasterServiceStep } from '@/app/components/MasterServiceStep';
-import { DateTimeStep } from '@/app/components/DateTimeStep';
+import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
+import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/components/MasterDateTimeStep';
 import { ConfirmationStep } from '@/app/components/ConfirmationStep';
 import { publicAPI } from '@/services/api';
 
@@ -20,25 +19,15 @@ interface Master {
     services?: Service[];
 }
 
-interface MasterServiceData {
-    master: string;
-    masterId: string;
+interface ServiceData {
     service: Service;
-}
-
-interface DateTimeContactData {
-    date: Date;
-    time: string;
-    firstName: string;
-    phone: string;
-    notes: string;
 }
 
 export function BookingPage() {
     const { slug } = useParams<{ slug: string }>();
     const [currentStep, setCurrentStep] = useState(1);
-    const [masterServiceData, setMasterServiceData] = useState<MasterServiceData | null>(null);
-    const [dateTimeContactData, setDateTimeContactData] = useState<DateTimeContactData | null>(null);
+    const [serviceData, setServiceData] = useState<ServiceData | null>(null);
+    const [masterDateTimeData, setMasterDateTimeData] = useState<MasterDateTimeContactData | null>(null);
     const [isBookingConfirmed, setIsBookingConfirmed] = useState(false);
     const [bookingId, setBookingId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -78,37 +67,37 @@ export function BookingPage() {
         loadBusinessData();
     }, [slug]);
 
-    const handleMasterServiceNext = (data: MasterServiceData) => {
-        setMasterServiceData(data);
+    const handleServiceNext = (data: ServiceData) => {
+        setServiceData(data);
         setCurrentStep(2);
     };
 
-    const handleDateTimeContactNext = (data: DateTimeContactData) => {
-        setDateTimeContactData(data);
+    const handleMasterDateTimeNext = (data: MasterDateTimeContactData) => {
+        setMasterDateTimeData(data);
         setCurrentStep(3);
     };
 
     const handleConfirm = async () => {
-        if (!slug || !masterServiceData || !dateTimeContactData) {
+        if (!slug || !serviceData || !masterDateTimeData) {
             alert('Не все данные заполнены');
             return;
         }
 
         try {
             // Format date using local timezone (not UTC) to prevent date shift
-            const year = dateTimeContactData.date.getFullYear();
-            const month = String(dateTimeContactData.date.getMonth() + 1).padStart(2, '0');
-            const day = String(dateTimeContactData.date.getDate()).padStart(2, '0');
+            const year = masterDateTimeData.date.getFullYear();
+            const month = String(masterDateTimeData.date.getMonth() + 1).padStart(2, '0');
+            const day = String(masterDateTimeData.date.getDate()).padStart(2, '0');
             const localDate = `${year}-${month}-${day}`;
 
             const booking = await publicAPI.createBooking(slug, {
-                serviceId: masterServiceData.service.id,
-                masterId: masterServiceData.masterId === 'any' ? undefined : masterServiceData.masterId,
+                serviceId: serviceData.service.id,
+                masterId: masterDateTimeData.masterId === 'any' ? undefined : masterDateTimeData.masterId,
                 date: localDate,
-                time: dateTimeContactData.time,
-                firstName: dateTimeContactData.firstName,
-                phone: dateTimeContactData.phone,
-                notes: dateTimeContactData.notes,
+                time: masterDateTimeData.time,
+                firstName: masterDateTimeData.firstName,
+                phone: masterDateTimeData.phone,
+                notes: masterDateTimeData.notes,
             });
 
             setBookingId(booking.id);
@@ -121,8 +110,8 @@ export function BookingPage() {
 
     const handleNewBooking = () => {
         setCurrentStep(1);
-        setMasterServiceData(null);
-        setDateTimeContactData(null);
+        setServiceData(null);
+        setMasterDateTimeData(null);
         setIsBookingConfirmed(false);
         setBookingId(null);
     };
@@ -174,6 +163,21 @@ export function BookingPage() {
         );
     }
 
+    // Reassemble data for ConfirmationStep in the format it expects
+    const confirmationMasterData = serviceData && masterDateTimeData ? {
+        master: masterDateTimeData.masterName,
+        masterId: masterDateTimeData.masterId,
+        service: serviceData.service,
+    } : null;
+
+    const confirmationDateTimeData = masterDateTimeData ? {
+        date: masterDateTimeData.date,
+        time: masterDateTimeData.time,
+        firstName: masterDateTimeData.firstName,
+        phone: masterDateTimeData.phone,
+        notes: masterDateTimeData.notes,
+    } : null;
+
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
             <div className="w-full max-w-6xl bg-white rounded-3xl shadow-2xl overflow-hidden">
@@ -181,8 +185,8 @@ export function BookingPage() {
                     currentStep={currentStep}
                     totalSteps={3}
                     stepTitle={
-                        currentStep === 1 ? "ВЫБОР МАСТЕРА И УСЛУГИ" :
-                            currentStep === 2 ? "ДАТА, ВРЕМЯ И КОНТАКТЫ" :
+                        currentStep === 1 ? "ВЫБОР УСЛУГИ" :
+                            currentStep === 2 ? "МАСТЕР, ДАТА И ВРЕМЯ" :
                                 "ПОДТВЕРЖДЕНИЕ ЗАПИСИ"
                     }
                 />
@@ -190,31 +194,31 @@ export function BookingPage() {
                 <div className="relative bg-gray-50 min-h-[600px] flex flex-col">
                     <div className="relative flex-1 flex flex-col">
                         {currentStep === 1 && (
-                            <MasterServiceStep
-                                onNext={handleMasterServiceNext}
-                                initialData={masterServiceData || undefined}
-                                masters={masters}
+                            <ServiceSelectionStep
+                                onNext={handleServiceNext}
+                                initialData={serviceData || undefined}
                                 services={services}
                             />
                         )}
-                        {currentStep === 2 && (
-                            <DateTimeStep
-                                onNext={handleDateTimeContactNext}
-                                initialData={dateTimeContactData || undefined}
+                        {currentStep === 2 && serviceData && (
+                            <MasterDateTimeStep
+                                onNext={handleMasterDateTimeNext}
+                                initialData={masterDateTimeData || undefined}
                                 onBack={handleBack}
-                                serviceDuration={masterServiceData?.service.duration || 30}
+                                selectedService={serviceData.service}
+                                masters={masters}
                             />
                         )}
-                        {currentStep === 3 && masterServiceData && dateTimeContactData && (
+                        {currentStep === 3 && confirmationMasterData && confirmationDateTimeData && (
                             <ConfirmationStep
-                                masterData={masterServiceData}
-                                dateTimeData={dateTimeContactData}
+                                masterData={confirmationMasterData}
+                                dateTimeData={confirmationDateTimeData}
                                 onConfirm={handleConfirm}
                                 onBack={handleBack}
                                 isConfirmed={isBookingConfirmed}
                                 onNewBooking={handleNewBooking}
                                 bookingId={bookingId}
-                                customerPhone={dateTimeContactData.phone}
+                                customerPhone={masterDateTimeData?.phone}
                             />
                         )}
                     </div>

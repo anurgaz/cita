@@ -53,8 +53,10 @@ describe('Bookings Routes', () => {
     describe('GET /api/bookings/business/:slug/slots', () => {
         it('should return busy slots for a date', async () => {
             prismaMock.business.findUnique.mockResolvedValue(mockBusiness);
+            prismaMock.master.findMany.mockResolvedValue([mockMaster] as any);
             prismaMock.booking.findMany.mockResolvedValue([
                 {
+                    masterId: 'master-1',
                     time: '10:00',
                     service: { duration: 60 },
                 },

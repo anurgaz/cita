@@ -13,7 +13,7 @@ const bookingSchema = z.object({
     date: z.string(), // ISO date string
     time: z.string(),
     serviceId: z.string(),
-    masterId: z.string(),
+    masterId: z.string().optional(),
 });
 
 const updateBookingSchema = z.object({
@@ -30,6 +30,12 @@ const editBookingSchema = z.object({
     masterId: z.string().optional(),
     status: z.enum(['pending', 'confirmed', 'cancelled', 'completed']).optional(),
 });
+
+// Helper: convert "HH:MM" to total minutes
+const timeToMinutes = (time: string): number => {
+    const [h, m] = time.split(':').map(Number);
+    return h * 60 + m;
+};
 
 // Get booking status by ID (public - for client success page)
 router.get('/status/:id', async (req, res) => {
@@ -128,9 +134,10 @@ router.post('/telegram-action/:id', async (req, res) => {
 });
 
 // Get busy slots for a date (public)
+// Optional query params: masterId — filter by specific master; omit for "any master" mode
 router.get('/business/:slug/slots', async (req, res) => {
     try {
-        const { date } = req.query;
+        const { date, masterId } = req.query;
 
         if (!date || typeof date !== 'string') {
             return res.status(400).json({ error: 'Date parameter is required (YYYY-MM-DD)' });
@@ -149,30 +156,9 @@ router.get('/business/:slug/slots', async (req, res) => {
         const startOfDay = new Date(queryDate.setHours(0, 0, 0, 0));
         const endOfDay = new Date(queryDate.setHours(23, 59, 59, 999));
 
-        const bookings = await prisma.booking.findMany({
-            where: {
-                businessId: business.id,
-                date: {
-                    gte: startOfDay,
-                    lte: endOfDay,
-                },
-                status: {
-                    not: 'cancelled'
-                }
-            },
-            select: {
-                time: true,
-                service: {
-                    select: {
-                        duration: true
-                    }
-                }
-            }
-        });
-
         // Helper to generate 15-minute slots for a booking
         const generateBusySlots = (startTime: string, durationMinutes: number) => {
-            const slots = [];
+            const slots: string[] = [];
             const [startHour, startMinute] = startTime.split(':').map(Number);
             const startTotalMinutes = startHour * 60 + startMinute;
 
@@ -189,14 +175,75 @@ router.get('/business/:slug/slots', async (req, res) => {
             return slots;
         };
 
-        const busySlotsSet = new Set<string>();
+        if (masterId && typeof masterId === 'string') {
+            // Per-master mode: return slots busy for this specific master
+            const bookings = await prisma.booking.findMany({
+                where: {
+                    businessId: business.id,
+                    masterId,
+                    date: { gte: startOfDay, lte: endOfDay },
+                    status: { not: 'cancelled' },
+                },
+                select: {
+                    time: true,
+                    service: { select: { duration: true } },
+                },
+            });
 
-        bookings.forEach(booking => {
-            const bookingSlots = generateBusySlots(booking.time, booking.service.duration);
-            bookingSlots.forEach(slot => busySlotsSet.add(slot));
+            const busySlotsSet = new Set<string>();
+            bookings.forEach(booking => {
+                generateBusySlots(booking.time, booking.service.duration)
+                    .forEach(slot => busySlotsSet.add(slot));
+            });
+
+            return res.json(Array.from(busySlotsSet));
+        }
+
+        // "Any master" mode: a slot is busy only if ALL masters are booked at that time
+        const masters = await prisma.master.findMany({
+            where: { businessId: business.id },
+            select: { id: true },
         });
 
-        const busySlots = Array.from(busySlotsSet);
+        if (masters.length === 0) {
+            return res.json([]);
+        }
+
+        const bookings = await prisma.booking.findMany({
+            where: {
+                businessId: business.id,
+                date: { gte: startOfDay, lte: endOfDay },
+                status: { not: 'cancelled' },
+            },
+            select: {
+                masterId: true,
+                time: true,
+                service: { select: { duration: true } },
+            },
+        });
+
+        // For each slot, track which masters are busy
+        const slotBusyMasters = new Map<string, Set<string>>();
+
+        bookings.forEach(booking => {
+            const slots = generateBusySlots(booking.time, booking.service.duration);
+            slots.forEach(slot => {
+                if (!slotBusyMasters.has(slot)) {
+                    slotBusyMasters.set(slot, new Set());
+                }
+                slotBusyMasters.get(slot)!.add(booking.masterId);
+            });
+        });
+
+        // A slot is busy only when ALL masters are occupied
+        const totalMasters = masters.length;
+        const busySlots: string[] = [];
+
+        slotBusyMasters.forEach((busyMasterIds, slot) => {
+            if (busyMasterIds.size >= totalMasters) {
+                busySlots.push(slot);
+            }
+        });
 
         res.json(busySlots);
     } catch (error) {
@@ -220,6 +267,67 @@ router.post('/business/:slug', async (req, res) => {
 
         const normalizedPhone = normalizePhone(data.phone);
 
+        let assignedMasterId = data.masterId;
+
+        // Auto-assign master if not provided ("Any master" mode)
+        if (!assignedMasterId) {
+            const bookingDate = new Date(data.date);
+            const startOfDay = new Date(bookingDate);
+            startOfDay.setHours(0, 0, 0, 0);
+            const endOfDay = new Date(bookingDate);
+            endOfDay.setHours(23, 59, 59, 999);
+
+            // Get the selected service duration for conflict check
+            const service = await prisma.service.findUnique({
+                where: { id: data.serviceId },
+                select: { duration: true },
+            });
+
+            if (!service) {
+                return res.status(400).json({ error: 'Service not found' });
+            }
+
+            // Get all masters for this business, ordered by booking count (least busy first)
+            const masters = await prisma.master.findMany({
+                where: { businessId: business.id },
+                include: {
+                    bookings: {
+                        where: {
+                            date: { gte: startOfDay, lte: endOfDay },
+                            status: { not: 'cancelled' },
+                        },
+                        select: {
+                            time: true,
+                            service: { select: { duration: true } },
+                        },
+                    },
+                },
+            });
+
+            // Sort by number of bookings (least busy first)
+            masters.sort((a, b) => a.bookings.length - b.bookings.length);
+
+            // Helper: check if requested time conflicts with existing bookings
+            const hasConflict = (existingBookings: { time: string; service: { duration: number } }[]) => {
+                const requestedStart = timeToMinutes(data.time);
+                const requestedEnd = requestedStart + service.duration;
+
+                return existingBookings.some(b => {
+                    const bStart = timeToMinutes(b.time);
+                    const bEnd = bStart + b.service.duration;
+                    return requestedStart < bEnd && requestedEnd > bStart;
+                });
+            };
+
+            const availableMaster = masters.find(m => !hasConflict(m.bookings));
+
+            if (!availableMaster) {
+                return res.status(409).json({ error: 'No available master for this time slot' });
+            }
+
+            assignedMasterId = availableMaster.id;
+        }
+
         const booking = await prisma.booking.create({
             data: {
                 firstName: data.firstName,
@@ -228,7 +336,7 @@ router.post('/business/:slug', async (req, res) => {
                 date: new Date(data.date),
                 time: data.time,
                 serviceId: data.serviceId,
-                masterId: data.masterId,
+                masterId: assignedMasterId,
                 businessId: business.id,
                 status: 'pending',
             },
