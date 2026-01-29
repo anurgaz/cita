@@ -1,6 +1,6 @@
 @font-face {
-  font-family: 'Roca Two';
-  src: local('Roca Two'), local('Roca-Two');
+  font-family: 'Bounded';
+  src: url('../assets/Bounded-Regular.otf') format('opentype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
