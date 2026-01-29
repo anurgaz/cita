@@ -62,13 +62,13 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     };
   }, [isConfirmed, bookingId]);
 
-  // Generate telegram subscribe link with pre-filled booking ID in input field
+  // Generate telegram subscribe link with deep link payload
+  // Uses unified bot @citakz_bot with client_<bookingId> format
   const getTelegramSubscribeLink = () => {
     if (bookingId) {
-      // Use ?text= to pre-fill the input field with booking ID
-      return `https://t.me/micita_kz_bot?text=${bookingId}`;
+      return `https://t.me/citakz_bot?start=client_${bookingId}`;
     }
-    return `https://t.me/micita_kz_bot`;
+    return `https://t.me/citakz_bot`;
   };
   const formatDate = (date: Date) => {
     const day = date.getDate().toString().padStart(2, '0');
@@ -244,7 +244,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               </a>
             </div>
             <p className="text-center text-xs text-gray-500">
-              Получайте уведомления о статусе всех ваших записей
+              Получайте уведомления о статусе записей по номеру {customerPhone || dateTimeData.phone}
             </p>
 
             {/* Other actions */}

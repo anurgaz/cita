@@ -7,8 +7,12 @@ import bookingsRoutes from './routes/bookings.routes';
 import scheduleRoutes from './routes/schedule.routes';
 import businessRoutes from './routes/business.routes';
 import superadminRoutes from './routes/superadmin.routes';
+import { initNotificationListeners } from './services/notification.service';
 
 const app = express();
+
+// Initialize event-driven notification listeners
+initNotificationListeners();
 
 // Middleware
 app.use(cors({

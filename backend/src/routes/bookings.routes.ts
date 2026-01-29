@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { z } from 'zod';
-import { sendNewBookingToProviderTelegram, sendBookingStatusToClient } from '../services/telegram.service';
+import eventBus from '../services/event-bus';
 import { normalizePhone } from '../utils/phone';
 
 const router = Router();
@@ -14,7 +14,6 @@ const bookingSchema = z.object({
     time: z.string(),
     serviceId: z.string(),
     masterId: z.string(),
-    // telegramChatId // REMOVED
 });
 
 const updateBookingSchema = z.object({
@@ -84,6 +83,7 @@ router.post('/telegram-action/:id', async (req, res) => {
             return res.status(403).json({ error: 'Unauthorized' });
         }
 
+        const oldStatus = booking.status;
         const newStatus = action === 'confirm' ? 'confirmed' : 'cancelled';
 
         const updatedBooking = await prisma.booking.update({
@@ -92,21 +92,33 @@ router.post('/telegram-action/:id', async (req, res) => {
             include: { service: true, master: true, business: true },
         });
 
-        // Notify client via Telegram if subscribed
-        const subscriber = await prisma.telegramSubscriber.findUnique({
-            where: { phone: booking.phone },
-        });
-
-        if (subscriber) {
-            sendBookingStatusToClient(subscriber.telegramChatId, {
+        // Emit event — notification service handles Telegram delivery
+        eventBus.emitBookingStatusChanged({
+            booking: {
+                id: updatedBooking.id,
+                firstName: updatedBooking.firstName,
+                phone: updatedBooking.phone,
+                date: updatedBooking.date,
+                time: updatedBooking.time,
                 status: newStatus,
-                businessName: booking.business.name,
-                serviceName: booking.service.name,
-                masterName: booking.master.name,
-                date: booking.date,
-                time: booking.time,
-            }).catch(console.error);
-        }
+                notes: updatedBooking.notes || undefined,
+            },
+            business: {
+                id: updatedBooking.business.id,
+                name: updatedBooking.business.name,
+                slug: updatedBooking.business.slug,
+                address: updatedBooking.business.address,
+                telegramChatId: updatedBooking.business.telegramChatId,
+            },
+            service: {
+                name: updatedBooking.service.name,
+                price: updatedBooking.service.price,
+                duration: updatedBooking.service.duration,
+            },
+            master: { name: updatedBooking.master.name },
+            oldStatus,
+            newStatus,
+        });
 
         res.json(updatedBooking);
     } catch (error) {
@@ -164,8 +176,6 @@ router.get('/business/:slug/slots', async (req, res) => {
             const [startHour, startMinute] = startTime.split(':').map(Number);
             const startTotalMinutes = startHour * 60 + startMinute;
 
-            // Calculate how many 15-minute slots this booking occupies
-            // We ceil to the nearest 15 min to be safe
             const slotsCount = Math.ceil(durationMinutes / 15);
 
             for (let i = 0; i < slotsCount; i++) {
@@ -173,7 +183,6 @@ router.get('/business/:slug/slots', async (req, res) => {
                 const hour = Math.floor(currentTotalMinutes / 60);
                 const minute = currentTotalMinutes % 60;
 
-                // Format HH:MM
                 const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
                 slots.push(timeString);
             }
@@ -209,7 +218,6 @@ router.post('/business/:slug', async (req, res) => {
 
         const data = bookingSchema.parse(req.body);
 
-        // Нормализуем телефон клиента
         const normalizedPhone = normalizePhone(data.phone);
 
         const booking = await prisma.booking.create({
@@ -227,24 +235,31 @@ router.post('/business/:slug', async (req, res) => {
             include: { service: true, master: true },
         });
 
-        const commonData = {
-            bookingId: booking.id,
-            customerPhone: normalizedPhone,
-            customerName: data.firstName,
-            businessName: business.name,
-            serviceName: booking.service.name,
-            masterName: booking.master.name,
-            date: booking.date,
-            time: booking.time,
-            price: booking.service.price,
-            address: business.address,
-            notes: data.notes,
-        };
-
-        // Send Telegram notification to provider if they have chat ID
-        if (business.telegramChatId) {
-            sendNewBookingToProviderTelegram(business.telegramChatId, commonData).catch(console.error);
-        }
+        // Emit event — notification service handles Telegram delivery
+        eventBus.emitBookingCreated({
+            booking: {
+                id: booking.id,
+                firstName: booking.firstName,
+                phone: normalizedPhone,
+                date: booking.date,
+                time: booking.time,
+                status: 'pending',
+                notes: data.notes,
+            },
+            business: {
+                id: business.id,
+                name: business.name,
+                slug: business.slug,
+                address: business.address,
+                telegramChatId: business.telegramChatId,
+            },
+            service: {
+                name: booking.service.name,
+                price: booking.service.price,
+                duration: booking.service.duration,
+            },
+            master: { name: booking.master.name },
+        });
 
         res.status(201).json(booking);
     } catch (error) {
@@ -316,22 +331,34 @@ router.patch('/:id', authenticateToken, async (req: AuthRequest, res) => {
             include: { service: true, master: true, business: true },
         });
 
-        // If status changed to confirmed/cancelled, notify client
+        // If status changed to confirmed/cancelled, emit event
         if (data.status && data.status !== existing.status) {
-            const subscriber = await prisma.telegramSubscriber.findUnique({
-                where: { phone: existing.phone },
-            });
-
-            if (subscriber && (data.status === 'confirmed' || data.status === 'cancelled')) {
-                sendBookingStatusToClient(subscriber.telegramChatId, {
-                    status: data.status,
-                    businessName: booking.business.name,
-                    serviceName: booking.service.name,
-                    masterName: booking.master.name,
+            eventBus.emitBookingStatusChanged({
+                booking: {
+                    id: booking.id,
+                    firstName: booking.firstName,
+                    phone: booking.phone,
                     date: booking.date,
                     time: booking.time,
-                }).catch(console.error);
-            }
+                    status: data.status,
+                    notes: booking.notes || undefined,
+                },
+                business: {
+                    id: booking.business.id,
+                    name: booking.business.name,
+                    slug: booking.business.slug,
+                    address: booking.business.address,
+                    telegramChatId: booking.business.telegramChatId,
+                },
+                service: {
+                    name: booking.service.name,
+                    price: booking.service.price,
+                    duration: booking.service.duration,
+                },
+                master: { name: booking.master.name },
+                oldStatus: existing.status,
+                newStatus: data.status,
+            });
         }
 
         res.json(booking);
@@ -369,22 +396,34 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
             where: { id: bookingId },
         });
 
-        // Notify client via Telegram if subscribed
-        const subscriber = await prisma.telegramSubscriber.findUnique({
-            where: { phone: existing.phone },
-        });
-
-        if (subscriber) {
-            sendBookingStatusToClient(subscriber.telegramChatId, {
-                status: 'cancelled',
-                businessName: existing.business.name,
-                serviceName: existing.service.name,
-                masterName: existing.master.name,
+        // Emit event for notification
+        eventBus.emitBookingStatusChanged({
+            booking: {
+                id: existing.id,
+                firstName: existing.firstName,
+                phone: existing.phone,
                 date: existing.date,
                 time: existing.time,
-                isDeleted: true,
-            }).catch(console.error);
-        }
+                status: 'cancelled',
+                notes: existing.notes || undefined,
+            },
+            business: {
+                id: existing.business.id,
+                name: existing.business.name,
+                slug: existing.business.slug,
+                address: existing.business.address,
+                telegramChatId: existing.business.telegramChatId,
+            },
+            service: {
+                name: existing.service.name,
+                price: existing.service.price,
+                duration: existing.service.duration,
+            },
+            master: { name: existing.master.name },
+            oldStatus: existing.status,
+            newStatus: 'cancelled',
+            isDeleted: true,
+        });
 
         res.status(204).send();
     } catch (error) {

@@ -13,8 +13,7 @@ import {
   Settings,
   DollarSign,
   Clock,
-  Bell,
-  BellOff,
+  Send,
 } from "lucide-react";
 import { MultiViewCalendar } from "@/app/components/MultiViewCalendar";
 import { bookingsAPI, servicesAPI, mastersAPI, Service, Master, Booking } from "@/services/api";
@@ -22,6 +21,7 @@ import { bookingsAPI, servicesAPI, mastersAPI, Service, Master, Booking } from "
 interface AdminDashboardProps {
   onLogout: () => void;
   onConfigClick?: () => void;
+  businessId?: string;
 }
 
 // Extended booking for display with parsed date
@@ -37,6 +37,7 @@ interface DisplayBooking extends Omit<Booking, 'date'> {
 export function AdminDashboard({
   onLogout,
   onConfigClick,
+  businessId,
 }: AdminDashboardProps) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [bookings, setBookings] = useState<DisplayBooking[]>([]);
@@ -55,63 +56,9 @@ export function AdminDashboard({
   });
   const [showSidebar, setShowSidebar] = useState(false);
   const [showClientsModal, setShowClientsModal] = useState(false);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
-    return localStorage.getItem('notifications_enabled') === 'true';
-  });
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
-  const lastBookingsCountRef = useRef<number>(0);
-  const isInitialLoadRef = useRef(true);
-
-  // Check notification permission on mount
-  useEffect(() => {
-    if ('Notification' in window) {
-      setNotificationPermission(Notification.permission);
-    }
-  }, []);
-
-  // Show browser notification
-  const showNotification = useCallback((title: string, body: string) => {
-    if (notificationsEnabled && Notification.permission === 'granted') {
-      new Notification(title, {
-        body,
-        icon: '/favicon.ico',
-        tag: 'new-booking',
-      });
-    }
-  }, [notificationsEnabled]);
-
-  // Toggle notifications
-  const toggleNotifications = async () => {
-    if (!('Notification' in window)) {
-      alert('Ваш браузер не поддерживает уведомления');
-      return;
-    }
-
-    if (!notificationsEnabled) {
-      // Enable notifications - request permission first
-      const permission = await Notification.requestPermission();
-      setNotificationPermission(permission);
-
-      if (permission === 'granted') {
-        setNotificationsEnabled(true);
-        localStorage.setItem('notifications_enabled', 'true');
-        // Show test notification
-        new Notification('Уведомления включены', {
-          body: 'Теперь вы будете получать уведомления о новых записях',
-          icon: '/favicon.ico',
-        });
-      } else if (permission === 'denied') {
-        alert('Вы заблокировали уведомления. Разрешите их в настройках браузера.');
-      }
-    } else {
-      // Disable notifications
-      setNotificationsEnabled(false);
-      localStorage.setItem('notifications_enabled', 'false');
-    }
-  };
 
   // Fetch data function
-  const fetchData = useCallback(async (isPolling = false) => {
+  const fetchData = useCallback(async () => {
     try {
       const [bookingsData, servicesData, mastersData] = await Promise.all([
         bookingsAPI.getAll(),
@@ -130,19 +77,6 @@ export function AdminDashboard({
         price: b.service?.price || 0,
       }));
 
-      // Check for new bookings (only if polling, not initial load)
-      if (isPolling && !isInitialLoadRef.current && bookingsData.length > lastBookingsCountRef.current) {
-        const newBookingsCount = bookingsData.length - lastBookingsCountRef.current;
-        const latestBooking = displayBookings[0]; // Assuming newest is first
-        showNotification(
-          `Новая запись${newBookingsCount > 1 ? ` (${newBookingsCount})` : ''}!`,
-          latestBooking ? `${latestBooking.clientName} - ${latestBooking.serviceName}` : 'У вас новая запись'
-        );
-      }
-
-      lastBookingsCountRef.current = bookingsData.length;
-      isInitialLoadRef.current = false;
-
       setBookings(displayBookings);
       setServices(servicesData);
       setMasters(mastersData);
@@ -151,23 +85,12 @@ export function AdminDashboard({
     } finally {
       setLoading(false);
     }
-  }, [showNotification]);
+  }, []);
 
   // Fetch data on mount
   useEffect(() => {
-    fetchData(false);
+    fetchData();
   }, [fetchData]);
-
-  // Poll for new bookings every 30 seconds
-  useEffect(() => {
-    if (!notificationsEnabled) return;
-
-    const pollInterval = setInterval(() => {
-      fetchData(true);
-    }, 30000); // 30 seconds
-
-    return () => clearInterval(pollInterval);
-  }, [notificationsEnabled, fetchData]);
 
   // Timeline helpers
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -349,24 +272,17 @@ export function AdminDashboard({
                   Настройка конфигурации
                 </span>
               </button>
-              <button
-                onClick={toggleNotifications}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left mt-2 ${notificationsEnabled ? 'bg-green-50' : ''}`}
+              <a
+                href={`https://t.me/citakz_bot?start=provider_${businessId || ''}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left mt-2"
               >
-                {notificationsEnabled ? (
-                  <Bell className="w-5 h-5 text-green-600" />
-                ) : (
-                  <BellOff className="w-5 h-5 text-gray-400" />
-                )}
-                <div className="flex-1">
-                  <span className="font-medium">
-                    Уведомления
-                  </span>
-                  <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${notificationsEnabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                    {notificationsEnabled ? 'Вкл' : 'Выкл'}
-                  </span>
-                </div>
-              </button>
+                <Send className="w-5 h-5 text-[#0088cc]" />
+                <span className="font-medium">
+                  Уведомления в Telegram
+                </span>
+              </a>
               <button
                 onClick={() => {
                   setShowSidebar(false);

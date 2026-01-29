@@ -95,10 +95,16 @@ export function BookingPage() {
         }
 
         try {
+            // Format date using local timezone (not UTC) to prevent date shift
+            const year = dateTimeContactData.date.getFullYear();
+            const month = String(dateTimeContactData.date.getMonth() + 1).padStart(2, '0');
+            const day = String(dateTimeContactData.date.getDate()).padStart(2, '0');
+            const localDate = `${year}-${month}-${day}`;
+
             const booking = await publicAPI.createBooking(slug, {
                 serviceId: masterServiceData.service.id,
                 masterId: masterServiceData.masterId === 'any' ? undefined : masterServiceData.masterId,
-                date: dateTimeContactData.date.toISOString().split('T')[0],
+                date: localDate,
                 time: dateTimeContactData.time,
                 firstName: dateTimeContactData.firstName,
                 phone: dateTimeContactData.phone,

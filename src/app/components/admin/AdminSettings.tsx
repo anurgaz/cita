@@ -29,7 +29,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     // Form states
     const [serviceForm, setServiceForm] = useState({ name: '', duration: '' as string | number, price: '' as string | number, description: '' });
     const [masterForm, setMasterForm] = useState({ name: '', serviceIds: [] as string[] });
-    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '', telegramChatId: '' });
+    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '' });
 
     // Per-master schedule states
     const [selectedMasterForSchedule, setSelectedMasterForSchedule] = useState<string | null>(null);
@@ -72,7 +72,6 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 email: businessData.email || '',
                 address: businessData.address || '',
                 description: businessData.description || '',
-                telegramChatId: businessData.telegramChatId || '',
             });
         } catch (err) {
             setError('Ошибка загрузки данных');
@@ -599,21 +598,26 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                                 />
                             </div>
-                            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Telegram Chat ID (для уведомлений)
-                                </label>
-                                <input
-                                    type="text"
-                                    placeholder="Например: 123456789"
-                                    value={businessForm.telegramChatId}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, telegramChatId: e.target.value })}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none mb-2"
-                                />
+                            <div className={`p-4 rounded-lg border ${business?.telegramChatId ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
+                                <div className="flex items-center gap-3 mb-2">
+                                    <div className={`w-3 h-3 rounded-full ${business?.telegramChatId ? 'bg-green-500' : 'bg-yellow-500'}`} />
+                                    <span className="text-sm font-medium text-gray-700">
+                                        {business?.telegramChatId ? 'Telegram подключен' : 'Telegram не подключен'}
+                                    </span>
+                                </div>
                                 <p className="text-xs text-gray-500">
-                                    Напишите боту <a href="https://t.me/citakz_bot" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">@citakz_bot</a> команду /start, чтобы получить ваш Chat ID.
-                                    После ввода Chat ID вы будете получать уведомления о новых записях в Telegram.
+                                    {business?.telegramChatId
+                                        ? 'Уведомления о новых записях приходят в Telegram. Для переподключения нажмите кнопку ниже.'
+                                        : 'Подключите Telegram, чтобы получать уведомления о новых записях с кнопками подтверждения.'}
                                 </p>
+                                <a
+                                    href={`https://t.me/citakz_bot?start=provider_${business?.id || ''}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm font-medium"
+                                >
+                                    {business?.telegramChatId ? 'Переподключить Telegram' : 'Подключить Telegram'}
+                                </a>
                             </div>
                             {business?.slug && (
                                 <div className="p-4 bg-gray-50 rounded-lg">

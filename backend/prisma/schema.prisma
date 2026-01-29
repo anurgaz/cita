@@ -100,12 +100,40 @@ model Schedule {
   @@unique([businessId, dayOfWeek, masterId])
 }
 
-// Подписчики на Telegram уведомления (клиенты)
+// Подписчики на Telegram уведомления (клиенты) - LEGACY, сохраняем для обратной совместимости
 model TelegramSubscriber {
   id             String   @id @default(uuid())
   phone          String   @unique // нормализованный телефон клиента
   telegramChatId String   // Telegram chat ID клиента
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Тип контекста подписки - на что именно подписан пользователь
+enum SubscriptionContextType {
+  CLIENT_PHONE      // Клиент подписан по номеру телефона (contextRef = нормализованный телефон)
+  PROVIDER_BUSINESS // Провайдер подписан на уведомления своего бизнеса (contextRef = businessId)
+  CLIENT_BOOKING    // @deprecated - старый формат, не используется для новых подписок
+}
+
+// Канал уведомлений
+enum NotificationChannel {
+  TELEGRAM
+}
+
+// Унифицированная модель подписок - контекстно-зависимая
+model Subscription {
+  id             String                  @id @default(uuid())
+  telegramChatId String                  // Telegram chat ID пользователя
+  contextType    SubscriptionContextType // Тип контекста (клиент/провайдер)
+  contextRef     String                  // Ссылка на контекст (phone для CLIENT_PHONE, businessId для PROVIDER_BUSINESS)
+  channel        NotificationChannel     @default(TELEGRAM)
+  isActive       Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([telegramChatId, contextType, contextRef, channel])
+  @@index([contextType, contextRef])
+  @@index([telegramChatId])
 }
 
