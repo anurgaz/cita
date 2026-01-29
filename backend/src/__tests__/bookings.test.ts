@@ -47,6 +47,7 @@ describe('Bookings Routes', () => {
         updatedAt: new Date(),
         service: mockService,
         master: mockMaster,
+        business: mockBusiness,
     };
 
     describe('GET /api/bookings/business/:slug/slots', () => {
