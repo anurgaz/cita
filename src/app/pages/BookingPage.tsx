@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { AppHeader } from '@/app/components/AppHeader';
 import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
 import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/components/MasterDateTimeStep';
@@ -25,11 +25,13 @@ interface ServiceData {
 
 export function BookingPage() {
     const { slug } = useParams<{ slug: string }>();
+    const navigate = useNavigate();
     const [currentStep, setCurrentStep] = useState(1);
     const [serviceData, setServiceData] = useState<ServiceData | null>(null);
     const [masterDateTimeData, setMasterDateTimeData] = useState<MasterDateTimeContactData | null>(null);
     const [isBookingConfirmed, setIsBookingConfirmed] = useState(false);
     const [bookingId, setBookingId] = useState<string | null>(null);
+    const [assignedMasterName, setAssignedMasterName] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [businessName, setBusinessName] = useState<string>('');
@@ -101,6 +103,7 @@ export function BookingPage() {
             });
 
             setBookingId(booking.id);
+            setAssignedMasterName(booking.master.name);
             setIsBookingConfirmed(true);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
@@ -114,6 +117,7 @@ export function BookingPage() {
         setMasterDateTimeData(null);
         setIsBookingConfirmed(false);
         setBookingId(null);
+        setAssignedMasterName(null);
     };
 
     const handleBack = () => {
@@ -164,8 +168,9 @@ export function BookingPage() {
     }
 
     // Reassemble data for ConfirmationStep in the format it expects
+    // After booking, show actual assigned master name instead of "Любой мастер"
     const confirmationMasterData = serviceData && masterDateTimeData ? {
-        master: masterDateTimeData.masterName,
+        master: assignedMasterName || masterDateTimeData.masterName,
         masterId: masterDateTimeData.masterId,
         service: serviceData.service,
     } : null;
@@ -198,6 +203,7 @@ export function BookingPage() {
                                 onNext={handleServiceNext}
                                 initialData={serviceData || undefined}
                                 services={services}
+                                onBack={() => navigate(-1)}
                             />
                         )}
                         {currentStep === 2 && serviceData && (
