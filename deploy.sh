@@ -8,14 +8,19 @@ git pull origin main
 
 echo "=== Backend: install + build + migrate ==="
 cd backend
-npm install --production=false
+npm install
 npx prisma generate
 npm run build
+
+# Baseline existing migrations if _prisma_migrations table is missing (one-time)
+npx prisma migrate resolve --applied 20260119144941_init 2>/dev/null || true
+npx prisma migrate resolve --applied 20260128_add_subscription_model 2>/dev/null || true
+
 npm run migrate:deploy
 cd ..
 
 echo "=== Frontend: install + build ==="
-npm install --production=false
+npm install
 npm run build
 
 echo "=== Restarting PM2 processes (api + bot) ==="
