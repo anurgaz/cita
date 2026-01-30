@@ -27,9 +27,9 @@ npm run build
 echo "=== Restarting PM2 processes (api + bot) ==="
 # Use ecosystem config to ensure BOTH cita-api and cita-bot restart
 if pm2 list | grep -q "cita-api"; then
-  pm2 restart ecosystem.config.js
+  pm2 restart ecosystem.config.cjs
 else
-  pm2 start ecosystem.config.js
+  pm2 start ecosystem.config.cjs
 fi
 
 pm2 save
