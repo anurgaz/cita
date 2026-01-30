@@ -65,7 +65,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               className="w-56 h-56 object-contain"
             />
           </div>
-          <p className="text-gray-600 mb-8">
+          <p className="text-gray-600 mb-8 text-2xl">
             Введите учетные данные для входа в систему
           </p>
         </div>
