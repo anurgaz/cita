@@ -15,6 +15,7 @@ npm run build
 # Baseline existing migrations if _prisma_migrations table is missing (one-time)
 npx prisma migrate resolve --applied 20260119144941_init 2>/dev/null || true
 npx prisma migrate resolve --applied 20260128_add_subscription_model 2>/dev/null || true
+npx prisma migrate resolve --applied 20260130_add_reschedule_proposal 2>/dev/null || true
 
 npm run migrate:deploy
 cd ..
