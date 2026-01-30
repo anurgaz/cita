@@ -25,12 +25,10 @@ npm install
 npm run build
 
 echo "=== Restarting PM2 processes (api + bot) ==="
-# Use ecosystem config to ensure BOTH cita-api and cita-bot restart
-if pm2 list | grep -q "cita-api"; then
-  pm2 restart ecosystem.config.cjs
-else
-  pm2 start ecosystem.config.cjs
-fi
+# Stop all old processes first (cita-backend, cita-unified-bot, etc.)
+pm2 delete all 2>/dev/null || true
+# Start fresh from ecosystem config
+pm2 start ecosystem.config.cjs
 
 pm2 save
 
