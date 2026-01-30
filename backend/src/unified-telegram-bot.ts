@@ -11,9 +11,11 @@ import {
     linkProviderSubscription,
     deactivateSubscriptions,
     getSubscriptionStatus,
+    resolveClientChatIds,
 } from './services/subscription.service';
 import {
     editTelegramMessage as editTgMessage,
+    editTelegramMessageWithKeyboard,
     answerCallbackQuery as answerCb,
 } from './services/telegram.service';
 import { initNotificationListeners } from './services/notification.service';
@@ -158,26 +160,43 @@ async function handleProviderDeepLink(chatId: number, businessId: string): Promi
 
 // ==================== CALLBACK HANDLERS ====================
 
+// Prefix-based callback router
 async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query']): Promise<void> {
     if (!callbackQuery?.data || !callbackQuery.message) return;
 
-    const chatId = callbackQuery.message.chat.id;
     const data = callbackQuery.data;
 
-    // Parse callback_data: confirm_bookingId or reject_bookingId
-    const underscoreIdx = data.indexOf('_');
-    if (underscoreIdx === -1) {
-        await answerCallbackQuery(callbackQuery.id, 'Неизвестная команда');
-        return;
+    // Route based on prefix
+    if (data.startsWith('confirm_') || data.startsWith('reject_')) {
+        return handleBookingConfirmReject(callbackQuery);
+    }
+    if (data.startsWith('reschedule_')) {
+        return handleRescheduleInit(callbackQuery);
+    }
+    if (data.startsWith('rh_')) {
+        return handleRescheduleHourSelect(callbackQuery);
+    }
+    if (data.startsWith('rm_')) {
+        return handleRescheduleMinuteSelect(callbackQuery);
+    }
+    if (data.startsWith('ra_')) {
+        return handleRescheduleAccept(callbackQuery);
+    }
+    if (data.startsWith('rd_')) {
+        return handleRescheduleDecline(callbackQuery);
     }
 
+    await answerCallbackQuery(callbackQuery.id, 'Неизвестная команда');
+}
+
+// Confirm/reject booking (existing logic, extracted)
+async function handleBookingConfirmReject(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const data = callbackQuery.data!;
+
+    const underscoreIdx = data.indexOf('_');
     const action = data.substring(0, underscoreIdx);
     const bookingId = data.substring(underscoreIdx + 1);
-
-    if (!['confirm', 'reject'].includes(action) || !bookingId) {
-        await answerCallbackQuery(callbackQuery.id, 'Неизвестная команда');
-        return;
-    }
 
     try {
         const booking = await prisma.booking.findUnique({
@@ -208,8 +227,7 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
             data: { status: newStatus },
         });
 
-        // Update the provider's message (remove buttons, show final status)
-        const statusEmoji = action === 'confirm' ? '✅' : '❌';
+        const statusEmoji = action === 'confirm' ? '\u2705' : '\u274c';
         const statusText = action === 'confirm' ? 'ПОДТВЕРЖДЕНА' : 'ОТКЛОНЕНА';
 
         const updatedText = `${statusEmoji} *Запись ${statusText}*
@@ -221,10 +239,9 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
 *Дата:* ${formatDate(booking.date)}
 *Время:* ${booking.time}`;
 
-        await editMessage(chatId, callbackQuery.message.message_id, updatedText);
+        await editMessage(chatId, callbackQuery.message!.message_id, updatedText);
         await answerCallbackQuery(callbackQuery.id, `Запись ${statusText.toLowerCase()}`);
 
-        // Emit event — notification service handles client notification
         eventBus.emitBookingStatusChanged({
             booking: {
                 id: booking.id,
@@ -254,7 +271,479 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
 
         console.log(`[Bot] Booking ${bookingId} ${newStatus} by chat ${chatId}`);
     } catch (error) {
-        console.error('Error handling callback:', error);
+        console.error('Error handling confirm/reject callback:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// ==================== RESCHEDULE HANDLERS ====================
+
+// Step 1: Provider clicks "Другое время" → show hour selection
+async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const bookingId = callbackQuery.data!.substring('reschedule_'.length);
+
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { business: true, service: true, master: true },
+        });
+
+        if (!booking) {
+            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            return;
+        }
+
+        if (booking.business.telegramChatId !== String(chatId)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        if (!['pending', 'confirmed'].includes(booking.status)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            return;
+        }
+
+        // Check no pending proposal exists
+        const existingPending = await prisma.rescheduleProposal.findFirst({
+            where: { appointmentId: bookingId, status: 'PENDING' },
+        });
+
+        if (existingPending) {
+            await answerCallbackQuery(callbackQuery.id, 'Предложение уже отправлено');
+            return;
+        }
+
+        // Build hour selection keyboard (9-21, 3 columns)
+        const hours: InlineKeyboardButton[][] = [];
+        for (let h = 9; h <= 21; h += 3) {
+            const row: InlineKeyboardButton[] = [];
+            for (let col = 0; col < 3 && h + col <= 21; col++) {
+                const hour = h + col;
+                row.push({
+                    text: `${hour}:00`,
+                    callback_data: `rh_${bookingId}_${hour}`,
+                });
+            }
+            hours.push(row);
+        }
+
+        const text = `\ud83d\udd50 *Выберите час*
+
+*Клиент:* ${booking.firstName}
+*Услуга:* ${booking.service.name}
+*Текущее время:* ${formatDate(booking.date)}, ${booking.time}
+
+Выберите новый час:`;
+
+        await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, hours);
+        await answerCallbackQuery(callbackQuery.id);
+
+        console.log(`[Bot] Reschedule hour selection shown for booking ${bookingId}`);
+    } catch (error) {
+        console.error('Error handling reschedule init:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// Step 2: Provider selects hour → show minute selection
+async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const data = callbackQuery.data!;
+
+    // Parse: rh_<bookingId>_<hour>
+    const parts = data.split('_');
+    // parts = ['rh', ...bookingIdParts, hourStr]
+    // BookingId is UUID which contains hyphens, not underscores, so:
+    // rh_<uuid>_<hour> → split by _ gives ['rh', '<uuid>', '<hour>']
+    if (parts.length < 3) {
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
+        return;
+    }
+    const hourStr = parts[parts.length - 1];
+    const bookingId = parts.slice(1, parts.length - 1).join('_');
+    const hour = parseInt(hourStr, 10);
+
+    if (isNaN(hour) || hour < 0 || hour > 23) {
+        await answerCallbackQuery(callbackQuery.id, 'Некорректный час');
+        return;
+    }
+
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { business: true, service: true },
+        });
+
+        if (!booking || booking.business.telegramChatId !== String(chatId)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        // Build minute selection keyboard
+        const minutes: InlineKeyboardButton[][] = [
+            [
+                { text: `${hour}:00`, callback_data: `rm_${bookingId}_${hour}_0` },
+                { text: `${hour}:15`, callback_data: `rm_${bookingId}_${hour}_15` },
+            ],
+            [
+                { text: `${hour}:30`, callback_data: `rm_${bookingId}_${hour}_30` },
+                { text: `${hour}:45`, callback_data: `rm_${bookingId}_${hour}_45` },
+            ],
+        ];
+
+        const text = `\ud83d\udd50 *Выберите минуты*
+
+*Клиент:* ${booking.firstName}
+*Услуга:* ${booking.service.name}
+*Текущее время:* ${formatDate(booking.date)}, ${booking.time}
+*Выбранный час:* ${hour}:00
+
+Выберите минуты:`;
+
+        await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, minutes);
+        await answerCallbackQuery(callbackQuery.id);
+    } catch (error) {
+        console.error('Error handling hour select:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// Step 3: Provider selects minute → create proposal, notify client
+async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const data = callbackQuery.data!;
+
+    // Parse: rm_<bookingId>_<hour>_<minute>
+    const parts = data.split('_');
+    if (parts.length < 4) {
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
+        return;
+    }
+    const minuteStr = parts[parts.length - 1];
+    const hourStr = parts[parts.length - 2];
+    const bookingId = parts.slice(1, parts.length - 2).join('_');
+    const hour = parseInt(hourStr, 10);
+    const minute = parseInt(minuteStr, 10);
+
+    if (isNaN(hour) || isNaN(minute)) {
+        await answerCallbackQuery(callbackQuery.id, 'Некорректное время');
+        return;
+    }
+
+    const proposedTime = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { business: true, service: true, master: true },
+        });
+
+        if (!booking) {
+            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            return;
+        }
+
+        if (booking.business.telegramChatId !== String(chatId)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        if (!['pending', 'confirmed'].includes(booking.status)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            return;
+        }
+
+        // Atomic: check no pending + create proposal
+        const proposal = await prisma.$transaction(async (tx) => {
+            const existingPending = await tx.rescheduleProposal.findFirst({
+                where: { appointmentId: bookingId, status: 'PENDING' },
+            });
+
+            if (existingPending) {
+                throw new Error('PROPOSAL_EXISTS');
+            }
+
+            return tx.rescheduleProposal.create({
+                data: {
+                    appointmentId: bookingId,
+                    oldDate: booking.date,
+                    oldTime: booking.time,
+                    proposedDate: booking.date, // same date, different time (bot flow)
+                    proposedTime,
+                    proposedBy: 'PROVIDER_BOT',
+                    status: 'PENDING',
+                    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+                },
+            });
+        });
+
+        // Update message to show confirmation
+        const confirmText = `\ud83d\udd04 *Предложение отправлено!*
+
+*Клиент:* ${booking.firstName}
+*Услуга:* ${booking.service.name}
+*Мастер:* ${booking.master.name}
+*Текущее время:* ${formatDate(booking.date)}, ${booking.time}
+*Предложенное время:* ${formatDate(booking.date)}, ${proposedTime}
+
+Ожидаем ответ клиента.`;
+
+        await editMessage(chatId, callbackQuery.message!.message_id, confirmText);
+        await answerCallbackQuery(callbackQuery.id, 'Предложение отправлено');
+
+        // Emit event → notification service sends to client
+        eventBus.emitRescheduleProposed({
+            proposal: {
+                id: proposal.id,
+                oldDate: proposal.oldDate,
+                oldTime: proposal.oldTime,
+                proposedDate: proposal.proposedDate,
+                proposedTime: proposal.proposedTime,
+                proposedBy: 'PROVIDER_BOT',
+                status: 'PENDING',
+            },
+            booking: {
+                id: booking.id,
+                firstName: booking.firstName,
+                phone: booking.phone,
+                date: booking.date,
+                time: booking.time,
+                status: booking.status,
+            },
+            business: {
+                id: booking.business.id,
+                name: booking.business.name,
+                slug: booking.business.slug,
+                address: booking.business.address,
+                telegramChatId: booking.business.telegramChatId,
+            },
+            service: {
+                name: booking.service.name,
+                price: booking.service.price,
+                duration: booking.service.duration,
+            },
+            master: { name: booking.master.name },
+        });
+
+        console.log(`[Bot] Reschedule proposal ${proposal.id} created for booking ${bookingId}, time: ${proposedTime}`);
+    } catch (error: any) {
+        if (error.message === 'PROPOSAL_EXISTS') {
+            await answerCallbackQuery(callbackQuery.id, 'Предложение уже отправлено');
+            return;
+        }
+        console.error('Error creating reschedule proposal:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// Client accepts reschedule proposal
+async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const proposalId = callbackQuery.data!.substring('ra_'.length);
+
+    try {
+        const proposal = await prisma.rescheduleProposal.findUnique({
+            where: { id: proposalId },
+            include: {
+                appointment: {
+                    include: { business: true, service: true, master: true },
+                },
+            },
+        });
+
+        if (!proposal || !proposal.appointment) {
+            await answerCallbackQuery(callbackQuery.id, 'Предложение не найдено');
+            return;
+        }
+
+        // Verify client identity: chatId must be in resolveClientChatIds for this booking's phone
+        const clientChatIds = await resolveClientChatIds(proposal.appointment.phone);
+        if (!clientChatIds.includes(String(chatId))) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        // Idempotent: if already processed, just inform
+        if (proposal.status !== 'PENDING') {
+            const statusMsg = proposal.status === 'ACCEPTED' ? 'Уже подтверждено' :
+                              proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
+            await answerCallbackQuery(callbackQuery.id, statusMsg);
+            return;
+        }
+
+        // Check expiration
+        if (proposal.expiresAt < new Date()) {
+            await prisma.rescheduleProposal.update({
+                where: { id: proposalId },
+                data: { status: 'EXPIRED' },
+            });
+            await answerCallbackQuery(callbackQuery.id, 'Предложение истекло');
+            await editMessage(chatId, callbackQuery.message!.message_id,
+                '\u23f0 *Предложение о переносе истекло*\n\nСвяжитесь с салоном для записи на другое время.');
+            return;
+        }
+
+        // Accept: update proposal + booking in transaction
+        await prisma.$transaction(async (tx) => {
+            await tx.rescheduleProposal.update({
+                where: { id: proposalId },
+                data: { status: 'ACCEPTED' },
+            });
+            await tx.booking.update({
+                where: { id: proposal.appointmentId },
+                data: {
+                    date: proposal.proposedDate,
+                    time: proposal.proposedTime,
+                },
+            });
+        });
+
+        const booking = proposal.appointment;
+
+        await editMessage(chatId, callbackQuery.message!.message_id,
+            `\u2705 *Перенос подтверждён!*\n\n*Салон:* ${booking.business.name}\n*Услуга:* ${booking.service.name}\n*Новое время:* ${formatDate(proposal.proposedDate)}, ${proposal.proposedTime}\n\nЖдем вас!`);
+        await answerCallbackQuery(callbackQuery.id, 'Перенос подтверждён');
+
+        // Emit event → notify provider
+        eventBus.emitRescheduleResponded({
+            proposal: {
+                id: proposal.id,
+                oldDate: proposal.oldDate,
+                oldTime: proposal.oldTime,
+                proposedDate: proposal.proposedDate,
+                proposedTime: proposal.proposedTime,
+                proposedBy: proposal.proposedBy as 'PROVIDER_WEB' | 'PROVIDER_BOT',
+                status: 'ACCEPTED',
+            },
+            booking: {
+                id: booking.id,
+                firstName: booking.firstName,
+                phone: booking.phone,
+                date: booking.date,
+                time: booking.time,
+                status: booking.status,
+            },
+            business: {
+                id: booking.business.id,
+                name: booking.business.name,
+                slug: booking.business.slug,
+                address: booking.business.address,
+                telegramChatId: booking.business.telegramChatId,
+            },
+            service: {
+                name: booking.service.name,
+                price: booking.service.price,
+                duration: booking.service.duration,
+            },
+            master: { name: booking.master.name },
+            responseStatus: 'ACCEPTED',
+        });
+
+        console.log(`[Bot] Reschedule proposal ${proposalId} ACCEPTED by client chat ${chatId}`);
+    } catch (error) {
+        console.error('Error handling reschedule accept:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// Client declines reschedule proposal
+async function handleRescheduleDecline(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const proposalId = callbackQuery.data!.substring('rd_'.length);
+
+    try {
+        const proposal = await prisma.rescheduleProposal.findUnique({
+            where: { id: proposalId },
+            include: {
+                appointment: {
+                    include: { business: true, service: true, master: true },
+                },
+            },
+        });
+
+        if (!proposal || !proposal.appointment) {
+            await answerCallbackQuery(callbackQuery.id, 'Предложение не найдено');
+            return;
+        }
+
+        // Verify client identity
+        const clientChatIds = await resolveClientChatIds(proposal.appointment.phone);
+        if (!clientChatIds.includes(String(chatId))) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        // Idempotent
+        if (proposal.status !== 'PENDING') {
+            const statusMsg = proposal.status === 'ACCEPTED' ? 'Уже подтверждено' :
+                              proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
+            await answerCallbackQuery(callbackQuery.id, statusMsg);
+            return;
+        }
+
+        // Check expiration
+        if (proposal.expiresAt < new Date()) {
+            await prisma.rescheduleProposal.update({
+                where: { id: proposalId },
+                data: { status: 'EXPIRED' },
+            });
+            await answerCallbackQuery(callbackQuery.id, 'Предложение истекло');
+            await editMessage(chatId, callbackQuery.message!.message_id,
+                '\u23f0 *Предложение о переносе истекло*');
+            return;
+        }
+
+        // Decline
+        await prisma.rescheduleProposal.update({
+            where: { id: proposalId },
+            data: { status: 'DECLINED' },
+        });
+
+        const booking = proposal.appointment;
+
+        await editMessage(chatId, callbackQuery.message!.message_id,
+            `\u274c *Перенос отклонён*\n\n*Салон:* ${booking.business.name}\n*Услуга:* ${booking.service.name}\n*Ваше время:* ${formatDate(proposal.oldDate)}, ${proposal.oldTime}\n\nЗапись остаётся без изменений.`);
+        await answerCallbackQuery(callbackQuery.id, 'Перенос отклонён');
+
+        // Emit event → notify provider
+        eventBus.emitRescheduleResponded({
+            proposal: {
+                id: proposal.id,
+                oldDate: proposal.oldDate,
+                oldTime: proposal.oldTime,
+                proposedDate: proposal.proposedDate,
+                proposedTime: proposal.proposedTime,
+                proposedBy: proposal.proposedBy as 'PROVIDER_WEB' | 'PROVIDER_BOT',
+                status: 'DECLINED',
+            },
+            booking: {
+                id: booking.id,
+                firstName: booking.firstName,
+                phone: booking.phone,
+                date: booking.date,
+                time: booking.time,
+                status: booking.status,
+            },
+            business: {
+                id: booking.business.id,
+                name: booking.business.name,
+                slug: booking.business.slug,
+                address: booking.business.address,
+                telegramChatId: booking.business.telegramChatId,
+            },
+            service: {
+                name: booking.service.name,
+                price: booking.service.price,
+                duration: booking.service.duration,
+            },
+            master: { name: booking.master.name },
+            responseStatus: 'DECLINED',
+        });
+
+        console.log(`[Bot] Reschedule proposal ${proposalId} DECLINED by client chat ${chatId}`);
+    } catch (error) {
+        console.error('Error handling reschedule decline:', error);
         await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
     }
 }

@@ -16,7 +16,7 @@ import {
   Send,
 } from "lucide-react";
 import { MultiViewCalendar } from "@/app/components/MultiViewCalendar";
-import { bookingsAPI, servicesAPI, mastersAPI, Service, Master, Booking } from "@/services/api";
+import { bookingsAPI, servicesAPI, mastersAPI, rescheduleAPI, Service, Master, Booking, RescheduleProposal } from "@/services/api";
 
 interface AdminDashboardProps {
   onLogout: () => void;
@@ -56,6 +56,11 @@ export function AdminDashboard({
   });
   const [showSidebar, setShowSidebar] = useState(false);
   const [showClientsModal, setShowClientsModal] = useState(false);
+  const [showRescheduleForm, setShowRescheduleForm] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [pendingProposal, setPendingProposal] = useState<RescheduleProposal | null>(null);
+  const [proposalLoading, setProposalLoading] = useState(false);
 
   // Fetch data function
   const fetchData = useCallback(async () => {
@@ -170,7 +175,7 @@ export function AdminDashboard({
     setShowBookingModal(true);
   };
 
-  const handleEditBooking = (booking: DisplayBooking) => {
+  const handleEditBooking = async (booking: DisplayBooking) => {
     setBookingForm({
       clientName: booking.clientName,
       phone: booking.phone,
@@ -181,6 +186,17 @@ export function AdminDashboard({
     });
     setEditingBooking(booking);
     setShowBookingModal(true);
+    setShowRescheduleForm(false);
+    setPendingProposal(null);
+
+    // Fetch existing proposals
+    try {
+      const proposals = await rescheduleAPI.getProposals(booking.id);
+      const pending = proposals.find((p: RescheduleProposal) => p.status === 'PENDING');
+      setPendingProposal(pending || null);
+    } catch {
+      setPendingProposal(null);
+    }
   };
 
   const handleDeleteBooking = async (booking: DisplayBooking) => {
@@ -591,6 +607,90 @@ export function AdminDashboard({
                   className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
                 />
               </div>
+
+              {/* Reschedule proposal section */}
+              {editingBooking && pendingProposal && (
+                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
+                  <div className="text-sm font-medium text-yellow-800">
+                    Ожидается ответ клиента на перенос
+                  </div>
+                  <div className="text-sm text-yellow-700 mt-1">
+                    Новое время: {new Date(pendingProposal.proposedDate).toLocaleDateString('ru-RU')}, {pendingProposal.proposedTime}
+                  </div>
+                </div>
+              )}
+
+              {editingBooking && !pendingProposal && !showRescheduleForm && (
+                <button
+                  onClick={() => {
+                    setShowRescheduleForm(true);
+                    // Default to current booking date/time
+                    const d = new Date(editingBooking.date);
+                    setRescheduleDate(d.toISOString().split('T')[0]);
+                    setRescheduleTime(editingBooking.time);
+                  }}
+                  className="w-full px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors font-medium text-sm"
+                >
+                  Предложить другое время
+                </button>
+              )}
+
+              {showRescheduleForm && (
+                <div className="bg-blue-50 p-4 rounded-lg space-y-3">
+                  <div className="text-sm font-medium text-blue-800">Предложить новое время</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">Дата</label>
+                      <input
+                        type="date"
+                        value={rescheduleDate}
+                        onChange={(e) => setRescheduleDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">Время</label>
+                      <input
+                        type="time"
+                        value={rescheduleTime}
+                        onChange={(e) => setRescheduleTime(e.target.value)}
+                        step="900"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={async () => {
+                        if (!editingBooking || !rescheduleDate || !rescheduleTime) return;
+                        setProposalLoading(true);
+                        try {
+                          const proposal = await rescheduleAPI.createProposal(editingBooking.id, {
+                            proposedDate: rescheduleDate,
+                            proposedTime: rescheduleTime,
+                          });
+                          setPendingProposal(proposal);
+                          setShowRescheduleForm(false);
+                        } catch (error: any) {
+                          alert(error.message || 'Ошибка при создании предложения');
+                        } finally {
+                          setProposalLoading(false);
+                        }
+                      }}
+                      disabled={proposalLoading || !rescheduleDate || !rescheduleTime}
+                      className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm disabled:opacity-50"
+                    >
+                      {proposalLoading ? 'Отправка...' : 'Отправить клиенту'}
+                    </button>
+                    <button
+                      onClick={() => setShowRescheduleForm(false)}
+                      className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between mt-6">

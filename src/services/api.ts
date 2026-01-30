@@ -292,6 +292,31 @@ export const scheduleAPI = {
     }),
 };
 
+// Reschedule API
+export interface RescheduleProposal {
+    id: string;
+    appointmentId: string;
+    oldDate: string;
+    oldTime: string;
+    proposedDate: string;
+    proposedTime: string;
+    proposedBy: 'PROVIDER_WEB' | 'PROVIDER_BOT';
+    status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+    createdAt: string;
+    expiresAt: string;
+}
+
+export const rescheduleAPI = {
+    getProposals: (bookingId: string) =>
+        apiCall<RescheduleProposal[]>(`/reschedule/${bookingId}`),
+
+    createProposal: (bookingId: string, data: { proposedDate: string; proposedTime: string }) =>
+        apiCall<RescheduleProposal>(`/reschedule/${bookingId}`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+        }),
+};
+
 // Business API
 export const businessAPI = {
     get: () => apiCall<Business>('/business'),

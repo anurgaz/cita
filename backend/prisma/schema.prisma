@@ -82,6 +82,8 @@ model Booking {
 
   masterId String
   master   Master @relation(fields: [masterId], references: [id])
+
+  rescheduleProposals RescheduleProposal[]
 }
 
 model Schedule {
@@ -135,5 +137,37 @@ model Subscription {
   @@unique([telegramChatId, contextType, contextRef, channel])
   @@index([contextType, contextRef])
   @@index([telegramChatId])
+}
+
+// Кто инициировал перенос
+enum RescheduleProposedBy {
+  PROVIDER_WEB
+  PROVIDER_BOT
+}
+
+// Статус предложения о переносе
+enum RescheduleStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// Предложение о переносе записи на другое время
+model RescheduleProposal {
+  id            String                @id @default(uuid())
+  appointmentId String
+  appointment   Booking               @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  oldDate       DateTime              // snapshot booking.date на момент создания
+  oldTime       String                // snapshot booking.time на момент создания
+  proposedDate  DateTime
+  proposedTime  String                // "HH:MM"
+  proposedBy    RescheduleProposedBy
+  status        RescheduleStatus      @default(PENDING)
+  createdAt     DateTime              @default(now())
+  expiresAt     DateTime              // default: createdAt + 24h, вычисляется в приложении
+
+  @@index([appointmentId])
+  @@index([status])
 }
 

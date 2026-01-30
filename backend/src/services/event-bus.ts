@@ -33,6 +33,45 @@ export interface BookingStatusChangedData extends BookingEventData {
     isDeleted?: boolean;
 }
 
+export interface RescheduleProposalData {
+    proposal: {
+        id: string;
+        oldDate: Date;
+        oldTime: string;
+        proposedDate: Date;
+        proposedTime: string;
+        proposedBy: 'PROVIDER_WEB' | 'PROVIDER_BOT';
+        status: string;
+    };
+    booking: {
+        id: string;
+        firstName: string;
+        phone: string;
+        date: Date;
+        time: string;
+        status: string;
+    };
+    business: {
+        id: string;
+        name: string;
+        slug: string;
+        address: string;
+        telegramChatId?: string | null;
+    };
+    service: {
+        name: string;
+        price: number;
+        duration: number;
+    };
+    master: {
+        name: string;
+    };
+}
+
+export interface RescheduleProposalResponseData extends RescheduleProposalData {
+    responseStatus: 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+}
+
 class BookingEventBus extends EventEmitter {
     emitBookingCreated(data: BookingEventData) {
         this.emit('booking:created', data);
@@ -48,6 +87,22 @@ class BookingEventBus extends EventEmitter {
 
     onBookingStatusChanged(handler: (data: BookingStatusChangedData) => void) {
         this.on('booking:status_changed', handler);
+    }
+
+    emitRescheduleProposed(data: RescheduleProposalData) {
+        this.emit('reschedule:proposed', data);
+    }
+
+    emitRescheduleResponded(data: RescheduleProposalResponseData) {
+        this.emit('reschedule:responded', data);
+    }
+
+    onRescheduleProposed(handler: (data: RescheduleProposalData) => void) {
+        this.on('reschedule:proposed', handler);
+    }
+
+    onRescheduleResponded(handler: (data: RescheduleProposalResponseData) => void) {
+        this.on('reschedule:responded', handler);
     }
 }
 

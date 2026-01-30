@@ -453,6 +453,21 @@ router.patch('/:id', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(404).json({ error: 'Booking not found' });
         }
 
+        // Block date/time changes while a reschedule proposal is pending
+        if (data.date || data.time) {
+            const pendingProposal = await prisma.rescheduleProposal.findFirst({
+                where: {
+                    appointmentId: bookingId,
+                    status: 'PENDING',
+                },
+            });
+            if (pendingProposal) {
+                return res.status(409).json({
+                    error: 'Cannot change date/time while a reschedule proposal is pending',
+                });
+            }
+        }
+
         // Prepare update data
         const updateData: any = {};
         if (data.firstName) updateData.firstName = data.firstName;
