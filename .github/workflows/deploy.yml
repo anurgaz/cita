@@ -35,7 +35,7 @@ jobs:
 
       - name: Pull latest code on server
         run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'cd /var/www/cita && rm -f deploy.sh && git pull origin main'
+          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'cd /var/www/cita && git checkout -- deploy.sh 2>/dev/null; git pull origin main'
 
       - name: Deploy to server
         run: |
