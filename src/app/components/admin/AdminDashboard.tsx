@@ -476,248 +476,238 @@ export function AdminDashboard({
 
       {/* Booking Modal */}
       {showBookingModal && (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-96">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-semibold">
-                {editingBooking
-                  ? "Информация о записи"
-                  : "Добавить запись"}
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl w-full max-w-sm max-h-[80vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100 flex-shrink-0">
+              <h2 className="text-lg font-semibold text-gray-800">
+                {editingBooking ? "Информация о записи" : "Добавить запись"}
               </h2>
               <button
                 onClick={() => setShowBookingModal(false)}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5 text-gray-400" />
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Клиент</label>
-                <input
-                  type="text"
-                  placeholder="Имя клиента"
-                  value={bookingForm.clientName}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      clientName: e.target.value,
-                    })
-                  }
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Телефон</label>
-                <input
-                  type="text"
-                  placeholder="Телефон"
-                  value={bookingForm.phone}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      phone: e.target.value,
-                    })
-                  }
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Мастер</label>
-                <select
-                  value={bookingForm.masterId}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      masterId: e.target.value,
-                    })
-                  }
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                >
-                  {masters.length === 0 && <option value="">Нет мастеров</option>}
-                  {masters.map(master => (
-                    <option key={master.id} value={master.id}>
-                      {master.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Услуга</label>
-                <select
-                  value={bookingForm.serviceId}
-                  onChange={(e) => {
-                    setBookingForm({
-                      ...bookingForm,
-                      serviceId: e.target.value,
-                    });
-                  }}
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                >
-                  {services.length === 0 && <option value="">Нет услуг</option>}
-                  {services.map(service => (
-                    <option key={service.id} value={service.id}>
-                      {service.name} ({service.duration} мин, {service.price} ₸)
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Время</label>
-                <input
-                  type="time"
-                  value={bookingForm.time}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      time: e.target.value,
-                    })
-                  }
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                />
-              </div>
-              {selectedService && (
-                <div className="bg-gray-50 p-3 rounded-lg">
-                  <div className="text-sm text-gray-600">
-                    Длительность: {selectedService.duration} мин
+            {/* Content — scrollable */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {editingBooking ? (
+                /* ===== VIEW MODE: plain text, no inputs ===== */
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">Клиент</div>
+                    <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.clientName}</div>
                   </div>
-                  <div className="text-sm font-semibold text-gray-800">
-                    Стоимость: {selectedService.price} ₸
+                  <div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">Телефон</div>
+                    <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.phone}</div>
                   </div>
-                </div>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Примечания</label>
-                <textarea
-                  placeholder="Примечания"
-                  value={bookingForm.notes}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      notes: e.target.value,
-                    })
-                  }
-                  disabled={!!editingBooking}
-                  className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131] disabled:opacity-60"
-                />
-              </div>
-
-              {/* Reschedule proposal section */}
-              {editingBooking && pendingProposal && (
-                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
-                  <div className="text-sm font-medium text-yellow-800">
-                    Ожидается ответ клиента на перенос
+                  <div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">Мастер</div>
+                    <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.masterName}</div>
                   </div>
-                  <div className="text-sm text-yellow-700 mt-1">
-                    Новое время: {new Date(pendingProposal.proposedDate).toLocaleDateString('ru-RU')}, {pendingProposal.proposedTime}
+                  <div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">Услуга</div>
+                    <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.serviceName}</div>
                   </div>
-                </div>
-              )}
-
-              {editingBooking && !pendingProposal && !showRescheduleForm && (
-                <button
-                  onClick={() => {
-                    setShowRescheduleForm(true);
-                    // Default to current booking date/time
-                    const d = new Date(editingBooking.date);
-                    setRescheduleDate(d.toISOString().split('T')[0]);
-                    setRescheduleTime(editingBooking.time);
-                  }}
-                  className="w-full px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors font-medium text-sm"
-                >
-                  Предложить другое время
-                </button>
-              )}
-
-              {showRescheduleForm && (
-                <div className="bg-blue-50 p-4 rounded-lg space-y-3">
-                  <div className="text-sm font-medium text-blue-800">Предложить новое время</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">Дата</label>
-                      <input
-                        type="date"
-                        value={rescheduleDate}
-                        onChange={(e) => setRescheduleDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">Время</label>
-                      <input
-                        type="time"
-                        value={rescheduleTime}
-                        onChange={(e) => setRescheduleTime(e.target.value)}
-                        step="900"
-                        className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-                      />
+                  <div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">Дата и время</div>
+                    <div className="text-sm font-medium text-gray-800 mt-0.5">
+                      {editingBooking.date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}, {editingBooking.time}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+
+                  {/* Reschedule proposal section */}
+                  {pendingProposal && (
+                    <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
+                      <div className="text-sm font-medium text-yellow-800">
+                        Ожидается ответ клиента на перенос
+                      </div>
+                      <div className="text-sm text-yellow-700 mt-1">
+                        Новое время: {new Date(pendingProposal.proposedDate).toLocaleDateString('ru-RU')}, {pendingProposal.proposedTime}
+                      </div>
+                    </div>
+                  )}
+
+                  {!pendingProposal && !showRescheduleForm && (
                     <button
-                      onClick={async () => {
-                        if (!editingBooking || !rescheduleDate || !rescheduleTime) return;
-                        setProposalLoading(true);
-                        try {
-                          const proposal = await rescheduleAPI.createProposal(editingBooking.id, {
-                            proposedDate: rescheduleDate,
-                            proposedTime: rescheduleTime,
-                          });
-                          setPendingProposal(proposal);
-                          setShowRescheduleForm(false);
-                        } catch (error: any) {
-                          alert(error.message || 'Ошибка при создании предложения');
-                        } finally {
-                          setProposalLoading(false);
-                        }
+                      onClick={() => {
+                        setShowRescheduleForm(true);
+                        const d = new Date(editingBooking.date);
+                        setRescheduleDate(d.toISOString().split('T')[0]);
+                        setRescheduleTime(editingBooking.time);
                       }}
-                      disabled={proposalLoading || !rescheduleDate || !rescheduleTime}
-                      className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm disabled:opacity-50"
+                      className="w-full px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors font-medium text-sm"
                     >
-                      {proposalLoading ? 'Отправка...' : 'Отправить клиенту'}
+                      Предложить другое время
                     </button>
-                    <button
-                      onClick={() => setShowRescheduleForm(false)}
-                      className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm"
+                  )}
+
+                  {showRescheduleForm && (
+                    <div className="bg-blue-50 p-3 rounded-lg space-y-3">
+                      <div className="text-sm font-medium text-blue-800">Предложить новое время</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">Дата</label>
+                          <input
+                            type="date"
+                            value={rescheduleDate}
+                            onChange={(e) => setRescheduleDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">Время</label>
+                          <input
+                            type="time"
+                            value={rescheduleTime}
+                            onChange={(e) => setRescheduleTime(e.target.value)}
+                            step="900"
+                            className="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            if (!editingBooking || !rescheduleDate || !rescheduleTime) return;
+                            setProposalLoading(true);
+                            try {
+                              const proposal = await rescheduleAPI.createProposal(editingBooking.id, {
+                                proposedDate: rescheduleDate,
+                                proposedTime: rescheduleTime,
+                              });
+                              setPendingProposal(proposal);
+                              setShowRescheduleForm(false);
+                            } catch (error: any) {
+                              alert(error.message || 'Ошибка при создании предложения');
+                            } finally {
+                              setProposalLoading(false);
+                            }
+                          }}
+                          disabled={proposalLoading || !rescheduleDate || !rescheduleTime}
+                          className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm disabled:opacity-50"
+                        >
+                          {proposalLoading ? 'Отправка...' : 'Отправить клиенту'}
+                        </button>
+                        <button
+                          onClick={() => setShowRescheduleForm(false)}
+                          className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* ===== CREATE MODE: editable inputs ===== */
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Клиент</label>
+                    <input
+                      type="text"
+                      placeholder="Имя клиента"
+                      value={bookingForm.clientName}
+                      onChange={(e) => setBookingForm({ ...bookingForm, clientName: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Телефон</label>
+                    <input
+                      type="text"
+                      placeholder="Телефон"
+                      value={bookingForm.phone}
+                      onChange={(e) => setBookingForm({ ...bookingForm, phone: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Мастер</label>
+                    <select
+                      value={bookingForm.masterId}
+                      onChange={(e) => setBookingForm({ ...bookingForm, masterId: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                     >
-                      Отмена
-                    </button>
+                      {masters.length === 0 && <option value="">Нет мастеров</option>}
+                      {masters.map(master => (
+                        <option key={master.id} value={master.id}>{master.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Услуга</label>
+                    <select
+                      value={bookingForm.serviceId}
+                      onChange={(e) => setBookingForm({ ...bookingForm, serviceId: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    >
+                      {services.length === 0 && <option value="">Нет услуг</option>}
+                      {services.map(service => (
+                        <option key={service.id} value={service.id}>
+                          {service.name} ({service.duration} мин, {service.price} ₸)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Время</label>
+                    <input
+                      type="time"
+                      value={bookingForm.time}
+                      onChange={(e) => setBookingForm({ ...bookingForm, time: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Примечания</label>
+                    <textarea
+                      placeholder="Примечания"
+                      value={bookingForm.notes}
+                      onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
+                      className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    />
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-between mt-6">
-              {editingBooking && (
-                <button
-                  onClick={() => handleDeleteBooking(editingBooking)}
-                  className="px-4 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
-                >
-                  Удалить
-                </button>
-              )}
-              <div className="flex gap-2 ml-auto">
-                <button
-                  onClick={() => setShowBookingModal(false)}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-                >
-                  Закрыть
-                </button>
-                {!editingBooking && (
+            {/* Footer — fixed at bottom */}
+            <div className="flex justify-between p-4 border-t border-gray-100 flex-shrink-0">
+              {editingBooking ? (
+                <>
+                  <button
+                    onClick={() => handleDeleteBooking(editingBooking)}
+                    className="px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm"
+                  >
+                    Удалить
+                  </button>
+                  <button
+                    onClick={() => setShowBookingModal(false)}
+                    className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    Закрыть
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setShowBookingModal(false)}
+                    className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    Отмена
+                  </button>
                   <button
                     onClick={handleSaveBooking}
-                    className="px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors"
+                    className="px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors text-sm"
                   >
                     Сохранить
                   </button>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </div>
         </div>

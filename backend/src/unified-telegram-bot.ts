@@ -186,7 +186,9 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
         return handleRescheduleDecline(callbackQuery);
     }
 
-    await answerCallbackQuery(callbackQuery.id, 'Неизвестная команда');
+    // Silently acknowledge unknown callbacks — never show error to user
+    console.warn(`[Bot] Unknown callback_data: "${data}" from chat ${callbackQuery.message.chat.id}`);
+    await answerCallbackQuery(callbackQuery.id);
 }
 
 // Confirm/reject booking (existing logic, extracted)
@@ -903,12 +905,16 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
 }
 
 async function handleUpdate(update: TelegramUpdate): Promise<void> {
-    if (update.callback_query) {
-        await handleCallbackQuery(update.callback_query);
-        return;
-    }
-    if (update.message) {
-        await handleMessage(update);
+    try {
+        if (update.callback_query) {
+            await handleCallbackQuery(update.callback_query);
+            return;
+        }
+        if (update.message) {
+            await handleMessage(update);
+        }
+    } catch (error) {
+        console.error('[Bot] Unhandled error in handleUpdate:', error);
     }
 }
 
@@ -943,6 +949,7 @@ async function main(): Promise<void> {
     // Initialize notification listeners for the bot process
     initNotificationListeners();
 
+    console.log('Callback handlers: confirm_, reject_, reschedule_, rh_, rm_, ra_, rd_');
     console.log('Listening for updates...');
 
     // Clear any pending updates
