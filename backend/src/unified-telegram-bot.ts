@@ -176,9 +176,6 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
     if (data.startsWith('rh_')) {
         return handleRescheduleHourSelect(callbackQuery);
     }
-    if (data.startsWith('rm_')) {
-        return handleRescheduleMinuteSelect(callbackQuery);
-    }
     if (data.startsWith('ra_')) {
         return handleRescheduleAccept(callbackQuery);
     }
@@ -316,18 +313,51 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
             return;
         }
 
-        // Build hour selection keyboard (9-21, 3 columns)
+        // Get provider's working hours for the booking's day
+        const bookingDate = new Date(booking.date);
+        const dayOfWeek = bookingDate.getDay(); // 0=Sun, 1=Mon, ...
+
+        // Try master-specific schedule first, fall back to business default
+        let schedule = await prisma.schedule.findFirst({
+            where: {
+                businessId: booking.business.id,
+                dayOfWeek,
+                masterId: booking.masterId,
+                isActive: true,
+            },
+        });
+
+        if (!schedule) {
+            schedule = await prisma.schedule.findFirst({
+                where: {
+                    businessId: booking.business.id,
+                    dayOfWeek,
+                    masterId: null,
+                    isActive: true,
+                },
+            });
+        }
+
+        let startHour = 9;
+        let endHour = 21;
+
+        if (schedule) {
+            startHour = parseInt(schedule.startTime.split(':')[0], 10);
+            endHour = parseInt(schedule.endTime.split(':')[0], 10);
+        }
+
+        // Build hour selection keyboard (working hours only, 3 columns)
         const hours: InlineKeyboardButton[][] = [];
-        for (let h = 9; h <= 21; h += 3) {
+        for (let h = startHour; h < endHour; h += 3) {
             const row: InlineKeyboardButton[] = [];
-            for (let col = 0; col < 3 && h + col <= 21; col++) {
+            for (let col = 0; col < 3 && h + col < endHour; col++) {
                 const hour = h + col;
                 row.push({
                     text: `${hour}:00`,
                     callback_data: `rh_${bookingId}_${hour}`,
                 });
             }
-            hours.push(row);
+            if (row.length > 0) hours.push(row);
         }
 
         const text = `\ud83d\udd50 *Выберите час*
@@ -348,16 +378,13 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
     }
 }
 
-// Step 2: Provider selects hour → show minute selection
+// Step 2: Provider selects hour → create proposal directly (no minute selection)
 async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
     const chatId = callbackQuery.message!.chat.id;
     const data = callbackQuery.data!;
 
     // Parse: rh_<bookingId>_<hour>
     const parts = data.split('_');
-    // parts = ['rh', ...bookingIdParts, hourStr]
-    // BookingId is UUID which contains hyphens, not underscores, so:
-    // rh_<uuid>_<hour> → split by _ gives ['rh', '<uuid>', '<hour>']
     if (parts.length < 3) {
         await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
         return;
@@ -371,69 +398,7 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
         return;
     }
 
-    try {
-        const booking = await prisma.booking.findUnique({
-            where: { id: bookingId },
-            include: { business: true, service: true },
-        });
-
-        if (!booking || booking.business.telegramChatId !== String(chatId)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
-            return;
-        }
-
-        // Build minute selection keyboard
-        const minutes: InlineKeyboardButton[][] = [
-            [
-                { text: `${hour}:00`, callback_data: `rm_${bookingId}_${hour}_0` },
-                { text: `${hour}:15`, callback_data: `rm_${bookingId}_${hour}_15` },
-            ],
-            [
-                { text: `${hour}:30`, callback_data: `rm_${bookingId}_${hour}_30` },
-                { text: `${hour}:45`, callback_data: `rm_${bookingId}_${hour}_45` },
-            ],
-        ];
-
-        const text = `\ud83d\udd50 *Выберите минуты*
-
-*Клиент:* ${booking.firstName}
-*Услуга:* ${booking.service.name}
-*Текущее время:* ${formatDate(booking.date)}, ${booking.time}
-*Выбранный час:* ${hour}:00
-
-Выберите минуты:`;
-
-        await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, minutes);
-        await answerCallbackQuery(callbackQuery.id);
-    } catch (error) {
-        console.error('Error handling hour select:', error);
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
-    }
-}
-
-// Step 3: Provider selects minute → create proposal, notify client
-async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
-    const chatId = callbackQuery.message!.chat.id;
-    const data = callbackQuery.data!;
-
-    // Parse: rm_<bookingId>_<hour>_<minute>
-    const parts = data.split('_');
-    if (parts.length < 4) {
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
-        return;
-    }
-    const minuteStr = parts[parts.length - 1];
-    const hourStr = parts[parts.length - 2];
-    const bookingId = parts.slice(1, parts.length - 2).join('_');
-    const hour = parseInt(hourStr, 10);
-    const minute = parseInt(minuteStr, 10);
-
-    if (isNaN(hour) || isNaN(minute)) {
-        await answerCallbackQuery(callbackQuery.id, 'Некорректное время');
-        return;
-    }
-
-    const proposedTime = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+    const proposedTime = `${hour.toString().padStart(2, '0')}:00`;
 
     try {
         const booking = await prisma.booking.findUnique({
@@ -471,7 +436,7 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
                     appointmentId: bookingId,
                     oldDate: booking.date,
                     oldTime: booking.time,
-                    proposedDate: booking.date, // same date, different time (bot flow)
+                    proposedDate: booking.date,
                     proposedTime,
                     proposedBy: 'PROVIDER_BOT',
                     status: 'PENDING',
@@ -949,7 +914,7 @@ async function main(): Promise<void> {
     // Initialize notification listeners for the bot process
     initNotificationListeners();
 
-    console.log('Callback handlers: confirm_, reject_, reschedule_, rh_, rm_, ra_, rd_');
+    console.log('Callback handlers: confirm_, reject_, reschedule_, rh_, ra_, rd_');
     console.log('Listening for updates...');
 
     // Clear any pending updates

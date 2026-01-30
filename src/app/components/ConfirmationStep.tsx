@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Calendar, Clock, User, Phone, FileText, Scissors, DollarSign, CheckCircle, Loader2, XCircle, Bell } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Calendar, Clock, User, Phone, FileText, Scissors, DollarSign, CheckCircle, Loader2, XCircle } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
@@ -27,6 +27,15 @@ interface ConfirmationStepProps {
 export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, isConfirmed, onNewBooking, bookingId, customerPhone }: ConfirmationStepProps) {
   const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'completed'>('pending');
   const [isPolling, setIsPolling] = useState(false);
+  const telegramOpenedRef = useRef(false);
+
+  // Auto-open Telegram subscribe link after booking is created
+  useEffect(() => {
+    if (isConfirmed && bookingId && !telegramOpenedRef.current) {
+      telegramOpenedRef.current = true;
+      window.open(`https://t.me/citakz_bot?start=client_${bookingId}`, '_blank');
+    }
+  }, [isConfirmed, bookingId]);
 
   // Poll for status updates when booking is created
   useEffect(() => {
@@ -62,14 +71,6 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     };
   }, [isConfirmed, bookingId]);
 
-  // Generate telegram subscribe link with deep link payload
-  // Uses unified bot @citakz_bot with client_<bookingId> format
-  const getTelegramSubscribeLink = () => {
-    if (bookingId) {
-      return `https://t.me/citakz_bot?start=client_${bookingId}`;
-    }
-    return `https://t.me/citakz_bot`;
-  };
   const formatDate = (date: Date) => {
     const day = date.getDate().toString().padStart(2, '0');
     const month = (date.getMonth() + 1).toString().padStart(2, '0');
@@ -213,15 +214,14 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               onClick={onConfirm}
               className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
             >
-              <CheckCircle className="w-6 h-6" />
-              ПОДТВЕРДИТЬ ЗАПИСЬ
+              <span>Подтвердить и получить уведомление</span>
+              <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
             </button>
           ) : (
             <button
               onClick={onNewBooking}
               className="bg-[#ff3131] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 order-1 sm:order-2"
             >
-              <span>➕</span>
               СОЗДАТЬ НОВУЮ ЗАПИСЬ
             </button>
           )}
@@ -230,34 +230,16 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
         {/* Additional Actions - only show after confirmation */}
         {isConfirmed && (
           <div className="mt-6 space-y-4">
-            {/* Telegram Subscribe Button - prominent */}
-            <div className="flex justify-center">
-              <a
-                href={getTelegramSubscribeLink()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 px-6 py-3 bg-[#0088cc] text-white rounded-xl hover:bg-[#006699] transition-colors font-medium shadow-lg"
-              >
-                <Bell className="w-5 h-5" />
-                <span>Подписаться на уведомления в Telegram</span>
-                <img src={telegramLogo} alt="Telegram" className="w-5 h-5" />
-              </a>
-            </div>
-            <p className="text-center text-xs text-gray-500">
-              Получайте уведомления о статусе записей по номеру {customerPhone || dateTimeData.phone}
-            </p>
-
-            {/* Other actions */}
-            <div className="flex flex-wrap gap-3 justify-center pt-2">
+            <div className="flex flex-wrap gap-3 justify-center">
               <button
                 onClick={() => {
                   const message = encodeURIComponent(
-                    `🔔 Напоминание о записи\n\n` +
-                    `✂️ Услуга: ${masterData.service.name}\n` +
-                    `👨‍💼 Мастер: ${masterName}\n` +
-                    `📅 Дата: ${formatDate(dateTimeData.date)}\n` +
-                    `🕐 Время: ${dateTimeData.time}\n` +
-                    `💰 Стоимость: ${masterData.service.price} ₸`
+                    `Напоминание о записи\n\n` +
+                    `Услуга: ${masterData.service.name}\n` +
+                    `Мастер: ${masterName}\n` +
+                    `Дата: ${formatDate(dateTimeData.date)}\n` +
+                    `Время: ${dateTimeData.time}\n` +
+                    `Стоимость: ${masterData.service.price} тг`
                   );
                   window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
                 }}
@@ -286,7 +268,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                   const details = encodeURIComponent(
                     `Услуга: ${masterData.service.name}\n` +
                     `Мастер: ${masterName}\n` +
-                    `Стоимость: ${masterData.service.price} ₸\n` +
+                    `Стоимость: ${masterData.service.price} тг\n` +
                     `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})`
                   );
                   const location = encodeURIComponent('Салон красоты');

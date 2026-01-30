@@ -136,7 +136,11 @@ export function RegistrationPage() {
     );
   };
 
-  const formatPhoneForUrl = (phone: string) => phone.replace(/\D/g, "");
+  const formatPhoneForUrl = (phone: string) => {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("7")) return digits.substring(1);
+    return digits;
+  };
 
   const handleSave = async () => {
     // Validate required fields

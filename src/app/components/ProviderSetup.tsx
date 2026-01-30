@@ -359,8 +359,9 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
   };
 
   const formatPhoneForUrl = (phone: string) => {
-    // Remove all non-numeric characters
-    return phone.replace(/\D/g, "");
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("7")) return digits.substring(1);
+    return digits;
   };
 
   if (showSuccess) {
