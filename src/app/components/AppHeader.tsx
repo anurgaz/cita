@@ -20,7 +20,7 @@ export function AppHeader({
           <img
             src={logo}
             alt="Cita Logo"
-            className="w-30 h-30 p-[1px] p-[0px] mt-12"
+            className="w-30 h-30 p-[1px] p-[0px] mt-4"
           />
         </div>
         <div className="flex gap-3 absolute bottom-4 right-4">

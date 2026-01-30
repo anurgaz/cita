@@ -39,6 +39,9 @@ export function LandingPage() {
           <div className="absolute top-2 right-2 bg-[#ff3131] text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform rotate-12">
             BETA
           </div>
+          <div className="absolute top-2 left-2 bg-[#39ff14] text-black px-2 py-1 rounded-lg text-xs font-bold shadow-md transform -rotate-12 text-center leading-tight">
+            Eco-Friendly<br />продукт без AI
+          </div>
         </div>
 
         <h1 className="text-xl text-gray-900 mb-4 font-bold">
