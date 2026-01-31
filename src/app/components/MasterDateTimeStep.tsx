@@ -143,13 +143,7 @@ export function MasterDateTimeStep({
     }
   };
 
-  /* Validation: 
-   - Date selected
-   - Time selected
-   - FirstName present
-   - NO COLLISION for the selected time (critical fix)
-  */
-  const isValid = selectedDate && selectedTime && firstName && !checkCollision(selectedTime, serviceDuration);
+
 
   // Constants for timeline
   const HOUR_HEIGHT = 80;
@@ -201,6 +195,14 @@ export function MasterDateTimeStep({
     }
     return false;
   };
+
+  /* Validation: 
+   - Date selected
+   - Time selected
+   - FirstName present
+   - NO COLLISION for the selected time (critical fix)
+  */
+  const isValid = selectedDate && selectedTime && firstName && !checkCollision(selectedTime, serviceDuration);
 
   return (
     <div className="flex-1 px-4 sm:px-8 py-8">
