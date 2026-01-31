@@ -830,6 +830,7 @@ async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate[
                 data: {
                     date: proposal.proposedDate,
                     time: proposal.proposedTime,
+                    status: 'confirmed',
                 },
             });
         });
