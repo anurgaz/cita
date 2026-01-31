@@ -265,7 +265,7 @@ export function MasterDateTimeStep({
           ) : (
             <>
               <div
-                className="relative h-[300px] overflow-y-auto custom-scrollbar bg-white select-none"
+                className="relative h-[300px] overflow-y-auto custom-scrollbar bg-white select-none pt-4"
                 ref={scrollRef}
                 onMouseMove={(e) => {
                   if (!scrollRef.current) return;

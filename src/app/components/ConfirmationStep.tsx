@@ -212,25 +212,20 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
 
           {!isConfirmed ? (
             <button
-              onClick={onConfirm}
+              onClick={() => {
+                onConfirm();
+                // Open Telegram subscription after 1 second delay
+                setTimeout(() => {
+                  window.open(getTelegramSubscribeLink(), '_blank');
+                }, 1000);
+              }}
               className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
             >
-              <span>Подтвердить и получить уведомление</span>
+              <span>Подтвердить запись</span>
               <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
             </button>
           ) : (
             <div className="flex flex-col gap-3 order-1 sm:order-2">
-              {/* Telegram Subscribe Link - Primary Action */}
-              <a
-                href={getTelegramSubscribeLink()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-[#0088cc] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#006699] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl animate-pulse hover:animate-none"
-              >
-                <Bell className="w-5 h-5" />
-                <span>Подписаться на уведомления</span>
-                <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
-              </a>
               <button
                 onClick={onNewBooking}
                 className="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium hover:bg-gray-300 transition-colors flex items-center justify-center gap-2"
