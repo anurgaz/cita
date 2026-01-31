@@ -20,7 +20,7 @@ import {
 } from './services/telegram.service';
 import { initNotificationListeners } from './services/notification.service';
 import eventBus from './services/event-bus';
-import { formatPhoneDisplay } from './utils/phone';
+import { formatPhoneDisplay, normalizePhone } from './utils/phone';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4';
 const TELEGRAM_API_URL = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
@@ -155,6 +155,56 @@ async function handleProviderDeepLink(chatId: number, businessId: string): Promi
     } catch (error) {
         console.error('Error handling provider deep link:', error);
         await sendMessage(chatId, 'Ошибка подключения. Попробуйте позже.');
+    }
+}
+
+/**
+ * Handle phone-based subscription when bookingId is not available yet.
+ * This is used when Telegram is opened before the booking is created.
+ */
+async function handlePhoneSubscription(chatId: number, phone: string): Promise<void> {
+    try {
+        const normalizedPhone = normalizePhone(phone);
+
+        if (normalizedPhone.length !== 11) {
+            await sendMessage(chatId, `Неверный формат номера телефона.
+
+Попробуйте создать запись заново на cita.kz`);
+            return;
+        }
+
+        // Upsert subscription directly for the phone
+        await prisma.subscription.upsert({
+            where: {
+                telegramChatId_contextType_contextRef_channel: {
+                    telegramChatId: String(chatId),
+                    contextType: 'CLIENT_PHONE',
+                    contextRef: normalizedPhone,
+                    channel: 'TELEGRAM',
+                },
+            },
+            update: { isActive: true },
+            create: {
+                telegramChatId: String(chatId),
+                contextType: 'CLIENT_PHONE',
+                contextRef: normalizedPhone,
+                channel: 'TELEGRAM',
+                isActive: true,
+            },
+        });
+
+        await sendMessage(chatId, `*Вы подписались на уведомления!*
+
+*Номер:* ${formatPhoneDisplay(normalizedPhone)}
+
+Все уведомления о записях с этим номером будут приходить сюда.
+
+Чтобы отписаться: /unsubscribe`);
+
+        console.log(`[Bot] Phone subscription: chatId=${chatId}, phone=${normalizedPhone}`);
+    } catch (error) {
+        console.error('Error handling phone subscription:', error);
+        await sendMessage(chatId, 'Ошибка подписки. Попробуйте позже.');
     }
 }
 
@@ -991,6 +1041,12 @@ async function handleMessage(update: TelegramUpdate): Promise<void> {
             // Legacy: booking_<bookingId>
             if (payload.startsWith('booking_')) {
                 await handleClientDeepLink(chatId, payload.replace('booking_', ''));
+                return;
+            }
+
+            // Phone-based subscription: subscribe_<phone>
+            if (payload.startsWith('subscribe_')) {
+                await handlePhoneSubscription(chatId, payload.substring(10));
                 return;
             }
         }
