@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Clock, User, Phone, FileText, Hand, DollarSign, CheckCircle, Loader2, XCircle, Bell } from 'lucide-react';
+import { Calendar, Clock, User, Phone, FileText, DollarSign, CheckCircle, Loader2, XCircle, Scissors } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
@@ -29,6 +29,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'declined' | 'completed'>('pending');
   const [isPolling, setIsPolling] = useState(false);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [actualBookingData, setActualBookingData] = useState<any>(null);
+
   // Generate telegram subscribe link (booking-based deep link)
   const getTelegramSubscribeLink = () => {
     if (bookingId) {
@@ -50,6 +53,11 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
       try {
         const status = await publicAPI.getBookingStatus(bookingId);
         setBookingStatus(status.status);
+
+        // Update actual data from backend (source of truth)
+        if (status.date && status.time) {
+          setActualBookingData(status);
+        }
 
         // Update localStorage with new status
         updateBookingStatus(bookingId, status.status);
@@ -85,8 +93,18 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     return `${day}/${month}/${year}`;
   };
 
-  // Use master name directly from API (no more hardcoded mapping)
-  const masterName = masterData.master === 'any' ? 'Любой мастер' : masterData.master;
+  // Use actual data from backend if available, otherwise fallback to local state
+  const displayDate = actualBookingData ? new Date(actualBookingData.date) : dateTimeData.date;
+  const displayTime = actualBookingData ? actualBookingData.time : dateTimeData.time;
+
+  // Master name logic: prefer backend data, fallback to local
+  // Note: backend returns { master: { name: "..." } }
+  const displayMasterName = actualBookingData?.master?.name
+    ? actualBookingData.master.name
+    : (masterData.master === 'any' ? 'Любой мастер' : masterData.master);
+
+  // Service name logic
+  const displayServiceName = actualBookingData?.service?.name || masterData.service.name;
 
   return (
     <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
@@ -136,17 +154,23 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
             <div className="flex items-start gap-3">
               <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
-                <p className="text-sm text-gray-500">Мастер</p>
-                <p className="text-gray-900 font-medium">{masterName}</p>
+                <div className="flex items-center gap-3 text-gray-700">
+                  <User size={20} className="text-gray-400" />
+                  <span className="font-medium">{displayMasterName}</span>
+                </div>
+                <div className="flex items-center gap-3 text-gray-700">
+                  <Calendar size={20} className="text-gray-400" />
+                  <span className="font-medium">
+                    {formatDate(displayDate)} в {displayTime}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-gray-700">
+                  <Scissors size={20} className="text-gray-400" />
+                  <span className="font-medium">{displayServiceName}</span>
+                </div>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Hand className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-              <div>
-                <p className="text-sm text-gray-500">Услуга</p>
-                <p className="text-gray-900 font-medium">{masterData.service.name}</p>
-              </div>
-            </div>
+
             <div className="flex items-start gap-3">
               <Clock className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
@@ -165,7 +189,8 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               <Calendar className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
                 <p className="text-sm text-gray-500">Дата и время</p>
-                <p className="text-gray-900">{formatDate(dateTimeData.date)} в {dateTimeData.time}</p>
+                Ваша запись к мастеру {displayMasterName} на {formatDate(displayDate)} в {displayTime} подтверждена.
+                Ждем вас!
               </div>
             </div>
           </div>
@@ -256,10 +281,10 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                 onClick={() => {
                   const message = encodeURIComponent(
                     `Напоминание о записи\n\n` +
-                    `Услуга: ${masterData.service.name}\n` +
-                    `Мастер: ${masterName}\n` +
-                    `Дата: ${formatDate(dateTimeData.date)}\n` +
-                    `Время: ${dateTimeData.time}\n` +
+                    `Услуга: ${displayServiceName}\n` +
+                    `Мастер: ${displayMasterName}\n` +
+                    `Дата: ${formatDate(displayDate)}\n` +
+                    `Время: ${displayTime}\n` +
                     `Стоимость: ${masterData.service.price} тг`
                   );
                   window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
@@ -271,9 +296,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               </button>
               <button
                 onClick={() => {
-                  const [hours, minutes] = dateTimeData.time.split(':').map(Number);
+                  const [hours, minutes] = displayTime.split(':').map(Number);
 
-                  const startDate = new Date(dateTimeData.date);
+                  const startDate = new Date(displayDate);
                   startDate.setHours(hours, minutes, 0, 0);
 
                   const endDate = new Date(startDate.getTime() + masterData.service.duration * 60000);
@@ -285,10 +310,10 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                   const startStr = formatForCalendar(startDate);
                   const endStr = formatForCalendar(endDate);
 
-                  const title = encodeURIComponent(`Запись: ${masterData.service.name} - ${masterName}`);
+                  const title = encodeURIComponent(`Запись: ${displayServiceName} - ${displayMasterName}`);
                   const details = encodeURIComponent(
-                    `Услуга: ${masterData.service.name}\n` +
-                    `Мастер: ${masterName}\n` +
+                    `Услуга: ${displayServiceName}\n` +
+                    `Мастер: ${displayMasterName}\n` +
                     `Стоимость: ${masterData.service.price} тг\n` +
                     `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})`
                   );
