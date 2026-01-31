@@ -349,7 +349,95 @@ export function MasterDateTimeStep({
               </div>
             </>
           )}
+
         </div>
+
+        {/* Manual Time Input Section - Helper for precise selection */}
+        {isWorkingDay && (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-4 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
+              <h3 className="font-semibold text-gray-700 text-sm">
+                Или введите время вручную
+              </h3>
+            </div>
+            <div className="p-4">
+              <div className="flex flex-wrap items-end gap-3 sm:gap-4">
+                <div className="flex-1 min-w-[100px]">
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Часы</label>
+                  <select
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-[#ff3131] outline-none transition-all"
+                    value={selectedTime ? selectedTime.split(':')[0] : ''}
+                    onChange={(e) => {
+                      const h = e.target.value;
+                      if (!h) return;
+
+                      // Default to 00 minutes if not selected, or keep existing minutes
+                      const currentM = selectedTime ? selectedTime.split(':')[1] : '00';
+                      const newTime = `${h}:${currentM}`;
+
+                      if (!checkCollision(newTime, serviceDuration)) {
+                        setSelectedTime(newTime);
+                      } else {
+                        // If collision, try to find next available slot in this hour
+                        const tryMinutes = ['00', '15', '30', '45'];
+                        let found = false;
+                        for (const m of tryMinutes) {
+                          const t = `${h}:${m}`;
+                          if (!checkCollision(t, serviceDuration)) {
+                            setSelectedTime(t);
+                            found = true;
+                            break;
+                          }
+                        }
+                        if (!found) {
+                          // If whole hour is busy, momentarily shake or show error (for now just select it and let validation fail/show busy visual)
+                          // Actually, better UX: select it but show visual error below
+                          setSelectedTime(newTime);
+                        }
+                      }
+                    }}
+                  >
+                    <option value="" disabled>--</option>
+                    {Array.from({ length: END_HOUR - START_HOUR }).map((_, i) => {
+                      const h = (START_HOUR + i).toString().padStart(2, '0');
+                      return <option key={h} value={h}>{h}</option>;
+                    })}
+                  </select>
+                </div>
+
+                <div className="w-[12px] h-[46px] flex items-center justify-center text-gray-400 font-bold mb-1">:</div>
+
+                <div className="flex-1 min-w-[100px]">
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Минуты</label>
+                  <select
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-[#ff3131] outline-none transition-all"
+                    value={selectedTime ? selectedTime.split(':')[1] : ''}
+                    onChange={(e) => {
+                      const m = e.target.value;
+                      const currentH = selectedTime ? selectedTime.split(':')[0] : START_HOUR.toString().padStart(2, '0');
+                      const newTime = `${currentH}:${m}`;
+
+                      // Allow selection even if busy, visual feedback will show it's invalid
+                      setSelectedTime(newTime);
+                    }}
+                  >
+                    {['00', '15', '30', '45'].map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Validation Feedback */}
+              {selectedTime && checkCollision(selectedTime, serviceDuration) && (
+                <div className="mt-3 text-xs text-red-500 font-medium flex items-center gap-1.5 bg-red-50 p-2 rounded-lg">
+                  <Lock className="w-3 h-3" />
+                  Это время занято или недостаточно для услуги ({serviceDuration} мин)
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Contact Information Section */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
