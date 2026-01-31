@@ -213,11 +213,17 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
           {!isConfirmed ? (
             <button
               onClick={() => {
+                // Open Telegram IMMEDIATELY on user click (before async)
+                // This is required because window.open inside setTimeout is blocked as popup
+                const telegramWindow = window.open(getTelegramSubscribeLink(), '_blank');
+
+                // Then call confirm API
                 onConfirm();
-                // Open Telegram subscription after 1 second delay
-                setTimeout(() => {
-                  window.open(getTelegramSubscribeLink(), '_blank');
-                }, 1000);
+
+                // Focus the Telegram window if it was opened
+                if (telegramWindow) {
+                  telegramWindow.focus();
+                }
               }}
               className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
             >
