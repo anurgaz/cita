@@ -5,6 +5,7 @@ import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png'
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
 import { publicAPI } from '@/services/api';
 import { normalizePhone } from '@/utils/phone';
+import { updateBookingStatus } from '@/utils/clientStorage';
 
 interface Service {
   id: string;
@@ -49,6 +50,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
       try {
         const status = await publicAPI.getBookingStatus(bookingId);
         setBookingStatus(status.status);
+
+        // Update localStorage with new status
+        updateBookingStatus(bookingId, status.status);
 
         // Stop polling if status is final
         if (status.status === 'confirmed' || status.status === 'cancelled') {

@@ -6,6 +6,7 @@ import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
 import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/components/MasterDateTimeStep';
 import { ConfirmationStep } from '@/app/components/ConfirmationStep';
 import { publicAPI } from '@/services/api';
+import { saveBooking, getPendingBookingsForBusiness, updateBookingStatus } from '@/utils/clientStorage';
 
 interface Service {
     id: string;
@@ -70,6 +71,29 @@ export function BookingPage() {
         loadBusinessData();
     }, [slug]);
 
+    // Restore pending booking session on page load
+    useEffect(() => {
+        if (!slug || loading) return;
+
+        const pendingBookings = getPendingBookingsForBusiness(slug);
+        if (pendingBookings.length > 0) {
+            // Restore the most recent pending booking
+            const lastPending = pendingBookings[0];
+
+            // Check if booking is less than 24 hours old
+            const ageMs = Date.now() - lastPending.createdAt;
+            const maxAgeMs = 24 * 60 * 60 * 1000; // 24 hours
+
+            if (ageMs < maxAgeMs) {
+                console.log('[BookingPage] Restoring pending booking:', lastPending.id);
+                setBookingId(lastPending.id);
+                setAssignedMasterName(lastPending.masterName);
+                setIsBookingConfirmed(true);
+                setCurrentStep(3);
+            }
+        }
+    }, [slug, loading]);
+
     const handleServiceNext = (data: ServiceData) => {
         setServiceData(data);
         setCurrentStep(2);
@@ -113,6 +137,18 @@ export function BookingPage() {
             setBookingId(booking.id);
             setAssignedMasterName(booking.master.name);
             setIsBookingConfirmed(true);
+
+            // Save booking to localStorage for session persistence
+            saveBooking({
+                id: booking.id,
+                slug: slug,
+                businessName: businessName,
+                serviceName: serviceData.service.name,
+                masterName: booking.master.name,
+                date: localDate,
+                time: masterDateTimeData.time,
+                status: 'pending',
+            });
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
             alert(errorMessage);
