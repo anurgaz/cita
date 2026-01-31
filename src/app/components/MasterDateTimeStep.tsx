@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Lock, User } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
-import { publicAPI } from '@/services/api';
+import { publicAPI, type Schedule } from '@/services/api';
 import { formatPhoneInput } from '@/utils/phone';
 
 interface Service {
@@ -66,6 +66,7 @@ export function MasterDateTimeStep({
   const [phone, setPhone] = useState(initialData?.phone || '');
   const [notes, setNotes] = useState(initialData?.notes || '');
   const [busySlots, setBusySlots] = useState<string[]>([]);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
 
   // Timeline interaction state
   const [hoverTime, setHoverTime] = useState<string | null>(null);
@@ -91,6 +92,37 @@ export function MasterDateTimeStep({
     setSelectedTime(''); // Reset time on date/master change
   }, [selectedDate, selectedMasterId, slug]);
 
+  // Fetch schedule on mount
+  useEffect(() => {
+    const fetchSchedule = async () => {
+      if (!slug) return;
+      try {
+        const data = await publicAPI.getScheduleBySlug(slug);
+        setSchedules(data || []);
+      } catch (error) {
+        console.error('Error fetching schedule:', error);
+        setSchedules([]);
+      }
+    };
+    fetchSchedule();
+  }, [slug]);
+
+  // Calculate working hours for the selected day from schedule
+  const { START_HOUR, END_HOUR, isWorkingDay } = useMemo(() => {
+    const dayOfWeek = selectedDate.getDay(); // 0=Sunday, 1=Monday, etc.
+    const daySchedule = schedules.find(s => s.dayOfWeek === dayOfWeek && s.isActive);
+
+    if (!daySchedule) {
+      // No schedule for this day - default to closed or fallback
+      return { START_HOUR: 9, END_HOUR: 21, isWorkingDay: false };
+    }
+
+    const [startH] = daySchedule.startTime.split(':').map(Number);
+    const [endH] = daySchedule.endTime.split(':').map(Number);
+
+    return { START_HOUR: startH, END_HOUR: endH, isWorkingDay: true };
+  }, [selectedDate, schedules]);
+
   const handleMasterChange = (masterId: string) => {
     setSelectedMasterId(masterId);
     // time reset is handled by the useEffect above
@@ -114,8 +146,6 @@ export function MasterDateTimeStep({
   const isValid = selectedDate && selectedTime && firstName;
 
   // Constants for timeline
-  const START_HOUR = 9;
-  const END_HOUR = 21;
   const HOUR_HEIGHT = 80;
   const PIXELS_PER_MINUTE = HOUR_HEIGHT / 60;
   const serviceDuration = selectedService.duration;
@@ -176,8 +206,8 @@ export function MasterDateTimeStep({
               <button
                 onClick={() => handleMasterChange('any')}
                 className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${selectedMasterId === 'any'
-                    ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
-                    : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
+                  ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
+                  : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
                   }`}
               >
                 Любой мастер
@@ -187,8 +217,8 @@ export function MasterDateTimeStep({
                   key={master.id}
                   onClick={() => handleMasterChange(master.id)}
                   className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${selectedMasterId === master.id
-                      ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
-                      : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
+                    ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
+                    : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
                     }`}
                 >
                   {master.name}
@@ -226,89 +256,99 @@ export function MasterDateTimeStep({
             </h3>
           </div>
 
-          <div
-            className="relative h-[300px] overflow-y-auto custom-scrollbar bg-white select-none"
-            ref={scrollRef}
-            onMouseMove={(e) => {
-              if (!scrollRef.current) return;
-              const rect = scrollRef.current.getBoundingClientRect();
-              const offsetY = e.clientY - rect.top + scrollRef.current.scrollTop;
-              const time = offsetToTime(offsetY);
-              if (time) setHoverTime(time);
-            }}
-            onMouseLeave={() => setHoverTime(null)}
-            onClick={() => {
-              if (hoverTime && !checkCollision(hoverTime, serviceDuration)) {
-                setSelectedTime(hoverTime);
-              }
-            }}
-          >
-            {/* Hour Grid Lines */}
-            {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
-              const hour = START_HOUR + i;
-              return (
-                <div
-                  key={hour}
-                  className="absolute w-full border-t border-gray-100 flex items-center"
-                  style={{ top: i * HOUR_HEIGHT, height: HOUR_HEIGHT }}
-                >
-                  <span className="absolute -top-3 left-4 bg-white px-1 text-xs text-gray-400 font-medium z-10">
-                    {hour}:00
-                  </span>
-                </div>
-              );
-            })}
-
-            {/* Busy Slots Rendering */}
-            {busySlots.map((slot) => {
-              const top = timeToOffset(slot);
-              const height = 15 * PIXELS_PER_MINUTE;
-              return (
-                <div
-                  key={slot}
-                  className="absolute left-16 right-4 bg-gray-100 border-l-4 border-gray-300 opacity-70 flex items-center justify-center transition-all"
-                  style={{ top: top + 1, height: height - 2 }}
-                >
-                  <Lock className="w-4 h-4 text-gray-400" />
-                </div>
-              );
-            })}
-
-            {/* Selected Block */}
-            {selectedTime && (
+          {!isWorkingDay ? (
+            <div className="p-8 text-center">
+              <Lock className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500 font-medium">В этот день нерабочее время</p>
+              <p className="text-sm text-gray-400 mt-1">Выберите другую дату</p>
+            </div>
+          ) : (
+            <>
               <div
-                className="absolute left-16 right-4 bg-[#ff3131] rounded-lg shadow-lg border border-red-600 text-white z-20 flex items-center justify-center font-bold transition-all"
-                style={{
-                  top: timeToOffset(selectedTime),
-                  height: serviceDuration * PIXELS_PER_MINUTE,
+                className="relative h-[300px] overflow-y-auto custom-scrollbar bg-white select-none"
+                ref={scrollRef}
+                onMouseMove={(e) => {
+                  if (!scrollRef.current) return;
+                  const rect = scrollRef.current.getBoundingClientRect();
+                  const offsetY = e.clientY - rect.top + scrollRef.current.scrollTop;
+                  const time = offsetToTime(offsetY);
+                  if (time) setHoverTime(time);
+                }}
+                onMouseLeave={() => setHoverTime(null)}
+                onClick={() => {
+                  if (hoverTime && !checkCollision(hoverTime, serviceDuration)) {
+                    setSelectedTime(hoverTime);
+                  }
                 }}
               >
-                {selectedTime}
-              </div>
-            )}
+                {/* Hour Grid Lines */}
+                {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
+                  const hour = START_HOUR + i;
+                  return (
+                    <div
+                      key={hour}
+                      className="absolute w-full border-t border-gray-100 flex items-center"
+                      style={{ top: i * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+                    >
+                      <span className="absolute -top-3 left-4 bg-white px-1 text-xs text-gray-400 font-medium z-10">
+                        {hour}:00
+                      </span>
+                    </div>
+                  );
+                })}
 
-            {/* Ghost Block (Hover) */}
-            {hoverTime && !selectedTime && (
-              <div
-                className={`absolute left-16 right-4 rounded-lg border-2 z-10 flex items-center justify-center transition-all duration-75 pointer-events-none
+                {/* Busy Slots Rendering */}
+                {busySlots.map((slot) => {
+                  const top = timeToOffset(slot);
+                  const height = 15 * PIXELS_PER_MINUTE;
+                  return (
+                    <div
+                      key={slot}
+                      className="absolute left-16 right-4 bg-gray-100 border-l-4 border-gray-300 opacity-70 flex items-center justify-center transition-all"
+                      style={{ top: top + 1, height: height - 2 }}
+                    >
+                      <Lock className="w-4 h-4 text-gray-400" />
+                    </div>
+                  );
+                })}
+
+                {/* Selected Block */}
+                {selectedTime && (
+                  <div
+                    className="absolute left-16 right-4 bg-[#ff3131] rounded-lg shadow-lg border border-red-600 text-white z-20 flex items-center justify-center font-bold transition-all"
+                    style={{
+                      top: timeToOffset(selectedTime),
+                      height: serviceDuration * PIXELS_PER_MINUTE,
+                    }}
+                  >
+                    {selectedTime}
+                  </div>
+                )}
+
+                {/* Ghost Block (Hover) */}
+                {hoverTime && !selectedTime && (
+                  <div
+                    className={`absolute left-16 right-4 rounded-lg border-2 z-10 flex items-center justify-center transition-all duration-75 pointer-events-none
                   ${checkCollision(hoverTime, serviceDuration)
-                    ? 'bg-red-50 border-red-300 text-red-400'
-                    : 'bg-green-50 border-green-400 text-green-600'
-                  }`}
-                style={{
-                  top: timeToOffset(hoverTime),
-                  height: serviceDuration * PIXELS_PER_MINUTE,
-                }}
-              >
-                <span className="font-medium text-sm">
-                  {hoverTime} ({serviceDuration} мин)
-                </span>
+                        ? 'bg-red-50 border-red-300 text-red-400'
+                        : 'bg-green-50 border-green-400 text-green-600'
+                      }`}
+                    style={{
+                      top: timeToOffset(hoverTime),
+                      height: serviceDuration * PIXELS_PER_MINUTE,
+                    }}
+                  >
+                    <span className="font-medium text-sm">
+                      {hoverTime} ({serviceDuration} мин)
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <div className="p-4 bg-gray-50 border-t border-gray-100 text-center text-xs text-gray-400">
-            * Нажмите на свободное место, чтобы выбрать время начала
-          </div>
+              <div className="p-4 bg-gray-50 border-t border-gray-100 text-center text-xs text-gray-400">
+                * Нажмите на свободное место, чтобы выбрать время начала
+              </div>
+            </>
+          )}
         </div>
 
         {/* Contact Information Section */}
@@ -382,6 +422,6 @@ export function MasterDateTimeStep({
           </button>
         </div>
       </div>
-    </div>
+    </div >
   );
 }

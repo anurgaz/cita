@@ -414,7 +414,7 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
             for (let j = 0; j < 3 && i + j < availableHours.length; j++) {
                 const hour = availableHours[i + j];
                 row.push({
-                    text: `${hour}:00`,
+                    text: `${hour}`,
                     callback_data: `rh_${bookingId}_${hour}`,
                 });
             }

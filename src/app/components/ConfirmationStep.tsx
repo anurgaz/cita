@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { Calendar, Clock, User, Phone, FileText, Hand, DollarSign, CheckCircle, Loader2, XCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar, Clock, User, Phone, FileText, Hand, DollarSign, CheckCircle, Loader2, XCircle, Bell } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
@@ -27,15 +27,16 @@ interface ConfirmationStepProps {
 export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, isConfirmed, onNewBooking, bookingId, customerPhone }: ConfirmationStepProps) {
   const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'completed'>('pending');
   const [isPolling, setIsPolling] = useState(false);
-  const telegramOpenedRef = useRef(false);
 
-  // Auto-open Telegram subscribe link after booking is created
-  useEffect(() => {
-    if (isConfirmed && bookingId && !telegramOpenedRef.current) {
-      telegramOpenedRef.current = true;
-      window.open(`https://t.me/citakz_bot?start=client_${bookingId}`, '_blank');
+  // Generate telegram subscribe link (booking-based deep link)
+  const getTelegramSubscribeLink = () => {
+    if (bookingId) {
+      return `https://t.me/citakz_bot?start=client_${bookingId}`;
     }
-  }, [isConfirmed, bookingId]);
+    // Fallback to phone-based subscription
+    const phone = customerPhone ? normalizePhone(customerPhone) : '';
+    return `https://t.me/citakz_bot?start=subscribe_${phone}`;
+  };
 
   // Poll for status updates when booking is created
   useEffect(() => {
@@ -218,12 +219,25 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
             </button>
           ) : (
-            <button
-              onClick={onNewBooking}
-              className="bg-[#ff3131] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 order-1 sm:order-2"
-            >
-              СОЗДАТЬ НОВУЮ ЗАПИСЬ
-            </button>
+            <div className="flex flex-col gap-3 order-1 sm:order-2">
+              {/* Telegram Subscribe Link - Primary Action */}
+              <a
+                href={getTelegramSubscribeLink()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-[#0088cc] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#006699] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl animate-pulse hover:animate-none"
+              >
+                <Bell className="w-5 h-5" />
+                <span>Подписаться на уведомления</span>
+                <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
+              </a>
+              <button
+                onClick={onNewBooking}
+                className="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium hover:bg-gray-300 transition-colors flex items-center justify-center gap-2"
+              >
+                СОЗДАТЬ НОВУЮ ЗАПИСЬ
+              </button>
+            </div>
           )}
         </div>
 
