@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Lock, User } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
 import { publicAPI } from '@/services/api';
+import { formatPhoneInput } from '@/utils/phone';
 
 interface Service {
   id: string;
@@ -96,7 +97,7 @@ export function MasterDateTimeStep({
   };
 
   const handleNext = () => {
-    if (selectedDate && selectedTime && firstName && phone) {
+    if (selectedDate && selectedTime && firstName) {
       const master = availableMasters.find((m) => m.id === selectedMasterId);
       onNext({
         masterId: selectedMasterId,
@@ -110,7 +111,7 @@ export function MasterDateTimeStep({
     }
   };
 
-  const isValid = selectedDate && selectedTime && firstName && phone;
+  const isValid = selectedDate && selectedTime && firstName;
 
   // Constants for timeline
   const START_HOUR = 9;
@@ -174,11 +175,10 @@ export function MasterDateTimeStep({
               {/* "Any master" option */}
               <button
                 onClick={() => handleMasterChange('any')}
-                className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${
-                  selectedMasterId === 'any'
+                className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${selectedMasterId === 'any'
                     ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
                     : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
-                }`}
+                  }`}
               >
                 Любой мастер
               </button>
@@ -186,11 +186,10 @@ export function MasterDateTimeStep({
                 <button
                   key={master.id}
                   onClick={() => handleMasterChange(master.id)}
-                  className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${
-                    selectedMasterId === master.id
+                  className={`flex-shrink-0 px-5 py-2.5 rounded-full border-2 font-medium transition-all text-sm ${selectedMasterId === master.id
                       ? 'border-[#ff3131] bg-[#ff3131] text-white shadow-md'
                       : 'border-gray-300 bg-white text-gray-600 hover:border-[#ff3131]'
-                  }`}
+                    }`}
                 >
                   {master.name}
                 </button>
@@ -292,10 +291,9 @@ export function MasterDateTimeStep({
             {hoverTime && !selectedTime && (
               <div
                 className={`absolute left-16 right-4 rounded-lg border-2 z-10 flex items-center justify-center transition-all duration-75 pointer-events-none
-                  ${
-                    checkCollision(hoverTime, serviceDuration)
-                      ? 'bg-red-50 border-red-300 text-red-400'
-                      : 'bg-green-50 border-green-400 text-green-600'
+                  ${checkCollision(hoverTime, serviceDuration)
+                    ? 'bg-red-50 border-red-300 text-red-400'
+                    : 'bg-green-50 border-green-400 text-green-600'
                   }`}
                 style={{
                   top: timeToOffset(hoverTime),
@@ -338,14 +336,14 @@ export function MasterDateTimeStep({
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Телефон <span className="text-[#ff3131]">*</span>
+                  Телефон <span className="text-gray-400 font-normal text-xs">* не обязательно, но желательно</span>
                 </label>
                 <input
                   type="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
                   className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
-                  placeholder="+7 (___) ___-__-__"
+                  placeholder="7xxx-xxx-xx-xx"
                 />
               </div>
             </div>

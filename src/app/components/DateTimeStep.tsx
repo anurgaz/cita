@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
 import { publicAPI } from '@/services/api';
+import { formatPhoneInput } from '@/utils/phone';
 
 interface DateTimeStepProps {
   onNext: (data: { date: Date; time: string; firstName: string; phone: string; notes: string }) => void;
@@ -42,12 +43,12 @@ export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: D
   }, [selectedDate, slug]);
 
   const handleNext = () => {
-    if (selectedDate && selectedTime && firstName && phone) {
+    if (selectedDate && selectedTime && firstName) {
       onNext({ date: selectedDate, time: selectedTime, firstName, phone, notes });
     }
   };
 
-  const isValid = selectedDate && selectedTime && firstName && phone;
+  const isValid = selectedDate && selectedTime && firstName;
 
   // Constants for timeline
   const START_HOUR = 9;
@@ -232,14 +233,14 @@ export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: D
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Телефон <span className="text-[#ff3131]">*</span>
+                  Телефон <span className="text-gray-400 font-normal text-xs">* не обязательно, но желательно</span>
                 </label>
                 <input
                   type="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
                   className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
-                  placeholder="+7 (___) ___-__-__"
+                  placeholder="7xxx-xxx-xx-xx"
                 />
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Calendar, Clock, User, Phone, FileText, Scissors, DollarSign, CheckCircle, Loader2, XCircle } from 'lucide-react';
+import { Calendar, Clock, User, Phone, FileText, Hand, DollarSign, CheckCircle, Loader2, XCircle } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
@@ -134,7 +134,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Scissors className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
+              <Hand className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
                 <p className="text-sm text-gray-500">Услуга</p>
                 <p className="text-gray-900 font-medium">{masterData.service.name}</p>

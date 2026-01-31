@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import {
   ChevronRight,
   User,
-  Scissors,
+  Hand,
   Clock,
 } from "lucide-react";
 
@@ -88,11 +88,10 @@ export function MasterServiceStep({
               <button
                 key={master.id}
                 onClick={() => handleMasterChange(master.id)}
-                className={`p-6 rounded-xl border-2 transition-all text-center ${
-                  selectedMasterId === master.id
+                className={`p-6 rounded-xl border-2 transition-all text-center ${selectedMasterId === master.id
                     ? "border-[#ff3131] bg-[#ff3131] text-white shadow-lg"
                     : "border-gray-300 hover:border-[#ff3131] bg-white text-gray-700"
-                }`}
+                  }`}
               >
                 <div className="font-medium text-lg">
                   {master.name}
@@ -102,11 +101,10 @@ export function MasterServiceStep({
             {/* Special "Any Master" option */}
             <button
               onClick={() => handleMasterChange("any")}
-              className={`p-6 rounded-xl border-2 transition-all text-center ${
-                selectedMasterId === "any"
+              className={`p-6 rounded-xl border-2 transition-all text-center ${selectedMasterId === "any"
                   ? "border-[#ff3131] bg-[#ff3131] text-white shadow-lg"
                   : "border-dashed border-gray-400 hover:border-[#ff3131] bg-gray-50 text-gray-600"
-              }`}
+                }`}
             >
               <div className="font-medium text-lg bg-[rgba(255,0,0,0)]">
                 Бәрібір
@@ -119,7 +117,7 @@ export function MasterServiceStep({
         {selectedMasterId && (
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <Scissors className="w-5 h-5 text-[#ff3131]" />
+              <Hand className="w-5 h-5 text-[#ff3131]" />
               <h3 className="text-xl font-semibold">
                 Выберите услугу
               </h3>
@@ -129,11 +127,10 @@ export function MasterServiceStep({
                 <button
                   key={service.id}
                   onClick={() => setSelectedService(service)}
-                  className={`p-6 rounded-xl border-2 transition-all text-left ${
-                    selectedService?.id === service.id
+                  className={`p-6 rounded-xl border-2 transition-all text-left ${selectedService?.id === service.id
                       ? "border-[#ff3131] bg-[#ff3131]/5"
                       : "border-gray-300 hover:border-[#ff3131] bg-white"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">

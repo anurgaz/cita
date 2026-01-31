@@ -5,7 +5,7 @@ import {
   Trash2,
   Save,
   Clock,
-  DollarSign,
+  Hand,
   Users,
   Calendar,
   FileText,
@@ -331,18 +331,17 @@ export function RegistrationPage() {
         <div className="max-w-6xl mx-auto flex flex-wrap gap-2">
           {[
             { id: "business", label: "О бизнесе", icon: FileText },
-            { id: "services", label: "Услуги", icon: DollarSign },
+            { id: "services", label: "Услуги", icon: Hand },
             { id: "masters", label: "Мастера", icon: Users },
             { id: "schedule", label: "Расписание", icon: Calendar },
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm flex items-center gap-2 ${
-                activeTab === tab.id
+              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm flex items-center gap-2 ${activeTab === tab.id
                   ? "bg-[#ff3131] text-white"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
+                }`}
             >
               <tab.icon className="w-4 h-4" />
               <span className="hidden sm:inline">{tab.label}</span>
@@ -446,7 +445,7 @@ export function RegistrationPage() {
             </div>
             {services.length === 0 ? (
               <div className="text-center py-12 text-gray-500">
-                <DollarSign className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <Hand className="w-12 h-12 mx-auto mb-4 opacity-50" />
                 <p>Нет услуг. Нажмите "Добавить" для создания.</p>
               </div>
             ) : (
@@ -492,11 +491,10 @@ export function RegistrationPage() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             onClick={() => toggleExecutor(service.id, "Бәрібір")}
-                            className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                              service.executors.includes("Бәрібір")
+                            className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes("Бәрібір")
                                 ? "bg-[#ff3131] text-white"
                                 : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                            }`}
+                              }`}
                           >
                             Любой
                           </button>
@@ -504,11 +502,10 @@ export function RegistrationPage() {
                             <button
                               key={master.id}
                               onClick={() => toggleExecutor(service.id, master.name)}
-                              className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                                service.executors.includes(master.name)
+                              className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes(master.name)
                                   ? "bg-[#ff3131] text-white"
                                   : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                              }`}
+                                }`}
                             >
                               {master.name}
                             </button>

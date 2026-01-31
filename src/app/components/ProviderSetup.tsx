@@ -5,7 +5,7 @@ import {
   Trash2,
   Save,
   Clock,
-  DollarSign,
+  Hand,
   Users,
   Calendar,
   FileText,
@@ -256,11 +256,11 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
         return prev.map((ms) =>
           ms.masterId === masterId
             ? {
-                ...ms,
-                workingHours: ms.workingHours.map((wh, i) =>
-                  i === index ? { ...wh, [field]: value } : wh,
-                ),
-              }
+              ...ms,
+              workingHours: ms.workingHours.map((wh, i) =>
+                i === index ? { ...wh, [field]: value } : wh,
+              ),
+            }
             : ms,
         );
       } else {
@@ -500,11 +500,10 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setActiveTab("business")}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${
-                activeTab === "business"
+              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${activeTab === "business"
                   ? "bg-[#ff3131] text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4" />
@@ -513,24 +512,22 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
             </button>
             <button
               onClick={() => setActiveTab("services")}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${
-                activeTab === "services"
+              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${activeTab === "services"
                   ? "bg-[#ff3131] text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4" />
+                <Hand className="w-4 h-4" />
                 <span>Услуги</span>
               </div>
             </button>
             <button
               onClick={() => setActiveTab("masters")}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${
-                activeTab === "masters"
+              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${activeTab === "masters"
                   ? "bg-[#ff3131] text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4" />
@@ -539,11 +536,10 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
             </button>
             <button
               onClick={() => setActiveTab("schedule")}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${
-                activeTab === "schedule"
+              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm ${activeTab === "schedule"
                   ? "bg-[#ff3131] text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4" />
@@ -778,11 +774,10 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                         onClick={() =>
                           toggleExecutor(service.id, "Бәрібір")
                         }
-                        className={`px-3 py-1 rounded-lg transition-colors ${
-                          service.executors.includes("Бәрібір")
+                        className={`px-3 py-1 rounded-lg transition-colors ${service.executors.includes("Бәрібір")
                             ? "bg-[#ff3131] text-white"
                             : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                        }`}
+                          }`}
                       >
                         <div className="flex flex-col items-center">
                           <span className="font-medium">
@@ -803,13 +798,12 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                               master.name,
                             )
                           }
-                          className={`px-3 py-1.5 rounded-lg transition-colors ${
-                            service.executors.includes(
-                              master.name,
-                            )
+                          className={`px-3 py-1.5 rounded-lg transition-colors ${service.executors.includes(
+                            master.name,
+                          )
                               ? "bg-[#ff3131] text-white"
                               : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                          }`}
+                            }`}
                         >
                           {master.name}
                         </button>
@@ -884,9 +878,8 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                             : "Выберите специализации..."}
                         </span>
                         <svg
-                          className={`w-4 h-4 text-gray-500 transition-transform ${
-                            expandedMasterSpecialties === master.id ? "rotate-180" : ""
-                          }`}
+                          className={`w-4 h-4 text-gray-500 transition-transform ${expandedMasterSpecialties === master.id ? "rotate-180" : ""
+                            }`}
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -1183,12 +1176,11 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                               master.id,
                             )
                           }
-                          className={`px-4 py-2 rounded-lg transition-colors ${
-                            selectedMasterForSchedule ===
-                            master.id
+                          className={`px-4 py-2 rounded-lg transition-colors ${selectedMasterForSchedule ===
+                              master.id
                               ? "bg-[#3366FF] text-white"
                               : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                          }`}
+                            }`}
                         >
                           {master.name}
                         </button>

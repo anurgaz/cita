@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Scissors, UserCircle, Building } from 'lucide-react';
+import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Building } from 'lucide-react';
 import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, Service, Master, Schedule, Business } from '@/services/api';
 
 interface AdminSettingsProps {
@@ -301,7 +301,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 {/* Tabs */}
                 <div className="flex gap-2 mb-6 overflow-x-auto">
                     {[
-                        { id: 'services', label: 'Услуги', icon: Scissors },
+                        { id: 'services', label: 'Услуги', icon: Hand },
                         { id: 'masters', label: 'Мастера', icon: UserCircle },
                         { id: 'schedule', label: 'Расписание', icon: Clock },
                         { id: 'business', label: 'О бизнесе', icon: Building },
@@ -309,11 +309,10 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as SettingsTab)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${
-                                activeTab === tab.id
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${activeTab === tab.id
                                     ? 'bg-[#ff3131] text-white'
                                     : 'bg-white text-gray-600 hover:bg-gray-100'
-                            }`}
+                                }`}
                         >
                             <tab.icon className="w-4 h-4" />
                             {tab.label}

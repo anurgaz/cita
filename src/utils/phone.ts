@@ -36,3 +36,32 @@ export function formatPhoneDisplay(phone: string): string {
     }
     return phone;
 }
+
+/**
+ * Форматирует телефон во время ввода: 7xx-yyy-zz-nn
+ * Используется для live-форматирования в полях ввода
+ */
+export function formatPhoneInput(phone: string): string {
+    // Убираем все нецифровые символы
+    let digits = phone.replace(/\D/g, '');
+
+    // Если начинается с 8 - заменяем на 7
+    if (digits.startsWith('8')) {
+        digits = '7' + digits.slice(1);
+    }
+
+    // Если не начинается с 7 и есть цифры - добавляем 7
+    if (digits.length > 0 && !digits.startsWith('7')) {
+        digits = '7' + digits;
+    }
+
+    // Ограничиваем до 11 цифр
+    digits = digits.slice(0, 11);
+
+    // Форматируем: 7xx-yyy-zz-nn
+    if (digits.length === 0) return '';
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 7) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+    return `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7, 9)}-${digits.slice(9)}`;
+}

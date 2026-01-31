@@ -4,7 +4,7 @@ import {
     Building2,
     Users,
     Calendar,
-    Scissors,
+    Hand,
     LogOut,
     RefreshCw,
     Search,
@@ -249,7 +249,7 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
                         <div className="bg-white rounded-xl shadow p-4">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                                    <Scissors className="w-5 h-5 text-green-600" />
+                                    <Hand className="w-5 h-5 text-green-600" />
                                 </div>
                                 <div>
                                     <p className="text-2xl font-bold">{stats.totalServices}</p>
@@ -278,8 +278,8 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
                             <button
                                 onClick={() => setActiveTab("providers")}
                                 className={`px-6 py-4 font-medium transition-colors ${activeTab === "providers"
-                                        ? "text-purple-600 border-b-2 border-purple-600"
-                                        : "text-gray-500 hover:text-gray-700"
+                                    ? "text-purple-600 border-b-2 border-purple-600"
+                                    : "text-gray-500 hover:text-gray-700"
                                     }`}
                             >
                                 <div className="flex items-center gap-2">
@@ -290,8 +290,8 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
                             <button
                                 onClick={() => setActiveTab("clients")}
                                 className={`px-6 py-4 font-medium transition-colors ${activeTab === "clients"
-                                        ? "text-purple-600 border-b-2 border-purple-600"
-                                        : "text-gray-500 hover:text-gray-700"
+                                    ? "text-purple-600 border-b-2 border-purple-600"
+                                    : "text-gray-500 hover:text-gray-700"
                                     }`}
                             >
                                 <div className="flex items-center gap-2">

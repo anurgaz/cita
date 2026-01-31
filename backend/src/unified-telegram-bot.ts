@@ -176,6 +176,9 @@ async function handleCallbackQuery(callbackQuery: TelegramUpdate['callback_query
     if (data.startsWith('rh_')) {
         return handleRescheduleHourSelect(callbackQuery);
     }
+    if (data.startsWith('rm_')) {
+        return handleRescheduleMinuteSelect(callbackQuery);
+    }
     if (data.startsWith('ra_')) {
         return handleRescheduleAccept(callbackQuery);
     }
@@ -277,7 +280,7 @@ async function handleBookingConfirmReject(callbackQuery: NonNullable<TelegramUpd
 
 // ==================== RESCHEDULE HANDLERS ====================
 
-// Step 1: Provider clicks "Другое время" → show hour selection
+// Step 1: Provider clicks "Другое время" → show hour selection (filtered by availability)
 async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
     const chatId = callbackQuery.message!.chat.id;
     const bookingId = callbackQuery.data!.substring('reschedule_'.length);
@@ -346,12 +349,70 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
             endHour = parseInt(schedule.endTime.split(':')[0], 10);
         }
 
-        // Build hour selection keyboard (working hours only, 3 columns)
+        const serviceDuration = booking.service.duration;
+        const startOfDay = new Date(bookingDate);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(bookingDate);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        // Get all existing bookings for this master on this day (excluding the current booking)
+        const existingBookings = await prisma.booking.findMany({
+            where: {
+                masterId: booking.masterId,
+                date: { gte: startOfDay, lte: endOfDay },
+                status: { not: 'cancelled' },
+                id: { not: booking.id }, // Exclude current booking
+            },
+            include: { service: true },
+        });
+
+        // Helper: time string to minutes
+        const timeToMinutes = (time: string): number => {
+            const [h, m] = time.split(':').map(Number);
+            return h * 60 + m;
+        };
+
+        // Helper: check if a time slot conflicts with existing bookings
+        const hasConflict = (slotMinutes: number): boolean => {
+            const slotEnd = slotMinutes + serviceDuration;
+            return existingBookings.some(b => {
+                const bStart = timeToMinutes(b.time);
+                const bEnd = bStart + b.service.duration;
+                return slotMinutes < bEnd && slotEnd > bStart;
+            });
+        };
+
+        // Helper: check if time fits within working hours
+        const fitsInSchedule = (slotMinutes: number): boolean => {
+            const endTime = slotMinutes + serviceDuration;
+            return slotMinutes >= startHour * 60 && endTime <= endHour * 60;
+        };
+
+        // Build hour selection keyboard (filtered: only hours with at least one valid minute)
+        const validMinutes = [0, 15, 30, 45];
+        const availableHours: number[] = [];
+
+        for (let h = startHour; h < endHour; h++) {
+            const hasValidMinute = validMinutes.some(m => {
+                const slotMinutes = h * 60 + m;
+                return fitsInSchedule(slotMinutes) && !hasConflict(slotMinutes);
+            });
+            if (hasValidMinute) {
+                availableHours.push(h);
+            }
+        }
+
+        if (availableHours.length === 0) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступного времени для переноса');
+            return;
+        }
+
+        // Build keyboard in 3 columns
         const hours: InlineKeyboardButton[][] = [];
-        for (let h = startHour; h < endHour; h += 3) {
+        for (let i = 0; i < availableHours.length; i += 3) {
             const row: InlineKeyboardButton[] = [];
-            for (let col = 0; col < 3 && h + col < endHour; col++) {
-                const hour = h + col;
+            for (let j = 0; j < 3 && i + j < availableHours.length; j++) {
+                const hour = availableHours[i + j];
                 row.push({
                     text: `${hour}:00`,
                     callback_data: `rh_${bookingId}_${hour}`,
@@ -360,7 +421,7 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
             if (row.length > 0) hours.push(row);
         }
 
-        const text = `\ud83d\udd50 *Выберите час*
+        const text = `🕐 *Выберите час*
 
 *Клиент:* ${booking.firstName}
 *Услуга:* ${booking.service.name}
@@ -371,14 +432,15 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
         await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, hours);
         await answerCallbackQuery(callbackQuery.id);
 
-        console.log(`[Bot] Reschedule hour selection shown for booking ${bookingId}`);
+        console.log(`[Bot] Reschedule hour selection shown for booking ${bookingId}, ${availableHours.length} available hours`);
     } catch (error) {
         console.error('Error handling reschedule init:', error);
         await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
     }
 }
 
-// Step 2: Provider selects hour → create proposal directly (no minute selection)
+
+// Step 2: Provider selects hour → show minute selection (filtered by availability)
 async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
     const chatId = callbackQuery.message!.chat.id;
     const data = callbackQuery.data!;
@@ -398,7 +460,162 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
         return;
     }
 
-    const proposedTime = `${hour.toString().padStart(2, '0')}:00`;
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { business: true, service: true, master: true },
+        });
+
+        if (!booking) {
+            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            return;
+        }
+
+        if (booking.business.telegramChatId !== String(chatId)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            return;
+        }
+
+        if (!['pending', 'confirmed'].includes(booking.status)) {
+            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            return;
+        }
+
+        // Get schedule for end-of-day check
+        const bookingDate = new Date(booking.date);
+        const dayOfWeek = bookingDate.getDay();
+
+        let schedule = await prisma.schedule.findFirst({
+            where: {
+                businessId: booking.business.id,
+                dayOfWeek,
+                masterId: booking.masterId,
+                isActive: true,
+            },
+        });
+
+        if (!schedule) {
+            schedule = await prisma.schedule.findFirst({
+                where: {
+                    businessId: booking.business.id,
+                    dayOfWeek,
+                    masterId: null,
+                    isActive: true,
+                },
+            });
+        }
+
+        let endHour = 21;
+        if (schedule) {
+            endHour = parseInt(schedule.endTime.split(':')[0], 10);
+        }
+
+        const serviceDuration = booking.service.duration;
+        const startOfDay = new Date(bookingDate);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(bookingDate);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        // Get existing bookings for this master (excluding current booking)
+        const existingBookings = await prisma.booking.findMany({
+            where: {
+                masterId: booking.masterId,
+                date: { gte: startOfDay, lte: endOfDay },
+                status: { not: 'cancelled' },
+                id: { not: booking.id },
+            },
+            include: { service: true },
+        });
+
+        // Helper functions
+        const timeToMinutes = (time: string): number => {
+            const [h, m] = time.split(':').map(Number);
+            return h * 60 + m;
+        };
+
+        const hasConflict = (slotMinutes: number): boolean => {
+            const slotEnd = slotMinutes + serviceDuration;
+            return existingBookings.some(b => {
+                const bStart = timeToMinutes(b.time);
+                const bEnd = bStart + b.service.duration;
+                return slotMinutes < bEnd && slotEnd > bStart;
+            });
+        };
+
+        const fitsInSchedule = (slotMinutes: number): boolean => {
+            const endTime = slotMinutes + serviceDuration;
+            return endTime <= endHour * 60;
+        };
+
+        // Find available minutes for this hour
+        const validMinutes = [0, 15, 30, 45];
+        const availableMinutes: number[] = [];
+
+        for (const m of validMinutes) {
+            const slotMinutes = hour * 60 + m;
+            if (fitsInSchedule(slotMinutes) && !hasConflict(slotMinutes)) {
+                availableMinutes.push(m);
+            }
+        }
+
+        if (availableMinutes.length === 0) {
+            await answerCallbackQuery(callbackQuery.id, 'Нет доступных минут в этом часе');
+            return;
+        }
+
+        // Build minute selection keyboard (single row)
+        const minuteButtons: InlineKeyboardButton[] = availableMinutes.map(m => ({
+            text: `${hour}:${m.toString().padStart(2, '0')}`,
+            callback_data: `rm_${bookingId}_${hour}_${m}`,
+        }));
+
+        // Add back button
+        const keyboard: InlineKeyboardButton[][] = [
+            minuteButtons,
+            [{ text: '⬅️ Назад', callback_data: `reschedule_${bookingId}` }],
+        ];
+
+        const text = `🕐 *Выберите время*
+
+*Клиент:* ${booking.firstName}
+*Услуга:* ${booking.service.name}
+*Текущее время:* ${formatDate(booking.date)}, ${booking.time}
+
+Выберите минуты для ${hour}:00:`;
+
+        await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, keyboard);
+        await answerCallbackQuery(callbackQuery.id);
+
+        console.log(`[Bot] Minute selection shown for booking ${bookingId}, hour ${hour}, ${availableMinutes.length} options`);
+    } catch (error) {
+        console.error('Error handling hour select:', error);
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+    }
+}
+
+// Step 3: Provider selects minute → create proposal
+async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
+    const chatId = callbackQuery.message!.chat.id;
+    const data = callbackQuery.data!;
+
+    // Parse: rm_<bookingId>_<hour>_<minute>
+    const parts = data.split('_');
+    if (parts.length < 4) {
+        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
+        return;
+    }
+    const minuteStr = parts[parts.length - 1];
+    const hourStr = parts[parts.length - 2];
+    const bookingId = parts.slice(1, parts.length - 2).join('_');
+    const hour = parseInt(hourStr, 10);
+    const minute = parseInt(minuteStr, 10);
+
+    if (isNaN(hour) || isNaN(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+        await answerCallbackQuery(callbackQuery.id, 'Некорректное время');
+        return;
+    }
+
+    const proposedTime = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
 
     try {
         const booking = await prisma.booking.findUnique({
@@ -446,7 +663,7 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
         });
 
         // Update message to show confirmation
-        const confirmText = `\ud83d\udd04 *Предложение отправлено!*
+        const confirmText = `🔄 *Предложение отправлено!*
 
 *Клиент:* ${booking.firstName}
 *Услуга:* ${booking.service.name}
@@ -504,6 +721,7 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
     }
 }
 
+
 // Client accepts reschedule proposal
 async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate['callback_query']>): Promise<void> {
     const chatId = callbackQuery.message!.chat.id;
@@ -534,7 +752,7 @@ async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate[
         // Idempotent: if already processed, just inform
         if (proposal.status !== 'PENDING') {
             const statusMsg = proposal.status === 'ACCEPTED' ? 'Уже подтверждено' :
-                              proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
+                proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
             await answerCallbackQuery(callbackQuery.id, statusMsg);
             return;
         }
@@ -644,7 +862,7 @@ async function handleRescheduleDecline(callbackQuery: NonNullable<TelegramUpdate
         // Idempotent
         if (proposal.status !== 'PENDING') {
             const statusMsg = proposal.status === 'ACCEPTED' ? 'Уже подтверждено' :
-                              proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
+                proposal.status === 'DECLINED' ? 'Уже отклонено' : 'Предложение истекло';
             await answerCallbackQuery(callbackQuery.id, statusMsg);
             return;
         }
