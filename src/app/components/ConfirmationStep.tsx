@@ -189,8 +189,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               <Calendar className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
               <div>
                 <p className="text-sm text-gray-500">Дата и время</p>
-                Ваша запись к мастеру {displayMasterName} на {formatDate(displayDate)} в {displayTime} подтверждена.
-                Ждем вас!
+                <p className="text-gray-900 font-medium">{formatDate(displayDate)} в {displayTime}</p>
               </div>
             </div>
           </div>
