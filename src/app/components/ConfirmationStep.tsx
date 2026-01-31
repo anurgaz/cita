@@ -26,7 +26,7 @@ interface ConfirmationStepProps {
 }
 
 export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, isConfirmed, onNewBooking, bookingId, customerPhone }: ConfirmationStepProps) {
-  const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'completed'>('pending');
+  const [bookingStatus, setBookingStatus] = useState<'pending' | 'confirmed' | 'cancelled' | 'declined' | 'completed'>('pending');
   const [isPolling, setIsPolling] = useState(false);
 
   // Generate telegram subscribe link (booking-based deep link)
@@ -55,7 +55,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
         updateBookingStatus(bookingId, status.status);
 
         // Stop polling if status is final
-        if (status.status === 'confirmed' || status.status === 'cancelled') {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const finalStatuses = ['confirmed', 'cancelled', 'declined', 'completed'];
+        if (finalStatuses.includes(status.status)) {
           clearInterval(intervalId);
           setIsPolling(false);
         }
@@ -114,7 +116,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               </div>
             </div>
           )}
-          {bookingStatus === 'cancelled' && (
+          {(bookingStatus === 'cancelled' || bookingStatus === 'declined') && (
             <div className="bg-red-50 border-2 border-red-500 rounded-xl p-4 sm:p-6 flex items-center gap-4">
               <XCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-500 flex-shrink-0" />
               <div>
