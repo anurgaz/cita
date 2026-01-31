@@ -157,8 +157,9 @@ export function MasterDateTimeStep({
   const serviceDuration = selectedService.duration;
 
   const timeToOffset = (time: string | undefined): number => {
-    if (!time) return 0;
+    if (!time || typeof time !== 'string' || !time.includes(':')) return 0;
     const [h, m] = time.split(':').map(Number);
+    if (isNaN(h) || isNaN(m)) return 0;
     return ((h - START_HOUR) * 60 + m) * PIXELS_PER_MINUTE;
   };
 
@@ -175,12 +176,23 @@ export function MasterDateTimeStep({
   };
 
   const checkCollision = (startTime: string, duration: number): boolean => {
+    if (!startTime || typeof startTime !== 'string' || !startTime.includes(':')) return false;
+
     const [startH, startM] = startTime.split(':').map(Number);
+    if (isNaN(startH) || isNaN(startM)) return false;
+
     const startTotal = startH * 60 + startM;
     const endTotal = startTotal + duration;
 
+    // Guard against potentially undefined busySlots
+    if (!busySlots || !Array.isArray(busySlots)) return false;
+
     for (const busyTime of busySlots) {
+      if (!busyTime || typeof busyTime !== 'string') continue;
+
       const [busyH, busyM] = busyTime.split(':').map(Number);
+      if (isNaN(busyH) || isNaN(busyM)) continue;
+
       const busyTotal = busyH * 60 + busyM;
 
       if (startTotal < busyTotal + 15 && endTotal > busyTotal) {
@@ -370,7 +382,12 @@ export function MasterDateTimeStep({
                           onChange={(e) => {
                             const h = e.target.value;
                             if (!h) return;
-                            const currentM = selectedTime ? selectedTime.split(':')[1] : '00';
+
+                            let currentM = '00';
+                            if (selectedTime && selectedTime.includes(':')) {
+                              currentM = selectedTime.split(':')[1] || '00';
+                            }
+
                             const newTime = `${h}:${currentM}`;
                             // Always set time to allow user to correct it, feedback shown below
                             setSelectedTime(newTime);
@@ -393,7 +410,13 @@ export function MasterDateTimeStep({
                           value={selectedTime ? selectedTime.split(':')[1] : ''}
                           onChange={(e) => {
                             const m = e.target.value;
-                            const currentH = selectedTime ? selectedTime.split(':')[0] : START_HOUR.toString().padStart(2, '0');
+                            let currentH = START_HOUR.toString().padStart(2, '0');
+
+                            if (selectedTime && selectedTime.includes(':')) {
+                              const parts = selectedTime.split(':');
+                              if (parts[0]) currentH = parts[0];
+                            }
+
                             setSelectedTime(`${currentH}:${m}`);
                           }}
                         >
