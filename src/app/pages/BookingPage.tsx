@@ -6,7 +6,7 @@ import { ServiceSelectionStep } from '@/app/components/ServiceSelectionStep';
 import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/components/MasterDateTimeStep';
 import { ConfirmationStep } from '@/app/components/ConfirmationStep';
 import { publicAPI } from '@/services/api';
-import { saveBooking, getPendingBookingsForBusiness, updateBookingStatus } from '@/utils/clientStorage';
+import { saveBooking, getPendingBookingsForBusiness, updateBookingStatus, getClientInfo } from '@/utils/clientStorage';
 
 interface Service {
     id: string;
@@ -86,9 +86,34 @@ export function BookingPage() {
 
             if (ageMs < maxAgeMs) {
                 console.log('[BookingPage] Restoring pending booking:', lastPending.id);
+
+                // Restore ID and status
                 setBookingId(lastPending.id);
                 setAssignedMasterName(lastPending.masterName);
                 setIsBookingConfirmed(true);
+
+                // Restore service data (needed for render)
+                setServiceData({
+                    service: {
+                        id: 'restored-id',
+                        name: lastPending.serviceName,
+                        duration: 0,
+                        price: 0
+                    }
+                });
+
+                // Restore master/date data (needed for render)
+                const clientInfo = getClientInfo();
+                setMasterDateTimeData({
+                    date: new Date(lastPending.date), // Convert string back to Date
+                    time: lastPending.time,
+                    masterId: 'restored-id',
+                    master: lastPending.masterName,
+                    firstName: clientInfo?.firstName || '',
+                    phone: clientInfo?.phone || '',
+                    notes: ''
+                });
+
                 setCurrentStep(3);
             }
         }
@@ -174,13 +199,33 @@ export function BookingPage() {
     };
 
     const handleStepClick = (step: number) => {
-        if (step < currentStep && !isBookingConfirmed) {
+        if (step === 1) {
+            // Full reset when clicking step 1
+            handleNewBooking();
+        } else if (step < currentStep && !isBookingConfirmed) {
             if (currentStep === 3) {
                 setIsBookingConfirmed(false);
             }
             setCurrentStep(step);
         }
     };
+
+    // Guard: Redirect to step 1 if data is missing for current step
+    useEffect(() => {
+        if (loading) return;
+
+        // If step 2 but no service, reset
+        if (currentStep === 2 && !serviceData) {
+            console.warn('[Guard] Missing service data for step 2, resetting');
+            setCurrentStep(1);
+        }
+
+        // If step 3 but no confirmation data (service or master info), reset
+        if (currentStep === 3 && (!serviceData || !masterDateTimeData)) {
+            console.warn('[Guard] Missing data for step 3, resetting');
+            handleNewBooking();
+        }
+    }, [currentStep, serviceData, masterDateTimeData, loading]);
 
     if (loading) {
         return <div className="min-h-screen flex items-center justify-center">Загрузка...</div>;
