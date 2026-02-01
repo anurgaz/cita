@@ -81,7 +81,7 @@ export function QRCodeBlock({ url, title = "QR-код для записи", desc
                             className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-sm font-medium"
                         >
                             <Download className="w-4 h-4" />
-                            Скачать PNG
+                            Скачать фото с QR
                         </button>
                         <button
                             onClick={shareLink}

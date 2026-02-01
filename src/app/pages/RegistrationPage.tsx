@@ -93,6 +93,7 @@ export function RegistrationPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bookingSlug, setBookingSlug] = useState<string | null>(null);
+  const [businessId, setBusinessId] = useState<string | null>(null);
 
   // Working hours update handler
   const updateWorkingHours = (index: number, field: keyof WorkingHours, value: any) => {
@@ -369,6 +370,7 @@ export function RegistrationPage() {
       let slug = response.bookingUrl || formatPhoneForUrl(businessPhone);
       slug = slug.replace(/^https?:\/\/[^/]+\//, "");
       setBookingSlug(slug);
+      setBusinessId(response.business.id);
 
       setShowSuccess(true);
     } catch (err) {
@@ -407,9 +409,26 @@ export function RegistrationPage() {
                 <QRCodeBlock
                   url={`https://cita.kz/${bookingSlug || formatPhoneForUrl(businessPhone)}`}
                   title="Готово!"
-                  description="Скачайте QR-код и наклейте куда нибудь"
+                  description="Распечатайте QR-код и наклейте куда нибудь"
                 />
               </div>
+
+              {/* Telegram Subscription Button */}
+              {businessId && (
+                <div className="flex justify-center mb-6">
+                  <a
+                    href={`https://t.me/citakz_bot?start=provider_${businessId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 px-6 py-3 bg-[#0088cc] text-white rounded-xl hover:bg-[#0077b5] transition-all transform hover:scale-105 shadow-lg font-medium"
+                  >
+                    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.48-.94-2.4-1.54-1.06-.7-.37-1.09.23-1.7.15-.15 2.81-2.57 2.86-2.79.01-.05.01-.24-.09-.34-.1-.1-.25-.07-.38-.04-.53.13-5.38 3.52-5.59 3.69-.3.23-.58.34-.84.34-.27-.01-.79-.15-1.17-.28-.47-.16-.84-.25-.81-.53.02-.15.22-.3.6-.46 2.37-1.03 3.96-1.71 4.76-2.04 2.27-.93 2.75-1.1 3.05-1.1.07 0 .22.02.32.1.09.07.12.16.13.25-.01.07-.01.13-.02.2z" />
+                    </svg>
+                    Подпишитесь на уведомления о новых записях
+                  </a>
+                </div>
+              )}
 
             </div>
 
