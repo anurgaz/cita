@@ -33,9 +33,9 @@ jobs:
               || echo "VITE_RECAPTCHA_SITE_KEY=${{ secrets.VITE_RECAPTCHA_SITE_KEY }}" >> /var/www/cita/.env
           '
 
-      - name: Pull latest code on server
+      - name: Fetch and reset code on server
         run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'cd /var/www/cita && git checkout -- deploy.sh 2>/dev/null; git pull origin main'
+          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'cd /var/www/cita && git fetch origin && git reset --hard origin/main'
 
       - name: Deploy to server
         run: |

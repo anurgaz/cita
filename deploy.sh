@@ -3,8 +3,9 @@ set -e
 
 cd /var/www/cita
 
-echo "=== Pulling latest code ==="
-git pull origin main
+echo "=== Fetching latest code ==="
+git fetch origin
+git reset --hard origin/main
 
 echo "=== Backend: install + build + migrate ==="
 cd backend
