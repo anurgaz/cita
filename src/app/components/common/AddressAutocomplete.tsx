@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
+import type { City } from './CityAutocomplete';
 
 interface AddressSuggestion {
     address: string;
@@ -9,18 +10,22 @@ interface AddressSuggestion {
 
 interface AddressAutocompleteProps {
     value: string;
+    city: City | null; // Required city context
     onChange: (address: string, coords?: { lat: number; lon: number }) => void;
     placeholder?: string;
     className?: string;
+    disabled?: boolean;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.cita.kz';
 
 export function AddressAutocomplete({
     value,
+    city,
     onChange,
     placeholder = 'Введите адрес...',
     className = '',
+    disabled = false,
 }: AddressAutocompleteProps) {
     const [inputValue, setInputValue] = useState(value);
     const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
@@ -53,7 +58,7 @@ export function AddressAutocomplete({
     }, []);
 
     const searchAddress = useCallback(async (query: string) => {
-        if (query.length < 2) {
+        if (query.length < 2 || !city) {
             setSuggestions([]);
             setIsOpen(false);
             return;
@@ -61,13 +66,23 @@ export function AddressAutocomplete({
 
         setIsLoading(true);
         try {
+            // Build URL with city context
+            const params = new URLSearchParams({ q: query });
+            if (city.id) {
+                params.set('city_id', city.id);
+            }
+            if (city.lat && city.lon) {
+                params.set('lat', String(city.lat));
+                params.set('lon', String(city.lon));
+            }
+
             const response = await fetch(
-                `${API_BASE_URL}/api/address/search?q=${encodeURIComponent(query)}`
+                `${API_BASE_URL}/api/location/address?${params.toString()}`
             );
             if (response.ok) {
                 const data = await response.json();
-                setSuggestions(data.suggestions || []);
-                setIsOpen(data.suggestions?.length > 0);
+                setSuggestions(data.addresses || []);
+                setIsOpen(data.addresses?.length > 0);
                 setActiveIndex(-1);
             }
         } catch (error) {
@@ -75,7 +90,7 @@ export function AddressAutocomplete({
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [city]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newValue = e.target.value;
@@ -127,10 +142,12 @@ export function AddressAutocomplete({
         }
     };
 
+    const isDisabled = disabled || !city;
+
     return (
         <div className="relative">
             <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <MapPin className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDisabled ? 'text-gray-300' : 'text-gray-400'}`} />
                 <input
                     ref={inputRef}
                     type="text"
@@ -138,8 +155,9 @@ export function AddressAutocomplete({
                     onChange={handleInputChange}
                     onKeyDown={handleKeyDown}
                     onFocus={() => suggestions.length > 0 && setIsOpen(true)}
-                    placeholder={placeholder}
-                    className={`w-full pl-10 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] text-sm ${className}`}
+                    placeholder={isDisabled ? 'Сначала выберите город' : placeholder}
+                    disabled={isDisabled}
+                    className={`w-full pl-10 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] text-sm ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
                 />
                 {isLoading && (
                     <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 animate-spin" />

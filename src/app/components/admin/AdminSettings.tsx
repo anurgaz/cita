@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Build
 import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, Service, Master, Schedule, Business } from '@/services/api';
 import { CatalogTab } from './catalog/CatalogTab';
 import { QRCodeBlock } from '../common/QRCodeBlock';
+import { CityAutocomplete, type City } from '../common/CityAutocomplete';
 import { AddressAutocomplete } from '../common/AddressAutocomplete';
 
 interface AdminSettingsProps {
@@ -24,7 +25,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     const [business, setBusiness] = useState<Business | null>(null);
 
     // Business Form
-    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '' });
+    const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', city: '', address: '', description: '' });
+    const [selectedCity, setSelectedCity] = useState<City | null>(null);
 
     // Per-master schedule states
     const [selectedMasterForSchedule, setSelectedMasterForSchedule] = useState<string | null>(null);
@@ -707,9 +709,25 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     />
                                 </div>
                                 <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Город</label>
+                                    <CityAutocomplete
+                                        value={businessForm.city}
+                                        onChange={(city) => {
+                                            setSelectedCity(city);
+                                            setBusinessForm({
+                                                ...businessForm,
+                                                city: city?.name || '',
+                                                address: '' // Clear address when city changes
+                                            });
+                                        }}
+                                        placeholder="Выберите город..."
+                                    />
+                                </div>
+                                <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Адрес</label>
                                     <AddressAutocomplete
                                         value={businessForm.address}
+                                        city={selectedCity}
                                         onChange={(address) => setBusinessForm({ ...businessForm, address })}
                                         placeholder="Начните вводить адрес..."
                                     />
