@@ -13,7 +13,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
-import { authAPI } from "@/services/api";
+import { authAPI, scheduleAPI, mastersAPI } from "@/services/api";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 
@@ -37,6 +37,8 @@ interface WorkingHours {
   enabled: boolean;
   start: string;
   end: string;
+  breakStart?: string;
+  breakEnd?: string;
 }
 
 export function RegistrationPage() {
@@ -63,14 +65,18 @@ export function RegistrationPage() {
 
   // Working hours
   const [workingHours, setWorkingHours] = useState<WorkingHours[]>([
-    { day: "Понедельник", enabled: true, start: "09:00", end: "18:00" },
-    { day: "Вторник", enabled: true, start: "09:00", end: "18:00" },
-    { day: "Среда", enabled: true, start: "09:00", end: "18:00" },
-    { day: "Четверг", enabled: true, start: "09:00", end: "18:00" },
-    { day: "Пятница", enabled: true, start: "09:00", end: "18:00" },
-    { day: "Суббота", enabled: true, start: "10:00", end: "16:00" },
-    { day: "Воскресенье", enabled: false, start: "09:00", end: "18:00" },
+    { day: "Понедельник", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "Вторник", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "Среда", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "Четверг", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "Пятница", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "Суббота", enabled: true, start: "10:00", end: "16:00", breakStart: "", breakEnd: "" },
+    { day: "Воскресенье", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
   ]);
+
+  // Master schedules
+  const [selectedMasterForSchedule, setSelectedMasterForSchedule] = useState<string | null>(null);
+  const [masterSchedules, setMasterSchedules] = useState<Record<string, WorkingHours[]>>({});
 
   // Multiselect dropdown state
   const [expandedMasterSpecialties, setExpandedMasterSpecialties] = useState<string | null>(null);
@@ -119,7 +125,15 @@ export function RegistrationPage() {
   };
 
   const updateWorkingHours = (index: number, field: keyof WorkingHours, value: any) => {
-    setWorkingHours(workingHours.map((wh, i) => (i === index ? { ...wh, [field]: value } : wh)));
+    if (selectedMasterForSchedule) {
+      // Update master schedule
+      const currentSchedule = masterSchedules[selectedMasterForSchedule] || [...workingHours];
+      const updatedSchedule = currentSchedule.map((wh, i) => (i === index ? { ...wh, [field]: value } : wh));
+      setMasterSchedules({ ...masterSchedules, [selectedMasterForSchedule]: updatedSchedule });
+    } else {
+      // Update general schedule
+      setWorkingHours(workingHours.map((wh, i) => (i === index ? { ...wh, [field]: value } : wh)));
+    }
   };
 
   const toggleExecutor = (serviceId: string, executorName: string) => {
@@ -206,6 +220,7 @@ export function RegistrationPage() {
         recaptchaToken = await executeRecaptcha('register');
       }
 
+      // 1. Register business
       const response = await authAPI.register({
         email: businessEmail,
         password,
@@ -216,6 +231,71 @@ export function RegistrationPage() {
         masters: mastersData,
         recaptchaToken,
       });
+
+      // 2. Auth token is saved by authAPI.register, so we can make authenticated calls now
+
+      // 3. Update General Schedule
+      try {
+        const schedules = await scheduleAPI.getAll();
+        // Map workingHours (Mon=0 index? No, array index 0 is Mon)
+        // Schedule API: dayOfWeek 1=Mon, ..., 6=Sat, 0=Sun
+        const dayMap: Record<number, number> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 }; // API day -> Array index
+
+        await Promise.all(schedules.map(schedule => {
+          const arrayIndex = dayMap[schedule.dayOfWeek];
+          const wh = workingHours[arrayIndex];
+          if (!wh) return Promise.resolve();
+
+          return scheduleAPI.update(schedule.id, {
+            dayOfWeek: schedule.dayOfWeek,
+            startTime: wh.start,
+            endTime: wh.end,
+            isActive: wh.enabled,
+            breakStartTime: wh.breakStart || undefined,
+            breakEndTime: wh.breakEnd || undefined,
+          });
+        }));
+      } catch (err) {
+        console.error('Failed to update general schedule', err);
+      }
+
+      // 4. Update Master Schedules
+      try {
+        const createdMasters = await mastersAPI.getAll();
+        const masterIdsWithSchedule = Object.keys(masterSchedules);
+
+        for (const localMasterId of masterIdsWithSchedule) {
+          const localMaster = masters.find(m => m.id === localMasterId);
+          if (!localMaster) continue;
+
+          // Find created master by name
+          const realMaster = createdMasters.find(m => m.name === localMaster.name);
+          if (realMaster) {
+            // Create schedule entries for this master
+            const newSchedules = await scheduleAPI.createMasterSchedule(realMaster.id);
+            const scheduleConfig = masterSchedules[localMasterId];
+
+            // Update them
+            const dayMap: Record<number, number> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 };
+            await Promise.all(newSchedules.map(schedule => {
+              const arrayIndex = dayMap[schedule.dayOfWeek];
+              const wh = scheduleConfig[arrayIndex];
+              if (!wh) return Promise.resolve();
+
+              return scheduleAPI.update(schedule.id, {
+                dayOfWeek: schedule.dayOfWeek,
+                startTime: wh.start,
+                endTime: wh.end,
+                isActive: wh.enabled,
+                breakStartTime: wh.breakStart || undefined,
+                breakEndTime: wh.breakEnd || undefined,
+              });
+            }));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to set master schedules', err);
+      }
 
       let slug = response.bookingUrl || formatPhoneForUrl(businessPhone);
       slug = slug.replace(/^https?:\/\/[^/]+\//, "");
@@ -578,10 +658,44 @@ export function RegistrationPage() {
         {/* Schedule Tab */}
         {activeTab === "schedule" && (
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
-            <h2 className="text-xl font-bold text-gray-800">Рабочие часы</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-gray-800">Рабочие часы</h2>
+              {masters.length > 0 && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSelectedMasterForSchedule(null)}
+                    className={`px-3 py-1 rounded-lg text-sm transition-colors ${!selectedMasterForSchedule ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
+                  >
+                    Общее
+                  </button>
+                  {masters.map(m => (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        if (!masterSchedules[m.id]) {
+                          // Initialize with General Schedule if empty
+                          setMasterSchedules(prev => ({ ...prev, [m.id]: [...workingHours] }));
+                        }
+                        setSelectedMasterForSchedule(m.id);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${selectedMasterForSchedule === m.id ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
+                    >
+                      {m.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-yellow-50 rounded-lg mb-4 text-sm text-yellow-800">
+              {selectedMasterForSchedule
+                ? `Настройка индивидуального расписания для мастера: ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
+                : "Настройка общего расписания заведения. Это расписание будет применяться ко всем мастерам по умолчанию."}
+            </div>
+
             <div className="space-y-2">
-              {workingHours.map((wh, index) => (
-                <div key={index} className="bg-gray-50 rounded-lg p-3 flex items-center gap-4">
+              {(selectedMasterForSchedule ? (masterSchedules[selectedMasterForSchedule] || workingHours) : workingHours).map((wh, index) => (
+                <div key={index} className="bg-gray-50 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-4">
                   <label className="flex items-center gap-2 min-w-[120px]">
                     <input
                       type="checkbox"
@@ -592,20 +706,41 @@ export function RegistrationPage() {
                     <span className="font-medium text-sm">{wh.day}</span>
                   </label>
                   {wh.enabled ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="time"
-                        value={wh.start}
-                        onChange={(e) => updateWorkingHours(index, "start", e.target.value)}
-                        className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                      />
-                      <span className="text-gray-500">—</span>
-                      <input
-                        type="time"
-                        value={wh.end}
-                        onChange={(e) => updateWorkingHours(index, "end", e.target.value)}
-                        className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                      />
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="time"
+                          value={wh.start}
+                          onChange={(e) => updateWorkingHours(index, "start", e.target.value)}
+                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                        />
+                        <span className="text-gray-500">—</span>
+                        <input
+                          type="time"
+                          value={wh.end}
+                          onChange={(e) => updateWorkingHours(index, "end", e.target.value)}
+                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
+                        <span className="text-xs text-gray-500">Перерыв:</span>
+                        <input
+                          type="time"
+                          value={wh.breakStart || ''}
+                          onChange={(e) => updateWorkingHours(index, "breakStart", e.target.value)}
+                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                          placeholder="Start"
+                        />
+                        <span className="text-gray-500">—</span>
+                        <input
+                          type="time"
+                          value={wh.breakEnd || ''}
+                          onChange={(e) => updateWorkingHours(index, "breakEnd", e.target.value)}
+                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                          placeholder="End"
+                        />
+                      </div>
                     </div>
                   ) : (
                     <span className="text-sm text-gray-400 italic">Выходной</span>

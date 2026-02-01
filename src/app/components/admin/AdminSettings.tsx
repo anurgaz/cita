@@ -27,7 +27,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     const [showMasterModal, setShowMasterModal] = useState(false);
 
     // Form states
-    const [serviceForm, setServiceForm] = useState({ name: '', duration: '' as string | number, price: '' as string | number, description: '' });
+    const [serviceForm, setServiceForm] = useState({ name: '', duration: '' as string | number, price: '' as string | number, description: '', masterIds: [] as string[] });
     const [masterForm, setMasterForm] = useState({ name: '', serviceIds: [] as string[] });
     const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '' });
 
@@ -102,15 +102,54 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 description: serviceForm.description || '',
             };
             console.log('Saving service:', data);
+            let serviceId: string;
             if (editingService) {
                 await servicesAPI.update(editingService.id, data);
+                serviceId = editingService.id;
             } else {
-                await servicesAPI.create(data);
+                const newService = await servicesAPI.create(data);
+                serviceId = newService.id;
             }
+
+            // Sync masters
+            if (serviceForm.masterIds !== undefined) {
+                // We need to update masters to include/exclude this service
+                // This is inefficient (N requests), but reliable if backend doesn't support batch update
+                // Better approach: Check which masters CHANGED
+                const selectedIds = serviceForm.masterIds;
+
+                // Get all masters to know their current services
+                // We reuse 'masters' state which should be up to date
+
+                const updatePromises = masters.map(master => {
+                    const shouldHaveService = selectedIds.includes(master.id);
+                    const hasService = master.services?.some((s: Service) => s.id === serviceId);
+
+                    if (shouldHaveService && !hasService) {
+                        // Add service
+                        const currentServiceIds = master.services?.map((s: Service) => s.id) || [];
+                        return mastersAPI.update(master.id, {
+                            name: master.name,
+                            serviceIds: [...currentServiceIds, serviceId]
+                        });
+                    } else if (!shouldHaveService && hasService) {
+                        // Remove service
+                        const currentServiceIds = master.services?.map((s: Service) => s.id) || [];
+                        return mastersAPI.update(master.id, {
+                            name: master.name,
+                            serviceIds: currentServiceIds.filter((id: string) => id !== serviceId)
+                        });
+                    }
+                    return Promise.resolve();
+                });
+
+                await Promise.all(updatePromises);
+            }
+
             await loadData();
             setShowServiceModal(false);
             setEditingService(null);
-            setServiceForm({ name: '', duration: '', price: '', description: '' });
+            setServiceForm({ name: '', duration: '', price: '', description: '', masterIds: [] });
             setError(null);
         } catch (err) {
             const errorMsg = err instanceof Error ? err.message : 'Ошибка сохранения услуги';
@@ -136,6 +175,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             duration: service.duration,
             price: service.price,
             description: service.description || '',
+            masterIds: service.masters?.map((m: Master) => m.id) || [],
         });
         setShowServiceModal(true);
     };
@@ -171,7 +211,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         setEditingMaster(master);
         setMasterForm({
             name: master.name,
-            serviceIds: master.services?.map(s => s.id) || [],
+            serviceIds: master.services?.map((s: Service) => s.id) || [],
         });
         setShowMasterModal(true);
     };
@@ -244,6 +284,9 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     };
 
     const handleUpdateMasterSchedule = async (schedule: Schedule, updates: Partial<Schedule>) => {
+        // Optimistic update
+        setMasterSchedules(prev => prev.map(s => s.id === schedule.id ? { ...s, ...updates } : s));
+
         try {
             await scheduleAPI.update(schedule.id, {
                 dayOfWeek: schedule.dayOfWeek,
@@ -253,13 +296,19 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
                 breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
-            // Reload master schedule
+            // Reload master schedule to confirm
             if (selectedMasterForSchedule) {
                 const updatedSchedule = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
                 setMasterSchedules(updatedSchedule);
             }
         } catch (err) {
-            setError('Ошибка обновления расписания');
+            // Revert optimistic update on error (by reloading original)
+            console.error('Update master schedule error:', err);
+            if (selectedMasterForSchedule) {
+                const original = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
+                setMasterSchedules(original);
+            }
+            setError('Ошибка обновления расписаниястера');
         }
     };
 
@@ -759,6 +808,29 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                         onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
                                         className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                                     />
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Мастера, оказывающие услугу</label>
+                                        <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3">
+                                            {masters.map(master => (
+                                                <label key={master.id} className="flex items-center gap-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={serviceForm.masterIds?.includes(master.id) || false}
+                                                        onChange={(e) => {
+                                                            const currentIds = serviceForm.masterIds || [];
+                                                            if (e.target.checked) {
+                                                                setServiceForm({ ...serviceForm, masterIds: [...currentIds, master.id] });
+                                                            } else {
+                                                                setServiceForm({ ...serviceForm, masterIds: currentIds.filter(id => id !== master.id) });
+                                                            }
+                                                        }}
+                                                        className="w-4 h-4 text-[#ff3131] rounded"
+                                                    />
+                                                    <span>{master.name}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
                                     <button
                                         onClick={handleSaveService}
                                         className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
