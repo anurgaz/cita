@@ -490,8 +490,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                 </div>
                                             )}
                                         </div>
-                        </div>
                                     ))}
+                            </div>
                         </div>
 
                         {/* Per-Master Schedule */}
@@ -626,7 +626,6 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                         )}
                     </div>
                 )}
-
                 {/* Business Tab */}
                 {
                     activeTab === 'business' && (
@@ -826,6 +825,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                         </div>
                     )
                 }
-            </div >
-            );
+            </div>
+        </div>
+    );
 }
