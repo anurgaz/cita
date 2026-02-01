@@ -849,8 +849,11 @@ async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate[
 
         const booking = proposal.appointment;
 
+        const addressPart = `\n📍 *Адрес:* ${booking.business.address}`;
+        const detailsPart = booking.business.description ? `\n📝 *Детали:* ${booking.business.description}` : '';
+
         await editMessage(chatId, callbackQuery.message!.message_id,
-            `\u2705 *Перенос подтверждён!*\n\n*Салон:* ${booking.business.name}\n*Услуга:* ${booking.service.name}\n*Новое время:* ${formatDate(proposal.proposedDate)}, ${proposal.proposedTime}\n\nЖдем вас!`);
+            `✅ *Перенос подтверждён!*\n\n🏢 *Салон:* ${booking.business.name}\n💅 *Услуга:* ${booking.service.name}\n📅 *Новое время:* ${formatDate(proposal.proposedDate)}, ${proposal.proposedTime}${addressPart}${detailsPart}\n\nЖдем вас!`);
         await answerCallbackQuery(callbackQuery.id, 'Перенос подтверждён');
 
         // Emit event → notify provider
@@ -877,6 +880,7 @@ async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate[
                 name: booking.business.name,
                 slug: booking.business.slug,
                 address: booking.business.address,
+                description: booking.business.description || undefined,
                 telegramChatId: booking.business.telegramChatId,
             },
             service: {
