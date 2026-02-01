@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Filter, User, Phone, Calendar, ChevronDown } from 'lucide-react';
+import { Search, Filter, User, Phone, Calendar, ChevronDown, ArrowUpDown } from 'lucide-react';
 
 interface ClientsTabProps {
     bookings: any[];
@@ -16,6 +16,7 @@ interface ClientStats {
 export function ClientsTab({ bookings }: ClientsTabProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterPeriod, setFilterPeriod] = useState<'all' | '7' | '30'>('all');
+    const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc'); // desc = newest first
 
     // Aggregate Clients
     const clients = useMemo(() => {
@@ -68,9 +69,13 @@ export function ClientsTab({ bookings }: ClientsTabProps) {
             result = result.filter(c => c.lastVisitDate >= cutoff);
         }
 
-        // Sort by Last Visit (Newest first)
-        return result.sort((a, b) => b.lastVisitDate.getTime() - a.lastVisitDate.getTime());
-    }, [clients, searchTerm, filterPeriod]);
+        // Sort by Last Visit
+        if (sortOrder === 'desc') {
+            return result.sort((a, b) => b.lastVisitDate.getTime() - a.lastVisitDate.getTime());
+        } else {
+            return result.sort((a, b) => a.lastVisitDate.getTime() - b.lastVisitDate.getTime());
+        }
+    }, [clients, searchTerm, filterPeriod, sortOrder]);
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -114,6 +119,15 @@ export function ClientsTab({ bookings }: ClientsTabProps) {
                             </button>
                         </div>
                     </div>
+
+                    {/* Sort Toggle */}
+                    <button
+                        onClick={() => setSortOrder(prev => prev === 'desc' ? 'asc' : 'desc')}
+                        className={`flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium transition-colors hover:bg-gray-50 ${sortOrder === 'asc' ? 'text-[#ff3131] border-[#ff3131]' : 'text-gray-700'}`}
+                    >
+                        <ArrowUpDown className="w-4 h-4" />
+                        {sortOrder === 'desc' ? 'Новые сверху' : 'Старые сверху'}
+                    </button>
                 </div>
             </div>
 
