@@ -159,7 +159,7 @@ export function MasterDateTimeStep({
 
   const offsetToTime = (offsetY: number): string | null => {
     const minutesFromStart = Math.floor(offsetY / PIXELS_PER_MINUTE);
-    const snapedMinutes = Math.floor(minutesFromStart / 5) * 5;
+    const snapedMinutes = Math.floor(minutesFromStart / 15) * 15;
 
     const totalMinutes = START_HOUR * 60 + snapedMinutes;
     const h = Math.floor(totalMinutes / 60);
