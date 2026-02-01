@@ -395,12 +395,12 @@ export function RegistrationPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-green-50 to-green-100 flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
-          <div className="bg-gradient-to-r from-green-500 to-green-600 text-white px-8 py-12 text-center">
-            <div className="flex justify-center mb-4">
-              <span className="text-7xl">🏁</span>
+          <div className="bg-gradient-to-r from-green-500 to-green-600 text-white px-8 py-6 text-center">
+            <div className="flex justify-center mb-2">
+              <span className="text-5xl">🏁</span>
             </div>
-            <h1 className="text-3xl font-bold mb-2">Регистрация успешно завершена!</h1>
-            <p className="text-green-100">Ваша конфигурация сохранена</p>
+            <h1 className="text-2xl font-bold mb-1">Регистрация успешно завершена!</h1>
+            <p className="text-green-100 text-sm">Ваша конфигурация сохранена</p>
           </div>
 
           <div className="p-8 space-y-6">
