@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
 
 interface City {
-    id: string;
     name: string;
     fullName: string;
     lat: number | null;
@@ -63,11 +62,13 @@ export function CityAutocomplete({
 
         setIsLoading(true);
         try {
+            console.log('[CityAutocomplete] Searching:', query);
             const response = await fetch(
                 `${API_BASE_URL}/api/location/cities?q=${encodeURIComponent(query)}`
             );
             if (response.ok) {
                 const data = await response.json();
+                console.log('[CityAutocomplete] Results:', data.cities?.length || 0);
                 setCities(data.cities || []);
                 setIsOpen(data.cities?.length > 0);
                 setActiveIndex(-1);
@@ -153,12 +154,12 @@ export function CityAutocomplete({
                 >
                     {cities.map((city, idx) => (
                         <button
-                            key={city.id || idx}
+                            key={idx}
                             type="button"
                             onClick={() => handleSelect(city)}
                             className={`w-full text-left px-4 py-3 text-sm transition-colors flex items-start gap-3 ${idx === activeIndex
-                                    ? 'bg-red-50 text-[#ff3131]'
-                                    : 'hover:bg-gray-50 text-gray-700'
+                                ? 'bg-red-50 text-[#ff3131]'
+                                : 'hover:bg-gray-50 text-gray-700'
                                 }`}
                         >
                             <MapPin className={`w-4 h-4 mt-0.5 flex-shrink-0 ${idx === activeIndex ? 'text-[#ff3131]' : 'text-gray-400'}`} />

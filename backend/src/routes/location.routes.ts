@@ -6,26 +6,20 @@ const router = Router();
 const TWOGIS_API_KEY = '735f4a57-82a6-4eed-bad2-28e8b0f2b89d';
 const TWOGIS_SUGGEST_URL = 'https://catalog.api.2gis.com/3.0/suggests';
 
-// Kazakhstan region_id in 2GIS
-const KAZAKHSTAN_REGION_ID = 69;
-
 const citiesSearchSchema = z.object({
     q: z.string().min(1).max(100),
 });
 
 const addressSearchSchema = z.object({
     q: z.string().min(1).max(200),
-    city_id: z.string().optional(),
-    lat: z.string().optional(),
-    lon: z.string().optional(),
+    lat: z.string(),
+    lon: z.string(),
 });
 
 interface TwoGisSuggestion {
-    id?: string;
+    suggested_text?: string;
     name?: string;
     full_name?: string;
-    address_name?: string;
-    type?: string;
     point?: {
         lat: number;
         lon: number;
@@ -39,91 +33,79 @@ interface TwoGisResponse {
 }
 
 // GET /api/location/cities?q=...
-// Search for cities in Kazakhstan
+// Search for cities using 2GIS Suggest API with suggest_type=city_selector
 router.get('/cities', async (req, res) => {
     try {
         const { q } = citiesSearchSchema.parse(req.query);
 
+        // Use 2GIS Suggest API with city_selector type
         const params = new URLSearchParams({
             key: TWOGIS_API_KEY,
             q,
-            region_id: String(KAZAKHSTAN_REGION_ID),
-            type: 'adm_div.city,adm_div.settlement',
+            suggest_type: 'city_selector',
             locale: 'ru_KZ',
-            fields: 'items.point',
-            page_size: '7',
         });
+
+        console.log('[2GIS Cities] Request:', `${TWOGIS_SUGGEST_URL}?q=${q}&suggest_type=city_selector`);
 
         const response = await fetch(`${TWOGIS_SUGGEST_URL}?${params.toString()}`);
 
         if (!response.ok) {
-            console.error('2GIS cities API error:', response.status, await response.text());
+            const errorText = await response.text();
+            console.error('[2GIS Cities] Error:', response.status, errorText);
             return res.status(502).json({ error: 'City search service unavailable' });
         }
 
         const data: TwoGisResponse = await response.json();
+        console.log('[2GIS Cities] Response items:', data.result?.items?.length || 0);
 
-        const cities = (data.result?.items || [])
-            .filter(item => item.type === 'adm_div.city' || item.type === 'adm_div.settlement')
-            .map((item) => ({
-                id: item.id || '',
-                name: item.name || '',
-                fullName: item.full_name || item.name || '',
-                lat: item.point?.lat || null,
-                lon: item.point?.lon || null,
-            }))
-            .filter(c => c.name);
+        const cities = (data.result?.items || []).map((item) => ({
+            name: item.suggested_text || item.name || '',
+            fullName: item.suggested_text || item.full_name || item.name || '',
+            lat: item.point?.lat || null,
+            lon: item.point?.lon || null,
+        })).filter(c => c.name);
 
         res.json({ cities });
     } catch (error) {
         if (error instanceof z.ZodError) {
             return res.status(400).json({ error: 'Invalid query parameter' });
         }
-        console.error('City search error:', error);
+        console.error('[2GIS Cities] Error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
 
-// GET /api/location/address?q=...&city_id=...&lat=...&lon=...
-// Search for addresses within a specific city
-router.get('/address', async (req, res) => {
+// GET /api/location/addresses?q=...&lat=...&lon=...
+// Search for addresses using 2GIS Suggest API with suggest_type=address and sort_point
+router.get('/addresses', async (req, res) => {
     try {
-        const { q, city_id, lat, lon } = addressSearchSchema.parse(req.query);
+        const { q, lat, lon } = addressSearchSchema.parse(req.query);
 
-        // Build params - prioritize city_id, fallback to coordinates
+        // Use 2GIS Suggest API with address type and sort_point (lon,lat format)
         const params = new URLSearchParams({
             key: TWOGIS_API_KEY,
             q,
-            type: 'street,building,adm_div.district',
+            suggest_type: 'address',
             locale: 'ru_KZ',
-            fields: 'items.point',
-            page_size: '5',
+            sort_point: `${lon},${lat}`, // 2GIS format: lon,lat
         });
 
-        // If we have city coordinates, use them to constrain search
-        if (lat && lon) {
-            params.set('location', `${lon},${lat}`);
-            params.set('radius', '50000'); // 50km radius from city center
-        } else if (city_id) {
-            // If only city_id, add it to the query for context
-            params.set('q', `${q}`);
-            params.set('region_id', String(KAZAKHSTAN_REGION_ID));
-        } else {
-            // Fallback to Kazakhstan-wide search
-            params.set('region_id', String(KAZAKHSTAN_REGION_ID));
-        }
+        console.log('[2GIS Addresses] Request:', `${TWOGIS_SUGGEST_URL}?q=${q}&suggest_type=address&sort_point=${lon},${lat}`);
 
         const response = await fetch(`${TWOGIS_SUGGEST_URL}?${params.toString()}`);
 
         if (!response.ok) {
-            console.error('2GIS address API error:', response.status, await response.text());
+            const errorText = await response.text();
+            console.error('[2GIS Addresses] Error:', response.status, errorText);
             return res.status(502).json({ error: 'Address search service unavailable' });
         }
 
         const data: TwoGisResponse = await response.json();
+        console.log('[2GIS Addresses] Response items:', data.result?.items?.length || 0);
 
         const addresses = (data.result?.items || []).map((item) => ({
-            address: item.full_name || item.address_name || item.name || '',
+            address: item.suggested_text || item.full_name || item.name || '',
             lat: item.point?.lat || null,
             lon: item.point?.lon || null,
         })).filter(a => a.address);
@@ -131,9 +113,9 @@ router.get('/address', async (req, res) => {
         res.json({ addresses });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            return res.status(400).json({ error: 'Invalid query parameters' });
+            return res.status(400).json({ error: 'Missing required parameters: q, lat, lon' });
         }
-        console.error('Address search error:', error);
+        console.error('[2GIS Addresses] Error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

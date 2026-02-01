@@ -58,7 +58,7 @@ export function AddressAutocomplete({
     }, []);
 
     const searchAddress = useCallback(async (query: string) => {
-        if (query.length < 2 || !city) {
+        if (query.length < 2 || !city || !city.lat || !city.lon) {
             setSuggestions([]);
             setIsOpen(false);
             return;
@@ -66,21 +66,21 @@ export function AddressAutocomplete({
 
         setIsLoading(true);
         try {
-            // Build URL with city context
-            const params = new URLSearchParams({ q: query });
-            if (city.id) {
-                params.set('city_id', city.id);
-            }
-            if (city.lat && city.lon) {
-                params.set('lat', String(city.lat));
-                params.set('lon', String(city.lon));
-            }
+            // Build URL with city coordinates for sort_point
+            const params = new URLSearchParams({
+                q: query,
+                lat: String(city.lat),
+                lon: String(city.lon),
+            });
+
+            console.log('[AddressAutocomplete] Searching:', query, 'in city:', city.name);
 
             const response = await fetch(
-                `${API_BASE_URL}/api/location/address?${params.toString()}`
+                `${API_BASE_URL}/api/location/addresses?${params.toString()}`
             );
             if (response.ok) {
                 const data = await response.json();
+                console.log('[AddressAutocomplete] Results:', data.addresses?.length || 0);
                 setSuggestions(data.addresses || []);
                 setIsOpen(data.addresses?.length > 0);
                 setActiveIndex(-1);
@@ -175,8 +175,8 @@ export function AddressAutocomplete({
                             type="button"
                             onClick={() => handleSelect(suggestion)}
                             className={`w-full text-left px-4 py-3 text-sm transition-colors flex items-start gap-3 ${idx === activeIndex
-                                    ? 'bg-red-50 text-[#ff3131]'
-                                    : 'hover:bg-gray-50 text-gray-700'
+                                ? 'bg-red-50 text-[#ff3131]'
+                                : 'hover:bg-gray-50 text-gray-700'
                                 }`}
                         >
                             <MapPin className={`w-4 h-4 mt-0.5 flex-shrink-0 ${idx === activeIndex ? 'text-[#ff3131]' : 'text-gray-400'}`} />
