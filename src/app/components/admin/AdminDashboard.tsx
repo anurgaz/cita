@@ -2,21 +2,20 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Menu,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
-  UserCircle,
-  Scissors,
   X,
   Plus,
   Edit2,
-  Trash2,
   Settings,
   DollarSign,
   Clock,
   Send,
+  BarChart2,
+  Users
 } from "lucide-react";
 import { MultiViewCalendar } from "@/app/components/MultiViewCalendar";
 import { bookingsAPI, servicesAPI, mastersAPI, rescheduleAPI, Service, Master, Booking, RescheduleProposal } from "@/services/api";
+import { AnalyticsTab } from "./analytics/AnalyticsTab";
+import { ClientsTab } from "./clients/ClientsTab";
 
 interface AdminDashboardProps {
   onLogout: () => void;
@@ -34,16 +33,21 @@ interface DisplayBooking extends Omit<Booking, 'date'> {
   price: number;
 }
 
+type Tab = 'calendar' | 'analytics' | 'clients';
+
 export function AdminDashboard({
   onLogout,
   onConfigClick,
   businessId,
 }: AdminDashboardProps) {
+  const [activeTab, setActiveTab] = useState<Tab>('calendar');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [bookings, setBookings] = useState<DisplayBooking[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [masters, setMasters] = useState<Master[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Booking Modal State
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [editingBooking, setEditingBooking] = useState<DisplayBooking | null>(null);
   const [bookingForm, setBookingForm] = useState({
