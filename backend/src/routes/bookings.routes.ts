@@ -68,9 +68,9 @@ router.get('/status/:id', async (req, res) => {
                 firstName: true,
                 date: true,
                 time: true,
-                service: { select: { name: true } },
+                service: { select: { name: true, duration: true } },
                 master: { select: { name: true } },
-                business: { select: { name: true, address: true } },
+                business: { select: { name: true, address: true, description: true } },
             },
         });
 

@@ -279,12 +279,19 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
 
               <button
                 onClick={() => {
+                  if (!actualBookingData) {
+                    alert('Данные загружаются...');
+                    return;
+                  }
+
                   const [hours, minutes] = displayTime.split(':').map(Number);
 
                   const startDate = new Date(displayDate);
                   startDate.setHours(hours, minutes, 0, 0);
 
-                  const endDate = new Date(startDate.getTime() + masterData.service.duration * 60000);
+                  // Calculate end time
+                  const duration = actualBookingData?.service?.duration || masterData.service.duration;
+                  const endDate = new Date(startDate.getTime() + duration * 60000);
 
                   const formatForCalendar = (date: Date) => {
                     return date.toISOString().replace(/-|:|\.\d+/g, '');
@@ -293,14 +300,23 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                   const startStr = formatForCalendar(startDate);
                   const endStr = formatForCalendar(endDate);
 
-                  const title = encodeURIComponent(`Запись: ${displayServiceName} - ${displayMasterName}`);
-                  const details = encodeURIComponent(
+                  const businessName = actualBookingData?.business?.name || 'Поставщик';
+                  const title = encodeURIComponent(`${displayServiceName} — ${businessName}`);
+
+                  const address = actualBookingData?.business?.address || '';
+                  const description = actualBookingData?.business?.description || '';
+
+                  let detailsText = `Поставщик: ${businessName}\n` +
                     `Услуга: ${displayServiceName}\n` +
-                    `Мастер: ${displayMasterName}\n` +
-                    `Стоимость: ${masterData.service.price} тг\n` +
-                    `Клиент: ${dateTimeData.firstName} (${dateTimeData.phone})`
-                  );
-                  const location = encodeURIComponent('Салон красоты');
+                    `Мастер: ${displayMasterName}\n\n` +
+                    `Адрес:\n${address}`;
+
+                  if (description) {
+                    detailsText += `\n\nДетали:\n${description}`;
+                  }
+
+                  const details = encodeURIComponent(detailsText);
+                  const location = encodeURIComponent(address);
 
                   const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
 
