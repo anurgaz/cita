@@ -4,6 +4,7 @@ import { z } from 'zod';
 const router = Router();
 
 const TWOGIS_API_KEY = '735f4a57-82a6-4eed-bad2-28e8b0f2b89d';
+const TWOGIS_GEOCODE_URL = 'https://catalog.api.2gis.com/3.0/items/geocode';
 const TWOGIS_SUGGEST_URL = 'https://catalog.api.2gis.com/3.0/suggests';
 
 const citiesSearchSchema = z.object({
@@ -16,39 +17,58 @@ const addressSearchSchema = z.object({
     lon: z.string(),
 });
 
-interface TwoGisSuggestion {
-    suggested_text?: string;
+interface GeocodeCityItem {
     name?: string;
     full_name?: string;
+    type?: string;
+    subtype?: string;
     point?: {
         lat: number;
         lon: number;
     };
 }
 
-interface TwoGisResponse {
+interface GeocodeResponse {
     result?: {
-        items?: TwoGisSuggestion[];
+        items?: GeocodeCityItem[];
+    };
+}
+
+interface SuggestItem {
+    full_name?: string;
+    address_name?: string;
+    name?: string;
+    type?: string;
+    point?: {
+        lat: number;
+        lon: number;
+    };
+}
+
+interface SuggestResponse {
+    result?: {
+        items?: SuggestItem[];
     };
 }
 
 // GET /api/location/cities?q=...
-// Search for cities using 2GIS Suggest API with suggest_type=city_selector
+// Search for cities using 2GIS Geocode API (returns coordinates)
 router.get('/cities', async (req, res) => {
     try {
         const { q } = citiesSearchSchema.parse(req.query);
 
-        // Use 2GIS Suggest API with city_selector type
+        // Use Geocode API to get cities with coordinates
         const params = new URLSearchParams({
             key: TWOGIS_API_KEY,
             q,
-            suggest_type: 'city_selector',
+            type: 'adm_div.city,adm_div.settlement',
+            fields: 'items.point',
             locale: 'ru_KZ',
         });
 
-        console.log('[2GIS Cities] Request:', `${TWOGIS_SUGGEST_URL}?q=${q}&suggest_type=city_selector`);
+        console.log('[2GIS Cities] Request:', `${TWOGIS_GEOCODE_URL}?q=${q}&type=adm_div.city`);
 
-        const response = await fetch(`${TWOGIS_SUGGEST_URL}?${params.toString()}`);
+        const response = await fetch(`${TWOGIS_GEOCODE_URL}?${params.toString()}`);
 
         if (!response.ok) {
             const errorText = await response.text();
@@ -56,15 +76,21 @@ router.get('/cities', async (req, res) => {
             return res.status(502).json({ error: 'City search service unavailable' });
         }
 
-        const data: TwoGisResponse = await response.json();
+        const data: GeocodeResponse = await response.json();
         console.log('[2GIS Cities] Response items:', data.result?.items?.length || 0);
 
-        const cities = (data.result?.items || []).map((item) => ({
-            name: item.suggested_text || item.name || '',
-            fullName: item.suggested_text || item.full_name || item.name || '',
-            lat: item.point?.lat || null,
-            lon: item.point?.lon || null,
-        })).filter(c => c.name);
+        // Filter for cities/settlements and map to response format
+        const cities = (data.result?.items || [])
+            .filter(item => item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement'))
+            .map((item) => ({
+                name: item.name || '',
+                fullName: item.full_name || item.name || '',
+                lat: item.point?.lat || null,
+                lon: item.point?.lon || null,
+            }))
+            .filter(c => c.name && c.lat && c.lon); // Only cities with coordinates
+
+        console.log('[2GIS Cities] Filtered cities:', cities.length, cities.map(c => `${c.name} (${c.lat},${c.lon})`));
 
         res.json({ cities });
     } catch (error) {
@@ -77,12 +103,12 @@ router.get('/cities', async (req, res) => {
 });
 
 // GET /api/location/addresses?q=...&lat=...&lon=...
-// Search for addresses using 2GIS Suggest API with suggest_type=address and sort_point
+// Search for addresses using 2GIS Suggest API with sort_point
 router.get('/addresses', async (req, res) => {
     try {
         const { q, lat, lon } = addressSearchSchema.parse(req.query);
 
-        // Use 2GIS Suggest API with address type and sort_point (lon,lat format)
+        // Use Suggest API with address type and sort_point (lon,lat format)
         const params = new URLSearchParams({
             key: TWOGIS_API_KEY,
             q,
@@ -101,14 +127,20 @@ router.get('/addresses', async (req, res) => {
             return res.status(502).json({ error: 'Address search service unavailable' });
         }
 
-        const data: TwoGisResponse = await response.json();
+        const data: SuggestResponse = await response.json();
         console.log('[2GIS Addresses] Response items:', data.result?.items?.length || 0);
 
-        const addresses = (data.result?.items || []).map((item) => ({
-            address: item.suggested_text || item.full_name || item.name || '',
-            lat: item.point?.lat || null,
-            lon: item.point?.lon || null,
-        })).filter(a => a.address);
+        // Use full_name for complete address with city
+        const addresses = (data.result?.items || [])
+            .filter(item => item.type === 'building' || item.type === 'street')
+            .map((item) => ({
+                address: item.full_name || item.address_name || item.name || '',
+                lat: item.point?.lat || null,
+                lon: item.point?.lon || null,
+            }))
+            .filter(a => a.address);
+
+        console.log('[2GIS Addresses] Addresses:', addresses.length, addresses.map(a => a.address).slice(0, 3));
 
         res.json({ addresses });
     } catch (error) {
