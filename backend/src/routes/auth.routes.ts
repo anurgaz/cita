@@ -31,6 +31,7 @@ const registerSchema = z.object({
     name: z.string().min(1),
     phone: z.string().min(10), // номер телефона станет slug
     businessName: z.string().min(1),
+    address: z.string().optional(),
     // Optional services and masters to create during registration
     services: z.array(serviceInputSchema).optional().default([]),
     masters: z.array(masterInputSchema).optional().default([]),
@@ -109,7 +110,7 @@ router.post('/login', async (req, res) => {
 // Register new provider
 router.post('/register', async (req, res) => {
     try {
-        const { email, password, name, phone, businessName, services, masters } = registerSchema.parse(req.body);
+        const { email, password, name, phone, businessName, address, services, masters } = registerSchema.parse(req.body);
 
         // Проверяем, что email не занят
         const existingAdmin = await prisma.admin.findUnique({ where: { email } });
@@ -138,7 +139,7 @@ router.post('/register', async (req, res) => {
                     name: businessName,
                     phone,
                     email,
-                    address: '',
+                    address: address || '',
                 },
             });
 

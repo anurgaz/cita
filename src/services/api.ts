@@ -92,6 +92,7 @@ export interface RegisterData {
     name: string;
     phone: string;
     businessName: string;
+    address?: string;
     services?: ServiceInput[];
     masters?: MasterInput[];
     recaptchaToken?: string;

@@ -21,6 +21,8 @@ import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { CatalogTab } from "../components/admin/catalog/CatalogTab";
 import { QRCodeBlock } from "../components/common/QRCodeBlock";
 import { formatPhoneInput, isValidPhone } from "@/utils/phone";
+import { CityAutocomplete, type City } from "../components/common/CityAutocomplete";
+import { AddressAutocomplete } from "../components/common/AddressAutocomplete";
 
 interface Service {
   id: string;
@@ -58,6 +60,8 @@ export function RegistrationPage() {
   // Business info
   const [businessName, setBusinessName] = useState("");
   const [businessDescription, setBusinessDescription] = useState("");
+  const [businessCity, setBusinessCity] = useState("");
+  const [selectedCity, setSelectedCity] = useState<City | null>(null);
   const [businessAddress, setBusinessAddress] = useState("");
   const [businessPhone, setBusinessPhone] = useState("");
   const [businessEmail, setBusinessEmail] = useState("");
@@ -297,6 +301,7 @@ export function RegistrationPage() {
         name: businessName,
         phone: businessPhone,
         businessName,
+        address: businessAddress,
         services: servicesData,
         masters: mastersData,
         recaptchaToken,
@@ -572,45 +577,56 @@ export function RegistrationPage() {
                   placeholder="email@example.com"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Адрес</label>
-                <input
-                  type="text"
-                  value={businessAddress}
-                  onChange={(e) => setBusinessAddress(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="Улица, дом"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Пароль *</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="Минимум 6 символов"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Подтвердите пароль *</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="Повторите пароль"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Описание</label>
-                <textarea
-                  value={businessDescription}
-                  onChange={(e) => setBusinessDescription(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
-                  placeholder="Расскажите о вашем заведении..."
-                />
-              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Город *</label>
+              <CityAutocomplete
+                value={businessCity}
+                onChange={(city) => {
+                  setSelectedCity(city);
+                  setBusinessCity(city?.name || "");
+                  setBusinessAddress(""); // Clear address when city changes
+                }}
+                placeholder="Выберите город"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Адрес</label>
+              <AddressAutocomplete
+                value={businessAddress}
+                city={selectedCity}
+                onChange={(address) => setBusinessAddress(address)}
+                placeholder="Улица, дом"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Пароль *</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                placeholder="Минимум 6 символов"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Подтвердите пароль *</label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                placeholder="Повторите пароль"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Описание</label>
+              <textarea
+                value={businessDescription}
+                onChange={(e) => setBusinessDescription(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
+                placeholder="Расскажите о вашем заведении..."
+              />
             </div>
           </div>
         )}
@@ -787,6 +803,6 @@ export function RegistrationPage() {
           )}
         </div>
       </div>
-    </div>
+    </div >
   );
 }

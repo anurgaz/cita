@@ -15,7 +15,9 @@ interface CityAutocompleteProps {
     className?: string;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.cita.kz';
+// Use relative URL in production, localhost in development
+const API_BASE_URL = import.meta.env.VITE_API_URL ||
+    (import.meta.env.PROD ? '/api' : 'http://localhost:3001/api');
 
 export function CityAutocomplete({
     value,
@@ -64,7 +66,7 @@ export function CityAutocomplete({
         try {
             console.log('[CityAutocomplete] Searching:', query);
             const response = await fetch(
-                `${API_BASE_URL}/api/location/cities?q=${encodeURIComponent(query)}`
+                `${API_BASE_URL}/location/cities?q=${encodeURIComponent(query)}`
             );
             if (response.ok) {
                 const data = await response.json();
