@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Building } from 'lucide-react';
+import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Building, Menu, Link as LinkIcon, QrCode } from 'lucide-react';
 import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, Service, Master, Schedule, Business } from '@/services/api';
+import { CatalogTab } from './catalog/CatalogTab';
+import { QRCodeBlock } from '../common/QRCodeBlock';
 
 interface AdminSettingsProps {
     onBack: () => void;
     onLogout: () => void;
 }
 
-type SettingsTab = 'services' | 'masters' | 'schedule' | 'business';
+type SettingsTab = 'catalog' | 'schedule' | 'business' | 'link';
 
 export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
-    const [activeTab, setActiveTab] = useState<SettingsTab>('services');
+    const [activeTab, setActiveTab] = useState<SettingsTab>('catalog');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -20,15 +22,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     const [schedules, setSchedules] = useState<Schedule[]>([]);
     const [business, setBusiness] = useState<Business | null>(null);
 
-    // Edit states
-    const [editingService, setEditingService] = useState<Service | null>(null);
-    const [editingMaster, setEditingMaster] = useState<Master | null>(null);
-    const [showServiceModal, setShowServiceModal] = useState(false);
-    const [showMasterModal, setShowMasterModal] = useState(false);
-
-    // Form states
-    const [serviceForm, setServiceForm] = useState({ name: '', duration: '' as string | number, price: '' as string | number, description: '', masterIds: [] as string[] });
-    const [masterForm, setMasterForm] = useState({ name: '', serviceIds: [] as string[] });
+    // Business Form
     const [businessForm, setBusinessForm] = useState({ name: '', phone: '', email: '', address: '', description: '' });
 
     // Per-master schedule states
@@ -82,79 +76,69 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     };
 
     // Service handlers
-    const handleSaveService = async () => {
-        // Validate required fields
-        if (!serviceForm.name.trim()) {
-            setError('Введите название услуги');
-            return;
-        }
-        const duration = Number(serviceForm.duration);
-        if (!duration || duration <= 0) {
-            setError('Введите длительность услуги (больше 0)');
-            return;
-        }
-
+    const handleSaveService = async (id: string, data: any) => {
         try {
-            const data = {
-                name: serviceForm.name.trim(),
-                duration: duration,
-                price: Number(serviceForm.price) || 0,
-                description: serviceForm.description || '',
-            };
-            console.log('Saving service:', data);
-            let serviceId: string;
-            if (editingService) {
-                await servicesAPI.update(editingService.id, data);
-                serviceId = editingService.id;
-            } else {
-                const newService = await servicesAPI.create(data);
-                serviceId = newService.id;
-            }
+            // Update Service
+            await servicesAPI.update(id, {
+                name: data.name,
+                duration: Number(data.duration),
+                price: Number(data.price),
+                description: data.description || ''
+            });
 
-            // Sync masters
-            if (serviceForm.masterIds !== undefined) {
-                // We need to update masters to include/exclude this service
-                // This is inefficient (N requests), but reliable if backend doesn't support batch update
-                // Better approach: Check which masters CHANGED
-                const selectedIds = serviceForm.masterIds;
-
-                // Get all masters to know their current services
-                // We reuse 'masters' state which should be up to date
+            // Sync Masters
+            if (data.masterIds) {
+                const serviceId = id;
+                const selectedIds = data.masterIds;
 
                 const updatePromises = masters.map(master => {
-                    const shouldHaveService = selectedIds.includes(master.id);
-                    const hasService = master.services?.some((s: Service) => s.id === serviceId);
+                    const shouldHave = selectedIds.includes(master.id);
+                    const has = master.services?.some(s => s.id === serviceId);
 
-                    if (shouldHaveService && !hasService) {
-                        // Add service
-                        const currentServiceIds = master.services?.map((s: Service) => s.id) || [];
-                        return mastersAPI.update(master.id, {
-                            name: master.name,
-                            serviceIds: [...currentServiceIds, serviceId]
-                        });
-                    } else if (!shouldHaveService && hasService) {
-                        // Remove service
-                        const currentServiceIds = master.services?.map((s: Service) => s.id) || [];
-                        return mastersAPI.update(master.id, {
-                            name: master.name,
-                            serviceIds: currentServiceIds.filter((id: string) => id !== serviceId)
-                        });
+                    if (shouldHave && !has) {
+                        const current = master.services?.map(s => s.id) || [];
+                        return mastersAPI.update(master.id, { serviceIds: [...current, serviceId] });
+                    } else if (!shouldHave && has) {
+                        const current = master.services?.map(s => s.id) || [];
+                        return mastersAPI.update(master.id, { serviceIds: current.filter(sid => sid !== serviceId) });
                     }
                     return Promise.resolve();
                 });
-
                 await Promise.all(updatePromises);
             }
 
             await loadData();
-            setShowServiceModal(false);
-            setEditingService(null);
-            setServiceForm({ name: '', duration: '', price: '', description: '', masterIds: [] });
-            setError(null);
         } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Ошибка сохранения услуги';
-            console.error('Error saving service:', err);
-            setError(errorMsg);
+            setError('Ошибка сохранения услуги');
+        }
+    };
+
+    const handleCreateService = async (data: any) => {
+        try {
+            const newService = await servicesAPI.create({
+                name: data.name,
+                duration: Number(data.duration),
+                price: Number(data.price),
+                description: data.description || ''
+            });
+
+            // Sync Masters
+            if (data.masterIds && data.masterIds.length > 0) {
+                const serviceId = newService.id;
+                const selectedIds = data.masterIds as string[];
+
+                const updatePromises = masters
+                    .filter(m => selectedIds.includes(m.id))
+                    .map(master => {
+                        const current = master.services?.map(s => s.id) || [];
+                        return mastersAPI.update(master.id, { serviceIds: [...current, serviceId] });
+                    });
+                await Promise.all(updatePromises);
+            }
+
+            await loadData();
+        } catch (err) {
+            setError('Ошибка создания услуги');
         }
     };
 
@@ -168,32 +152,22 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         }
     };
 
-    const openEditService = (service: Service) => {
-        setEditingService(service);
-        setServiceForm({
-            name: service.name,
-            duration: service.duration,
-            price: service.price,
-            description: service.description || '',
-            masterIds: service.masters?.map((m: Master) => m.id) || [],
-        });
-        setShowServiceModal(true);
-    };
-
     // Master handlers
-    const handleSaveMaster = async () => {
+    const handleSaveMaster = async (id: string, data: any) => {
         try {
-            if (editingMaster) {
-                await mastersAPI.update(editingMaster.id, masterForm);
-            } else {
-                await mastersAPI.create(masterForm);
-            }
+            await mastersAPI.update(id, data); // API handles serviceIds if passed
             await loadData();
-            setShowMasterModal(false);
-            setEditingMaster(null);
-            setMasterForm({ name: '', serviceIds: [] });
         } catch (err) {
             setError('Ошибка сохранения мастера');
+        }
+    };
+
+    const handleCreateMaster = async (data: any) => {
+        try {
+            await mastersAPI.create(data);
+            await loadData();
+        } catch (err) {
+            setError('Ошибка создания мастера');
         }
     };
 
@@ -205,15 +179,6 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         } catch (err) {
             setError('Ошибка удаления мастера');
         }
-    };
-
-    const openEditMaster = (master: Master) => {
-        setEditingMaster(master);
-        setMasterForm({
-            name: master.name,
-            serviceIds: master.services?.map((s: Service) => s.id) || [],
-        });
-        setShowMasterModal(true);
     };
 
     // Schedule handlers
@@ -350,112 +315,51 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 </div>
             )}
 
-            <div className="max-w-4xl mx-auto p-6">
+            <div className="max-w-6xl mx-auto p-4 sm:p-6">
                 {/* Tabs */}
-                <div className="flex gap-2 mb-6 overflow-x-auto">
+                <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
                     {[
-                        { id: 'services', label: 'Услуги', icon: Hand },
-                        { id: 'masters', label: 'Мастера', icon: UserCircle },
+                        { id: 'catalog', label: 'Услуги и Мастера', icon: Menu },
                         { id: 'schedule', label: 'Расписание', icon: Clock },
-                        { id: 'business', label: 'О бизнесе', icon: Building },
+                        { id: 'business', label: 'Бизнес', icon: Building },
+                        { id: 'link', label: 'Запись и QR', icon: QrCode },
                     ].map(tab => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as SettingsTab)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${activeTab === tab.id
-                                ? 'bg-[#ff3131] text-white'
-                                : 'bg-white text-gray-600 hover:bg-gray-100'
+                            className={`flex items-center gap-2 px-4 py-3 rounded-xl font-medium transition-colors whitespace-nowrap shadow-sm border ${activeTab === tab.id
+                                ? 'bg-[#ff3131] text-white border-[#ff3131]'
+                                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                                 }`}
                         >
-                            <tab.icon className="w-4 h-4" />
+                            <tab.icon className="w-5 h-5" />
                             {tab.label}
                         </button>
                     ))}
                 </div>
 
-                {/* Services Tab */}
-                {activeTab === 'services' && (
-                    <div className="bg-white rounded-xl shadow-lg p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-lg font-semibold">Услуги</h2>
-                            <button
-                                onClick={() => {
-                                    setEditingService(null);
-                                    setServiceForm({ name: '', duration: '', price: '', description: '' });
-                                    setShowServiceModal(true);
-                                }}
-                                className="flex items-center gap-2 px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727]"
-                            >
-                                <Plus className="w-4 h-4" /> Добавить
-                            </button>
-                        </div>
-                        <div className="space-y-3">
-                            {services.length === 0 ? (
-                                <p className="text-gray-500 text-center py-8">Нет услуг. Добавьте первую услугу.</p>
-                            ) : (
-                                services.map(service => (
-                                    <div key={service.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                                        <div>
-                                            <h3 className="font-medium">{service.name}</h3>
-                                            <p className="text-sm text-gray-500">
-                                                {service.duration} мин · {service.price.toLocaleString()} ₸
-                                            </p>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <button onClick={() => openEditService(service)} className="p-2 hover:bg-gray-200 rounded">
-                                                <Edit2 className="w-4 h-4 text-gray-600" />
-                                            </button>
-                                            <button onClick={() => handleDeleteService(service.id)} className="p-2 hover:bg-red-100 rounded">
-                                                <Trash2 className="w-4 h-4 text-red-500" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
+                {/* Catalog Tab */}
+                {activeTab === 'catalog' && (
+                    <CatalogTab
+                        services={services}
+                        masters={masters}
+                        onUpdateService={handleSaveService}
+                        onCreateService={handleCreateService}
+                        onDeleteService={handleDeleteService}
+                        onUpdateMaster={handleSaveMaster}
+                        onCreateMaster={handleCreateMaster}
+                        onDeleteMaster={handleDeleteMaster}
+                    />
                 )}
 
-                {/* Masters Tab */}
-                {activeTab === 'masters' && (
-                    <div className="bg-white rounded-xl shadow-lg p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-lg font-semibold">Мастера</h2>
-                            <button
-                                onClick={() => {
-                                    setEditingMaster(null);
-                                    setMasterForm({ name: '', serviceIds: [] });
-                                    setShowMasterModal(true);
-                                }}
-                                className="flex items-center gap-2 px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727]"
-                            >
-                                <Plus className="w-4 h-4" /> Добавить
-                            </button>
-                        </div>
-                        <div className="space-y-3">
-                            {masters.length === 0 ? (
-                                <p className="text-gray-500 text-center py-8">Нет мастеров. Добавьте первого мастера.</p>
-                            ) : (
-                                masters.map(master => (
-                                    <div key={master.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                                        <div>
-                                            <h3 className="font-medium">{master.name}</h3>
-                                            <p className="text-sm text-gray-500">
-                                                {master.services?.map(s => s.name).join(', ') || 'Нет услуг'}
-                                            </p>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <button onClick={() => openEditMaster(master)} className="p-2 hover:bg-gray-200 rounded">
-                                                <Edit2 className="w-4 h-4 text-gray-600" />
-                                            </button>
-                                            <button onClick={() => handleDeleteMaster(master.id)} className="p-2 hover:bg-red-100 rounded">
-                                                <Trash2 className="w-4 h-4 text-red-500" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
+                {/* Link Tab */}
+                {activeTab === 'link' && business?.slug && (
+                    <div className="max-w-2xl mx-auto">
+                        <QRCodeBlock
+                            url={`https://cita.kz/${business.slug}`}
+                            title="QR-код для записи"
+                            description="Разместите этот QR-код в вашем заведении или в социальных сетях, чтобы клиенты могли быстро записаться."
+                        />
                     </div>
                 )}
 
@@ -761,138 +665,6 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                 >
                                     Сохранить
                                 </button>
-                            </div>
-                        </div>
-                    )
-                }
-
-
-                {/* Service Modal */}
-                {
-                    showServiceModal && (
-                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                            <div className="bg-white rounded-xl w-full max-w-md p-6">
-                                <div className="flex justify-between items-center mb-4">
-                                    <h3 className="text-lg font-semibold">
-                                        {editingService ? 'Редактировать услугу' : 'Новая услуга'}
-                                    </h3>
-                                    <button onClick={() => setShowServiceModal(false)} className="p-2 hover:bg-gray-100 rounded">
-                                        <X className="w-5 h-5" />
-                                    </button>
-                                </div>
-                                <div className="space-y-4">
-                                    <input
-                                        type="text"
-                                        placeholder="Название услуги"
-                                        value={serviceForm.name}
-                                        onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    />
-                                    <input
-                                        type="number"
-                                        placeholder="Длительность (минуты)"
-                                        value={serviceForm.duration === '' ? '' : serviceForm.duration}
-                                        onChange={(e) => setServiceForm({ ...serviceForm, duration: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    />
-                                    <input
-                                        type="number"
-                                        placeholder="Стоимость (тенге)"
-                                        value={serviceForm.price === '' ? '' : serviceForm.price}
-                                        onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    />
-                                    <textarea
-                                        placeholder="Описание (опционально)"
-                                        value={serviceForm.description}
-                                        onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    />
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">Мастера, оказывающие услугу</label>
-                                        <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3">
-                                            {masters.map(master => (
-                                                <label key={master.id} className="flex items-center gap-2">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={serviceForm.masterIds?.includes(master.id) || false}
-                                                        onChange={(e) => {
-                                                            const currentIds = serviceForm.masterIds || [];
-                                                            if (e.target.checked) {
-                                                                setServiceForm({ ...serviceForm, masterIds: [...currentIds, master.id] });
-                                                            } else {
-                                                                setServiceForm({ ...serviceForm, masterIds: currentIds.filter(id => id !== master.id) });
-                                                            }
-                                                        }}
-                                                        className="w-4 h-4 text-[#ff3131] rounded"
-                                                    />
-                                                    <span>{master.name}</span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={handleSaveService}
-                                        className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                                    >
-                                        Сохранить
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-
-                {/* Master Modal */}
-                {
-                    showMasterModal && (
-                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                            <div className="bg-white rounded-xl w-full max-w-md p-6">
-                                <div className="flex justify-between items-center mb-4">
-                                    <h3 className="text-lg font-semibold">
-                                        {editingMaster ? 'Редактировать мастера' : 'Новый мастер'}
-                                    </h3>
-                                    <button onClick={() => setShowMasterModal(false)} className="p-2 hover:bg-gray-100 rounded">
-                                        <X className="w-5 h-5" />
-                                    </button>
-                                </div>
-                                <div className="space-y-4">
-                                    <input
-                                        type="text"
-                                        placeholder="Имя мастера"
-                                        value={masterForm.name}
-                                        onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    />
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">Услуги мастера</label>
-                                        <div className="space-y-2 max-h-40 overflow-y-auto">
-                                            {services.map(service => (
-                                                <label key={service.id} className="flex items-center gap-2">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={masterForm.serviceIds.includes(service.id)}
-                                                        onChange={(e) => {
-                                                            if (e.target.checked) {
-                                                                setMasterForm({ ...masterForm, serviceIds: [...masterForm.serviceIds, service.id] });
-                                                            } else {
-                                                                setMasterForm({ ...masterForm, serviceIds: masterForm.serviceIds.filter(id => id !== service.id) });
-                                                            }
-                                                        }}
-                                                        className="w-4 h-4 text-[#ff3131] rounded"
-                                                    />
-                                                    <span>{service.name}</span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={handleSaveMaster}
-                                        className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                                    >
-                                        Сохранить
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     )

@@ -12,10 +12,14 @@ import {
   Loader2,
   ArrowRight,
   ArrowLeft,
+  Menu,
+  QrCode
 } from "lucide-react";
 import { authAPI, scheduleAPI, mastersAPI } from "@/services/api";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
+import { CatalogTab } from "../components/admin/catalog/CatalogTab";
+import { QRCodeBlock } from "../components/common/QRCodeBlock";
 
 interface Service {
   id: string;
@@ -23,13 +27,15 @@ interface Service {
   description: string;
   duration: number;
   price: number;
-  executors: string[];
+  masterIds: string[];
+  executors?: string[]; // compatibility
 }
 
 interface Master {
   id: string;
   name: string;
-  specialties: string[];
+  serviceIds: string[];
+  specialties?: string[]; // compatibility
 }
 
 interface WorkingHours {
@@ -45,7 +51,7 @@ export function RegistrationPage() {
   const { executeRecaptcha } = useGoogleReCaptcha();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<
-    "business" | "services" | "masters" | "schedule"
+    "business" | "catalog" | "schedule"
   >("business");
 
   // Business info
@@ -87,69 +93,103 @@ export function RegistrationPage() {
   const [error, setError] = useState<string | null>(null);
   const [bookingSlug, setBookingSlug] = useState<string | null>(null);
 
-  const addService = () => {
-    const newService: Service = {
-      id: Date.now().toString(),
-      name: "",
-      description: "",
-      duration: 30,
-      price: 0,
-      executors: ["Бәрібір"],
-    };
-    setServices([newService, ...services]);
-  };
-
-  const removeService = (id: string) => {
-    setServices(services.filter((s) => s.id !== id));
-  };
-
-  const updateService = (id: string, field: keyof Service, value: any) => {
-    setServices(services.map((s) => (s.id === id ? { ...s, [field]: value } : s)));
-  };
-
-  const addMaster = () => {
-    const newMaster: Master = {
-      id: Date.now().toString(),
-      name: "",
-      specialties: [],
-    };
-    setMasters([...masters, newMaster]);
-  };
-
-  const removeMaster = (id: string) => {
-    setMasters(masters.filter((m) => m.id !== id));
-  };
-
-  const updateMaster = (id: string, field: keyof Master, value: any) => {
-    setMasters(masters.map((m) => (m.id === id ? { ...m, [field]: value } : m)));
-  };
-
+  // Working hours update handler
   const updateWorkingHours = (index: number, field: keyof WorkingHours, value: any) => {
     if (selectedMasterForSchedule) {
-      // Update master schedule
-      const currentSchedule = masterSchedules[selectedMasterForSchedule] || [...workingHours];
-      const updatedSchedule = currentSchedule.map((wh, i) => (i === index ? { ...wh, [field]: value } : wh));
-      setMasterSchedules({ ...masterSchedules, [selectedMasterForSchedule]: updatedSchedule });
+      // Update master-specific schedule
+      const current = masterSchedules[selectedMasterForSchedule] || [...workingHours];
+      const updated = [...current];
+      updated[index] = { ...updated[index], [field]: value };
+      setMasterSchedules(prev => ({ ...prev, [selectedMasterForSchedule]: updated }));
     } else {
       // Update general schedule
-      setWorkingHours(workingHours.map((wh, i) => (i === index ? { ...wh, [field]: value } : wh)));
+      const updated = [...workingHours];
+      updated[index] = { ...updated[index], [field]: value };
+      setWorkingHours(updated);
     }
   };
 
-  const toggleExecutor = (serviceId: string, executorName: string) => {
-    setServices(
-      services.map((s) => {
-        if (s.id === serviceId) {
-          const hasExecutor = s.executors.includes(executorName);
-          if (hasExecutor) {
-            return { ...s, executors: s.executors.filter((e) => e !== executorName) };
-          } else {
-            return { ...s, executors: [...s.executors, executorName] };
-          }
-        }
+  // Catalog Handlers (Local State)
+  const handleCreateService = (data: any) => {
+    const newService: Service = {
+      id: Date.now().toString(),
+      name: data.name,
+      description: data.description || "",
+      duration: Number(data.duration) || 30,
+      price: Number(data.price) || 0,
+      masterIds: data.masterIds || [],
+    };
+    setServices(prev => [...prev, newService]);
+
+    // Reverse sync: update masters to have this serviceId
+    if (data.masterIds && data.masterIds.length > 0) {
+      setMasters(prev => prev.map(m =>
+        data.masterIds.includes(m.id)
+          ? { ...m, serviceIds: [...(m.serviceIds || []), newService.id] }
+          : m
+      ));
+    }
+  };
+
+  const handleUpdateService = (id: string, data: any) => {
+    setServices(prev => prev.map(s => s.id === id ? { ...s, ...data, masterIds: data.masterIds } : s));
+
+    // Reverse sync difficult in update without knowing diff, but reasonable to just ensure consistency
+    // Simple approach: When a service updates its masters, we update those masters to include this service
+    // And remove from those who are no longer selected.
+    if (data.masterIds) {
+      setMasters(prev => prev.map(m => {
+        const shouldHave = data.masterIds.includes(m.id);
+        const has = m.serviceIds.includes(id);
+        if (shouldHave && !has) return { ...m, serviceIds: [...m.serviceIds, id] };
+        if (!shouldHave && has) return { ...m, serviceIds: m.serviceIds.filter(sid => sid !== id) };
+        return m;
+      }));
+    }
+  };
+
+  const handleDeleteService = (id: string) => {
+    setServices(prev => prev.filter(s => s.id !== id));
+    // Cleanup in masters
+    setMasters(prev => prev.map(m => ({ ...m, serviceIds: m.serviceIds.filter(sid => sid !== id) })));
+  };
+
+  const handleCreateMaster = (data: any) => {
+    const newMaster: Master = {
+      id: Date.now().toString(),
+      name: data.name,
+      serviceIds: data.serviceIds || [],
+    };
+    setMasters(prev => [...prev, newMaster]);
+
+    // Reverse sync
+    if (data.serviceIds && data.serviceIds.length > 0) {
+      setServices(prev => prev.map(s =>
+        data.serviceIds.includes(s.id)
+          ? { ...s, masterIds: [...(s.masterIds || []), newMaster.id] }
+          : s
+      ));
+    }
+  };
+
+  const handleUpdateMaster = (id: string, data: any) => {
+    setMasters(prev => prev.map(m => m.id === id ? { ...m, ...data, serviceIds: data.serviceIds } : m));
+
+    if (data.serviceIds) {
+      setServices(prev => prev.map(s => {
+        const shouldHave = data.serviceIds.includes(s.id);
+        const has = s.masterIds.includes(id);
+        if (shouldHave && !has) return { ...s, masterIds: [...s.masterIds, id] };
+        if (!shouldHave && has) return { ...s, masterIds: s.masterIds.filter(mid => mid !== id) };
         return s;
-      })
-    );
+      }));
+    }
+  };
+
+  const handleDeleteMaster = (id: string) => {
+    setMasters(prev => prev.filter(m => m.id !== id));
+    // Cleanup in services
+    setServices(prev => prev.map(s => ({ ...s, masterIds: s.masterIds.filter(mid => mid !== id) })));
   };
 
   const formatPhoneForUrl = (phone: string) => {
@@ -195,7 +235,7 @@ export function RegistrationPage() {
     setIsLoading(true);
 
     try {
-      // Prepare services data for API
+      // Prepare services data for API (Map IDs to Names)
       const servicesData = services
         .filter((s) => s.name.trim())
         .map((s) => ({
@@ -203,15 +243,15 @@ export function RegistrationPage() {
           description: s.description || "",
           duration: s.duration || 30,
           price: s.price || 0,
-          executors: s.executors.filter((e) => e !== "Бәрібір"),
+          executors: s.masterIds.map(mid => masters.find(m => m.id === mid)?.name || '').filter(Boolean),
         }));
 
-      // Prepare masters data for API
+      // Prepare masters data for API (Map IDs to Names)
       const mastersData = masters
         .filter((m) => m.name.trim())
         .map((m) => ({
           name: m.name,
-          specialties: m.specialties || [],
+          specialties: m.serviceIds.map(sid => services.find(s => s.id === sid)?.name || '').filter(Boolean),
         }));
 
       // Execute reCAPTCHA v3 verification
@@ -311,15 +351,13 @@ export function RegistrationPage() {
   };
 
   const goToNextTab = () => {
-    if (activeTab === "business") setActiveTab("services");
-    else if (activeTab === "services") setActiveTab("masters");
-    else if (activeTab === "masters") setActiveTab("schedule");
+    if (activeTab === "business") setActiveTab("catalog");
+    else if (activeTab === "catalog") setActiveTab("schedule");
   };
 
   const goToPrevTab = () => {
-    if (activeTab === "services") setActiveTab("business");
-    else if (activeTab === "masters") setActiveTab("services");
-    else if (activeTab === "schedule") setActiveTab("masters");
+    if (activeTab === "catalog") setActiveTab("business");
+    else if (activeTab === "schedule") setActiveTab("catalog");
   };
 
   if (showSuccess) {
@@ -340,15 +378,14 @@ export function RegistrationPage() {
 
           <div className="p-8 space-y-6">
             <div className="text-center">
-              <h2 className="text-xl font-semibold text-gray-800 mb-4">Ваша уникальная ссылка для бронирования</h2>
-              <div className="bg-gray-50 border-2 border-[#ff3131] rounded-lg p-6">
-                <p className="text-sm text-gray-600 mb-2">Поделитесь этой ссылкой с клиентами:</p>
-                <div className="flex items-center justify-center gap-2 mb-4">
-                  <span className="text-2xl font-bold text-[#ff3131]">
-                    cita.kz/{bookingSlug || formatPhoneForUrl(businessPhone)}
-                  </span>
-                </div>
+              <div className="flex justify-center mb-6">
+                <QRCodeBlock
+                  url={`https://cita.kz/${bookingSlug || formatPhoneForUrl(businessPhone)}`}
+                  title="Готово!"
+                  description="Скачайте QR-код и начните работу"
+                />
               </div>
+
             </div>
 
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
@@ -420,8 +457,7 @@ export function RegistrationPage() {
         <div className="max-w-6xl mx-auto flex flex-wrap gap-2">
           {[
             { id: "business", label: "О бизнесе", icon: FileText },
-            { id: "services", label: "Услуги", icon: Hand },
-            { id: "masters", label: "Мастера", icon: Users },
+            { id: "catalog", label: "Услуги и Мастера", icon: Menu },
             { id: "schedule", label: "Расписание", icon: Calendar },
           ].map((tab) => (
             <button
@@ -519,139 +555,24 @@ export function RegistrationPage() {
           </div>
         )}
 
-        {/* Services Tab */}
-        {activeTab === "services" && (
-          <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-800">Услуги</h2>
-              <button
-                onClick={addService}
-                className="flex items-center gap-2 px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Добавить</span>
-              </button>
+        {/* Catalog Tab */}
+        {activeTab === "catalog" && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-[#ff3131]">
+              <h3 className="text-lg font-semibold text-gray-800">Настройка услуг и мастеров</h3>
+              <p className="text-gray-600">Добавьте услуги и мастеров, и свяжите их между собой.</p>
             </div>
-            {services.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <Hand className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p>Нет услуг. Нажмите "Добавить" для создания.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {services.map((service) => (
-                  <div key={service.id} className="bg-gray-50 p-4 rounded-lg space-y-3">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input
-                          type="text"
-                          value={service.name}
-                          onChange={(e) => updateService(service.id, "name", e.target.value)}
-                          className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="Название услуги"
-                        />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={service.duration}
-                          onChange={(e) => updateService(service.id, "duration", parseInt(e.target.value.replace(/\D/g, "")) || 0)}
-                          className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="Длительность (мин)"
-                        />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={service.price}
-                          onChange={(e) => updateService(service.id, "price", parseInt(e.target.value.replace(/\D/g, "")) || 0)}
-                          className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="Цена (₸)"
-                        />
-                      </div>
-                      <button
-                        onClick={() => removeService(service.id)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    {masters.length > 0 && (
-                      <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1">Исполнители</label>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={() => toggleExecutor(service.id, "Бәрібір")}
-                            className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes("Бәрібір")
-                              ? "bg-[#ff3131] text-white"
-                              : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                              }`}
-                          >
-                            Любой
-                          </button>
-                          {masters.map((master) => (
-                            <button
-                              key={master.id}
-                              onClick={() => toggleExecutor(service.id, master.name)}
-                              className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes(master.name)
-                                ? "bg-[#ff3131] text-white"
-                                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                                }`}
-                            >
-                              {master.name}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
-        {/* Masters Tab */}
-        {activeTab === "masters" && (
-          <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-800">Мастера</h2>
-              <button
-                onClick={addMaster}
-                className="flex items-center gap-2 px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Добавить</span>
-              </button>
-            </div>
-            {masters.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p>Нет мастеров. Нажмите "Добавить" для создания.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {masters.map((master) => (
-                  <div key={master.id} className="bg-gray-50 p-4 rounded-lg">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <input
-                          type="text"
-                          value={master.name}
-                          onChange={(e) => updateMaster(master.id, "name", e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="Имя мастера"
-                        />
-                      </div>
-                      <button
-                        onClick={() => removeMaster(master.id)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <CatalogTab
+              services={services}
+              masters={masters}
+              onUpdateService={handleUpdateService}
+              onCreateService={handleCreateService}
+              onDeleteService={handleDeleteService}
+              onUpdateMaster={handleUpdateMaster}
+              onCreateMaster={handleCreateMaster}
+              onDeleteMaster={handleDeleteMaster}
+            />
           </div>
         )}
 
