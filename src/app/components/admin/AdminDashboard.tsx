@@ -10,7 +10,8 @@ import {
   Clock,
   Send,
   BarChart2,
-  Users
+  Users,
+  UserCircle
 } from "lucide-react";
 import { MultiViewCalendar } from "@/app/components/MultiViewCalendar";
 import { bookingsAPI, servicesAPI, mastersAPI, rescheduleAPI, Service, Master, Booking, RescheduleProposal } from "@/services/api";
