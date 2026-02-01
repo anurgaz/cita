@@ -36,7 +36,10 @@ export function MasterList({ masters, availableServices, onSave, onDelete }: Mas
         // If master has 'specialties' (strings), try to find matching service names.
         let initialServiceIds: string[] = [];
 
-        if (master.services) {
+        if ((master as any).serviceIds) {
+            // Support for RegistrationPage state
+            initialServiceIds = (master as any).serviceIds;
+        } else if (master.services) {
             initialServiceIds = master.services.map(s => s.id);
         } else if (master.specialties) {
             initialServiceIds = availableServices
@@ -202,8 +205,8 @@ function MasterForm({ data, onChange, availableServices, onToggleService, onSave
                                 key={s.id}
                                 onClick={() => onToggleService(s.id)}
                                 className={`px-3 py-1.5 rounded-lg text-sm border transition-all ${isSelected
-                                        ? 'bg-[#ff3131] text-white border-[#ff3131]'
-                                        : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
+                                    ? 'bg-[#ff3131] text-white border-[#ff3131]'
+                                    : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
                                     }`}
                             >
                                 {s.name}

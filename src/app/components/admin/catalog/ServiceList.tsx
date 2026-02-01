@@ -37,8 +37,9 @@ export function ServiceList({ services, availableMasters, onSave, onDelete }: Se
         setIsCreating(false);
         setFormData({
             ...service,
-            masterIds: service.masters?.map(m => m.id) ||
-                // Fallback for Reg page which might use executors array differently or not at all yet
+            masterIds: (service as any).masterIds || // Support for RegistrationPage state
+                service.masters?.map(m => m.id) ||
+                // Fallback for legacy Reg page
                 (service.executors ? availableMasters.filter(m => service.executors?.includes(m.name)).map(m => m.id) : [])
         });
     };
@@ -221,8 +222,8 @@ function ServiceForm({ data, onChange, availableMasters, onToggleMaster, onSave,
                                 key={m.id}
                                 onClick={() => onToggleMaster(m.id)}
                                 className={`px-3 py-1.5 rounded-lg text-sm border transition-all ${isSelected
-                                        ? 'bg-[#ff3131] text-white border-[#ff3131]'
-                                        : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
+                                    ? 'bg-[#ff3131] text-white border-[#ff3131]'
+                                    : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
                                     }`}
                             >
                                 {m.name}
