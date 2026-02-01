@@ -110,6 +110,34 @@ export function RegistrationPage() {
     }
   };
 
+  // Apply first day settings to all days
+  const applyToAllDays = () => {
+    if (selectedMasterForSchedule) {
+      const current = masterSchedules[selectedMasterForSchedule] || [...workingHours];
+      const source = current[0]; // Monday
+      const updated = current.map(day => ({
+        ...day,
+        enabled: source.enabled,
+        start: source.start,
+        end: source.end,
+        breakStart: source.breakStart,
+        breakEnd: source.breakEnd,
+      }));
+      setMasterSchedules(prev => ({ ...prev, [selectedMasterForSchedule]: updated }));
+    } else {
+      const source = workingHours[0]; // Monday
+      const updated = workingHours.map(day => ({
+        ...day,
+        enabled: source.enabled,
+        start: source.start,
+        end: source.end,
+        breakStart: source.breakStart,
+        breakEnd: source.breakEnd,
+      }));
+      setWorkingHours(updated);
+    }
+  };
+
   // Catalog Handlers (Local State)
   const handleCreateService = (data: any) => {
     const newService: Service = {
@@ -626,6 +654,15 @@ export function RegistrationPage() {
                 ? `Настройка индивидуального расписания для мастера: ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
                 : "Настройка общего расписания заведения. Это расписание будет применяться ко всем мастерам по умолчанию."}
             </div>
+
+            {/* Apply to all days button */}
+            <button
+              onClick={applyToAllDays}
+              className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
+            >
+              <Clock className="w-4 h-4" />
+              Применить понедельник ко всем дням
+            </button>
 
             <div className="space-y-2">
               {(selectedMasterForSchedule ? (masterSchedules[selectedMasterForSchedule] || workingHours) : workingHours).map((wh, index) => (

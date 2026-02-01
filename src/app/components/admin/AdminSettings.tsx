@@ -181,8 +181,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         }
     };
 
-    // Schedule handlers
+    // Schedule handlers - with optimistic update
     const handleUpdateSchedule = async (schedule: Schedule, updates: Partial<Schedule>) => {
+        // Optimistic update
+        setSchedules(prev => prev.map(s => s.id === schedule.id ? { ...s, ...updates } : s));
+
         try {
             await scheduleAPI.update(schedule.id, {
                 dayOfWeek: schedule.dayOfWeek,
@@ -192,9 +195,77 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
                 breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
-            await loadData();
+            // Reload only schedules to confirm
+            const updatedSchedules = await scheduleAPI.getAll();
+            setSchedules(updatedSchedules);
         } catch (err) {
+            // Revert on error
+            const original = await scheduleAPI.getAll();
+            setSchedules(original);
             setError('Ошибка обновления расписания');
+        }
+    };
+
+    // Apply schedule to all days
+    const applyToAllDays = async (sourceSchedule: Schedule) => {
+        const updates = schedules.map(s => ({
+            ...s,
+            startTime: sourceSchedule.startTime,
+            endTime: sourceSchedule.endTime,
+            isActive: sourceSchedule.isActive,
+            breakStartTime: sourceSchedule.breakStartTime,
+            breakEndTime: sourceSchedule.breakEndTime,
+        }));
+        setSchedules(updates);
+
+        try {
+            await Promise.all(updates.map(s =>
+                scheduleAPI.update(s.id, {
+                    dayOfWeek: s.dayOfWeek,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    isActive: s.isActive,
+                    breakStartTime: s.breakStartTime,
+                    breakEndTime: s.breakEndTime,
+                })
+            ));
+        } catch (err) {
+            setError('Ошибка применения ко всем дням');
+            const original = await scheduleAPI.getAll();
+            setSchedules(original);
+        }
+    };
+
+    // Apply master schedule to all days
+    const applyMasterScheduleToAllDays = async (sourceSchedule: Schedule) => {
+        if (!selectedMasterForSchedule) return;
+        const updates = masterSchedules.map(s => ({
+            ...s,
+            startTime: sourceSchedule.startTime,
+            endTime: sourceSchedule.endTime,
+            isActive: sourceSchedule.isActive,
+            breakStartTime: sourceSchedule.breakStartTime,
+            breakEndTime: sourceSchedule.breakEndTime,
+        }));
+        setMasterSchedules(updates);
+
+        try {
+            await Promise.all(updates.map(s =>
+                scheduleAPI.update(s.id, {
+                    dayOfWeek: s.dayOfWeek,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    isActive: s.isActive,
+                    breakStartTime: s.breakStartTime,
+                    breakEndTime: s.breakEndTime,
+                })
+            ));
+        } catch (err) {
+            setError('Ошибка применения ко всем дням');
+            if (selectedMasterForSchedule) {
+                const original = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
+                setMasterSchedules(original);
+            }
         }
     };
 
@@ -370,6 +441,18 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                         <div className="bg-white rounded-xl shadow-lg p-6">
                             <h2 className="text-lg font-semibold mb-4">Общее расписание</h2>
                             <p className="text-sm text-gray-500 mb-4">Это расписание по умолчанию для всех мастеров.</p>
+
+                            {/* Apply to all days button */}
+                            {schedules.length > 0 && schedules[0] && (
+                                <button
+                                    onClick={() => applyToAllDays(schedules.find(s => s.dayOfWeek === 1) || schedules[0])}
+                                    className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
+                                >
+                                    <Clock className="w-4 h-4" />
+                                    Применить понедельник ко всем дням
+                                </button>
+                            )}
+
                             <div className="space-y-3">
                                 {dayOrder
                                     .map(dayNum => schedules.find(s => s.dayOfWeek === dayNum))
@@ -455,20 +538,20 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     Установите отдельное расписание для каждого мастера, если оно отличается от общего.
                                 </p>
 
-                                {/* Master selector */}
-                                <div className="mb-4">
-                                    <select
-                                        value={selectedMasterForSchedule || ''}
-                                        onChange={(e) => loadMasterSchedule(e.target.value || null)}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                    >
-                                        <option value="">Выберите мастера...</option>
-                                        {masters.map(master => (
-                                            <option key={master.id} value={master.id}>
-                                                {master.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                {/* Master tabs instead of dropdown */}
+                                <div className="flex flex-wrap gap-2 mb-4">
+                                    {masters.map(master => (
+                                        <button
+                                            key={master.id}
+                                            onClick={() => loadMasterSchedule(selectedMasterForSchedule === master.id ? null : master.id)}
+                                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${selectedMasterForSchedule === master.id
+                                                    ? 'bg-blue-500 text-white'
+                                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                }`}
+                                        >
+                                            {master.name}
+                                        </button>
+                                    ))}
                                 </div>
 
                                 {/* Master schedule content */}
@@ -490,6 +573,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                             </div>
                                         ) : (
                                             <>
+                                                {/* Apply to all days button for master */}
+                                                {masterSchedules.length > 0 && masterSchedules[0] && (
+                                                    <button
+                                                        onClick={() => applyMasterScheduleToAllDays(masterSchedules.find(s => s.dayOfWeek === 1) || masterSchedules[0])}
+                                                        className="mb-4 px-4 py-2 text-sm bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors flex items-center gap-2"
+                                                    >
+                                                        <Clock className="w-4 h-4" />
+                                                        Применить понедельник ко всем дням
+                                                    </button>
+                                                )}
                                                 <div className="space-y-3 mb-4">
                                                     {dayOrder
                                                         .map(dayNum => masterSchedules.find(s => s.dayOfWeek === dayNum))
