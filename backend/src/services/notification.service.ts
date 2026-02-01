@@ -63,6 +63,8 @@ export function initNotificationListeners() {
                     masterName: data.master.name,
                     date: data.booking.date,
                     time: data.booking.time,
+                    address: data.business.address,
+                    addressDetails: data.business.description || undefined,
                     isDeleted: data.isDeleted,
                 });
             }
@@ -92,6 +94,8 @@ export function initNotificationListeners() {
                     oldTime: data.proposal.oldTime,
                     proposedDate: data.proposal.proposedDate,
                     proposedTime: data.proposal.proposedTime,
+                    address: data.business.address,
+                    addressDetails: data.business.description || undefined,
                 });
             }
 

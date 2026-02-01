@@ -309,6 +309,7 @@ async function handleBookingConfirmReject(callbackQuery: NonNullable<TelegramUpd
                 name: booking.business.name,
                 slug: booking.business.slug,
                 address: booking.business.address,
+                description: booking.business.description || undefined,
                 telegramChatId: booking.business.telegramChatId,
             },
             service: {
@@ -760,6 +761,7 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
                 name: booking.business.name,
                 slug: booking.business.slug,
                 address: booking.business.address,
+                description: booking.business.description || undefined,
                 telegramChatId: booking.business.telegramChatId,
             },
             service: {

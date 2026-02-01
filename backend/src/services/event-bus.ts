@@ -15,6 +15,7 @@ export interface BookingEventData {
         name: string;
         slug: string;
         address: string;
+        description?: string;
         telegramChatId?: string | null;
     };
     service: {
@@ -56,6 +57,7 @@ export interface RescheduleProposalData {
         name: string;
         slug: string;
         address: string;
+        description?: string;
         telegramChatId?: string | null;
     };
     service: {

@@ -35,6 +35,8 @@ export interface BookingStatusData {
     masterName: string;
     date: Date;
     time: string;
+    address?: string;
+    addressDetails?: string;
     isDeleted?: boolean;
 }
 
@@ -140,6 +142,8 @@ export async function sendBookingStatusToClient(
 *Мастер:* ${data.masterName}
 *Дата:* ${formatDate(data.date)}
 *Время:* ${data.time}
+${data.address ? `*Адрес:* ${data.address}` : ''}
+${data.addressDetails ? `*Детали:* ${data.addressDetails}` : ''}
 
 ${footerText}`;
 
@@ -252,6 +256,8 @@ export interface RescheduleProposalNotification {
     oldTime: string;
     proposedDate: Date;
     proposedTime: string;
+    address?: string;
+    addressDetails?: string;
 }
 
 export async function sendRescheduleProposalToClient(

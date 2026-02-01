@@ -134,6 +134,7 @@ router.post('/telegram-action/:id', async (req, res) => {
                 name: updatedBooking.business.name,
                 slug: updatedBooking.business.slug,
                 address: updatedBooking.business.address,
+                description: updatedBooking.business.description || undefined,
                 telegramChatId: updatedBooking.business.telegramChatId,
             },
             service: {
@@ -390,6 +391,7 @@ router.post('/business/:slug', async (req, res) => {
                 name: business.name,
                 slug: business.slug,
                 address: business.address,
+                description: business.description || undefined,
                 telegramChatId: business.telegramChatId,
             },
             service: {
@@ -502,6 +504,7 @@ router.patch('/:id', authenticateToken, async (req: AuthRequest, res) => {
                     name: booking.business.name,
                     slug: booking.business.slug,
                     address: booking.business.address,
+                    description: booking.business.description || undefined,
                     telegramChatId: booking.business.telegramChatId,
                 },
                 service: {
@@ -566,6 +569,7 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res) => {
                 name: existing.business.name,
                 slug: existing.business.slug,
                 address: existing.business.address,
+                description: existing.business.description || undefined,
                 telegramChatId: existing.business.telegramChatId,
             },
             service: {

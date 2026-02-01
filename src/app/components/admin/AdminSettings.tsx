@@ -738,6 +738,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                         value={businessForm.description}
                                         onChange={(e) => setBusinessForm({ ...businessForm, description: e.target.value })}
                                         rows={3}
+                                        placeholder="Тут можете написать точные детали вашего адреса"
                                         className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
                                     />
                                 </div>

@@ -625,7 +625,7 @@ export function RegistrationPage() {
                 value={businessDescription}
                 onChange={(e) => setBusinessDescription(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
-                placeholder="Расскажите о вашем заведении..."
+                placeholder="Тут можете написать точные детали вашего адреса"
               />
             </div>
           </div>
