@@ -8,6 +8,7 @@ import scheduleRoutes from './routes/schedule.routes';
 import businessRoutes from './routes/business.routes';
 import superadminRoutes from './routes/superadmin.routes';
 import rescheduleRoutes from './routes/reschedule.routes';
+import addressRoutes from './routes/address.routes';
 import { initNotificationListeners } from './services/notification.service';
 
 const app = express();
@@ -31,6 +32,7 @@ app.use('/api/schedule', scheduleRoutes);
 app.use('/api/business', businessRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/reschedule', rescheduleRoutes);
+app.use('/api/address', addressRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Build
 import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, Service, Master, Schedule, Business } from '@/services/api';
 import { CatalogTab } from './catalog/CatalogTab';
 import { QRCodeBlock } from '../common/QRCodeBlock';
+import { AddressAutocomplete } from '../common/AddressAutocomplete';
 
 interface AdminSettingsProps {
     onBack: () => void;
@@ -545,8 +546,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                             key={master.id}
                                             onClick={() => loadMasterSchedule(selectedMasterForSchedule === master.id ? null : master.id)}
                                             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${selectedMasterForSchedule === master.id
-                                                    ? 'bg-blue-500 text-white'
-                                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                ? 'bg-blue-500 text-white'
+                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                                                 }`}
                                         >
                                             {master.name}
@@ -707,11 +708,10 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Адрес</label>
-                                    <input
-                                        type="text"
+                                    <AddressAutocomplete
                                         value={businessForm.address}
-                                        onChange={(e) => setBusinessForm({ ...businessForm, address: e.target.value })}
-                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                        onChange={(address) => setBusinessForm({ ...businessForm, address })}
+                                        placeholder="Начните вводить адрес..."
                                     />
                                 </div>
                                 <div>
