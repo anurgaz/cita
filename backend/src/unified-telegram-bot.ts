@@ -335,6 +335,9 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
     const chatId = callbackQuery.message!.chat.id;
     const bookingId = callbackQuery.data!.substring('reschedule_'.length);
 
+    // Immediate answer to stop spinner
+    await answerCallbackQuery(callbackQuery.id, '⏳ Загружаю свободное время...');
+
     try {
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
@@ -342,17 +345,18 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
         });
 
         if (!booking) {
-            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            await sendMessage(chatId, '❌ Запись не найдена');
             return;
         }
 
         if (booking.business.telegramChatId !== String(chatId)) {
+            await sendMessage(chatId, '⛔️ Нет доступа');
             await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
             return;
         }
 
         if (!['pending', 'confirmed'].includes(booking.status)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            await sendMessage(chatId, '⛔️ Нельзя перенести эту запись');
             return;
         }
 
@@ -362,7 +366,7 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
         });
 
         if (existingPending) {
-            await answerCallbackQuery(callbackQuery.id, 'Предложение уже отправлено');
+            await sendMessage(chatId, '⚠️ Предложение уже отправлено');
             return;
         }
 
@@ -453,7 +457,7 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
         }
 
         if (availableHours.length === 0) {
-            await answerCallbackQuery(callbackQuery.id, 'Нет доступного времени для переноса');
+            await sendMessage(chatId, '⚠️ Нет доступного времени для переноса');
             return;
         }
 
@@ -480,12 +484,11 @@ async function handleRescheduleInit(callbackQuery: NonNullable<TelegramUpdate['c
 Выберите новый час:`;
 
         await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, hours);
-        await answerCallbackQuery(callbackQuery.id);
 
         console.log(`[Bot] Reschedule hour selection shown for booking ${bookingId}, ${availableHours.length} available hours`);
     } catch (error) {
         console.error('Error handling reschedule init:', error);
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+        await sendMessage(chatId, '❌ Ошибка обработки');
     }
 }
 
@@ -498,15 +501,20 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
     // Parse: rh_<bookingId>_<hour>
     const parts = data.split('_');
     if (parts.length < 3) {
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
+        // Can't answer gracefully if we haven't answered yet? 
+        // We can just answer and return. Or send message.
+        await answerCallbackQuery(callbackQuery.id, '❌ Ошибка данных');
         return;
     }
     const hourStr = parts[parts.length - 1];
     const bookingId = parts.slice(1, parts.length - 1).join('_');
     const hour = parseInt(hourStr, 10);
 
+    // Immediate answer
+    await answerCallbackQuery(callbackQuery.id, '⏳ Проверяю минуты...');
+
     if (isNaN(hour) || hour < 0 || hour > 23) {
-        await answerCallbackQuery(callbackQuery.id, 'Некорректный час');
+        await sendMessage(chatId, '❌ Некорректный час');
         return;
     }
 
@@ -517,17 +525,17 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
         });
 
         if (!booking) {
-            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            await sendMessage(chatId, '❌ Запись не найдена');
             return;
         }
 
         if (booking.business.telegramChatId !== String(chatId)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            await sendMessage(chatId, '⛔️ Нет доступа');
             return;
         }
 
         if (!['pending', 'confirmed'].includes(booking.status)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            await sendMessage(chatId, '⛔️ Нельзя перенести эту запись');
             return;
         }
 
@@ -609,7 +617,7 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
         }
 
         if (availableMinutes.length === 0) {
-            await answerCallbackQuery(callbackQuery.id, 'Нет доступных минут в этом часе');
+            await sendMessage(chatId, '⚠️ Нет доступных минут в этом часе');
             return;
         }
 
@@ -634,12 +642,11 @@ async function handleRescheduleHourSelect(callbackQuery: NonNullable<TelegramUpd
 Выберите минуты для ${hour}:00:`;
 
         await editTelegramMessageWithKeyboard(String(chatId), callbackQuery.message!.message_id, text, keyboard);
-        await answerCallbackQuery(callbackQuery.id);
 
         console.log(`[Bot] Minute selection shown for booking ${bookingId}, hour ${hour}, ${availableMinutes.length} options`);
     } catch (error) {
         console.error('Error handling hour select:', error);
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+        await sendMessage(chatId, '❌ Ошибка обработки');
     }
 }
 
@@ -651,7 +658,7 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
     // Parse: rm_<bookingId>_<hour>_<minute>
     const parts = data.split('_');
     if (parts.length < 4) {
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка данных');
+        await answerCallbackQuery(callbackQuery.id, '❌ Ошибка данных');
         return;
     }
     const minuteStr = parts[parts.length - 1];
@@ -660,8 +667,11 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
     const hour = parseInt(hourStr, 10);
     const minute = parseInt(minuteStr, 10);
 
+    // Immediate answer
+    await answerCallbackQuery(callbackQuery.id, '⏳ Обрабатываю...');
+
     if (isNaN(hour) || isNaN(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-        await answerCallbackQuery(callbackQuery.id, 'Некорректное время');
+        await sendMessage(chatId, '❌ Некорректное время');
         return;
     }
 
@@ -674,17 +684,17 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
         });
 
         if (!booking) {
-            await answerCallbackQuery(callbackQuery.id, 'Запись не найдена');
+            await sendMessage(chatId, '❌ Запись не найдена');
             return;
         }
 
         if (booking.business.telegramChatId !== String(chatId)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нет доступа');
+            await sendMessage(chatId, '⛔️ Нет доступа');
             return;
         }
 
         if (!['pending', 'confirmed'].includes(booking.status)) {
-            await answerCallbackQuery(callbackQuery.id, 'Нельзя перенести эту запись');
+            await sendMessage(chatId, '⛔️ Нельзя перенести эту запись');
             return;
         }
 
@@ -724,7 +734,7 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
 Ожидаем ответ клиента.`;
 
         await editMessage(chatId, callbackQuery.message!.message_id, confirmText);
-        await answerCallbackQuery(callbackQuery.id, 'Предложение отправлено');
+        // await answerCallbackQuery(callbackQuery.id, 'Предложение отправлено'); // Moved to start
 
         // Emit event → notification service sends to client
         eventBus.emitRescheduleProposed({
@@ -763,11 +773,11 @@ async function handleRescheduleMinuteSelect(callbackQuery: NonNullable<TelegramU
         console.log(`[Bot] Reschedule proposal ${proposal.id} created for booking ${bookingId}, time: ${proposedTime}`);
     } catch (error: any) {
         if (error.message === 'PROPOSAL_EXISTS') {
-            await answerCallbackQuery(callbackQuery.id, 'Предложение уже отправлено');
+            await sendMessage(chatId, '⚠️ Предложение уже отправлено');
             return;
         }
         console.error('Error creating reschedule proposal:', error);
-        await answerCallbackQuery(callbackQuery.id, 'Ошибка обработки');
+        await sendMessage(chatId, '❌ Ошибка обработки');
     }
 }
 
