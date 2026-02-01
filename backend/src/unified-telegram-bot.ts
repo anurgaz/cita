@@ -109,11 +109,11 @@ async function handleClientDeepLink(chatId: number, bookingId: string): Promise<
 
         await sendMessage(chatId, `*Вы подписались на уведомления!*
 
-*Салон:* ${result.bookingDetails.businessName}
-*Услуга:* ${result.bookingDetails.serviceName}
-*Мастер:* ${result.bookingDetails.masterName}
-*Дата:* ${formatDate(result.bookingDetails.date)}
-*Время:* ${result.bookingDetails.time}
+🏢 *Поставщик:* ${result.bookingDetails.businessName}
+🖐️ *Услуга:* ${result.bookingDetails.serviceName}
+👤 *Мастер:* ${result.bookingDetails.masterName}
+📅 *Дата:* ${formatDate(result.bookingDetails.date)}
+⏰ *Время:* ${result.bookingDetails.time}
 
 *Номер:* ${formatPhoneDisplay(result.phone)}
 
@@ -853,7 +853,7 @@ async function handleRescheduleAccept(callbackQuery: NonNullable<TelegramUpdate[
         const detailsPart = booking.business.description ? `\n📝 *Детали:* ${booking.business.description}` : '';
 
         await editMessage(chatId, callbackQuery.message!.message_id,
-            `✅ *Перенос подтверждён!*\n\n🏢 *Салон:* ${booking.business.name}\n💅 *Услуга:* ${booking.service.name}\n📅 *Новое время:* ${formatDate(proposal.proposedDate)}, ${proposal.proposedTime}${addressPart}${detailsPart}\n\nЖдем вас!`);
+            `✅ *Перенос подтверждён!*\n\n🖐️ *Услуга:* ${booking.service.name}\n🏢 *Поставщик:* ${booking.business.name}\n📅 *Новое время:* ${formatDate(proposal.proposedDate)}, ${proposal.proposedTime}${addressPart}${detailsPart}\n\nЖдем вас!`);
         await answerCallbackQuery(callbackQuery.id, 'Перенос подтверждён');
 
         // Emit event → notify provider
@@ -955,7 +955,7 @@ async function handleRescheduleDecline(callbackQuery: NonNullable<TelegramUpdate
         const booking = proposal.appointment;
 
         await editMessage(chatId, callbackQuery.message!.message_id,
-            `\u274c *Перенос отклонён*\n\n*Салон:* ${booking.business.name}\n*Услуга:* ${booking.service.name}\n*Ваше время:* ${formatDate(proposal.oldDate)}, ${proposal.oldTime}\n\nЗапись остаётся без изменений.`);
+            `❌ *Перенос отклонён*\n\n🏢 *Поставщик:* ${booking.business.name}\n🖐️ *Услуга:* ${booking.service.name}\n📅 *Ваше время:* ${formatDate(proposal.oldDate)}, ${proposal.oldTime}\n\nЗапись остаётся без изменений.`);
         await answerCallbackQuery(callbackQuery.id, 'Перенос отклонён');
 
         // Emit event → notify provider

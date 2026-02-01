@@ -137,13 +137,13 @@ export async function sendBookingStatusToClient(
 
     const message = `${emoji} *Ваша запись ${statusText}!*
 
-*Салон:* ${data.businessName}
-*Услуга:* ${data.serviceName}
-*Мастер:* ${data.masterName}
-*Дата:* ${formatDate(data.date)}
-*Время:* ${data.time}
-${data.address ? `*Адрес:* ${data.address}` : ''}
-${data.addressDetails ? `*Детали:* ${data.addressDetails}` : ''}
+🏢 *Поставщик:* ${data.businessName}
+🖐️ *Услуга:* ${data.serviceName}
+👤 *Мастер:* ${data.masterName}
+📅 *Дата:* ${formatDate(data.date)}
+⏰ *Время:* ${data.time}
+${data.address ? `📍 *Адрес:* ${data.address}` : ''}
+${data.addressDetails ? `📝 *Детали:* ${data.addressDetails}` : ''}
 
 ${footerText}`;
 
@@ -266,9 +266,9 @@ export async function sendRescheduleProposalToClient(
 ): Promise<boolean> {
     const message = `\ud83d\udd04 *\u041f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u043e \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0435 \u0437\u0430\u043f\u0438\u0441\u0438*
 
-*\u0421\u0430\u043b\u043e\u043d:* ${data.businessName}
-*\u0423\u0441\u043b\u0443\u0433\u0430:* ${data.serviceName}
-*\u041c\u0430\u0441\u0442\u0435\u0440:* ${data.masterName}
+🏢 *Поставщик:* ${data.businessName}
+🖐️ *Услуга:* ${data.serviceName}
+👤 *Мастер:* ${data.masterName}
 
 *\u0422\u0435\u043a\u0443\u0449\u0435\u0435 \u0432\u0440\u0435\u043c\u044f:* ${formatDate(data.oldDate)}, ${data.oldTime}
 *\u041d\u043e\u0432\u043e\u0435 \u0432\u0440\u0435\u043c\u044f:* ${formatDate(data.proposedDate)}, ${data.proposedTime}

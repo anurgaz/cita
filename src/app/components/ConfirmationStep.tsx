@@ -276,23 +276,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
         {isConfirmed && (
           <div className="mt-6 space-y-4">
             <div className="flex flex-wrap gap-3 justify-center">
-              <button
-                onClick={() => {
-                  const message = encodeURIComponent(
-                    `Напоминание о записи\n\n` +
-                    `Услуга: ${displayServiceName}\n` +
-                    `Мастер: ${displayMasterName}\n` +
-                    `Дата: ${formatDate(displayDate)}\n` +
-                    `Время: ${displayTime}\n` +
-                    `Стоимость: ${masterData.service.price} тг`
-                  );
-                  window.open(`https://t.me/share/url?url=${encodeURIComponent('https://cita.kz')}&text=${message}`, '_blank');
-                }}
-                className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-[#0088cc] text-[#0088cc] rounded-lg hover:bg-[#0088cc] hover:text-white transition-colors text-sm"
-              >
-                <img src={telegramLogo} alt="Telegram" className="w-4 h-4" />
-                Поделиться в Telegram
-              </button>
+
               <button
                 onClick={() => {
                   const [hours, minutes] = displayTime.split(':').map(Number);
