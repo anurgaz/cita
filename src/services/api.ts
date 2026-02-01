@@ -92,6 +92,7 @@ export interface RegisterData {
     businessName: string;
     services?: ServiceInput[];
     masters?: MasterInput[];
+    recaptchaToken?: string;
 }
 
 export interface LoginResponse {

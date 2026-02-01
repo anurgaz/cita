@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { authAPI } from "@/services/api";
+import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 
 interface Service {
@@ -39,6 +40,7 @@ interface WorkingHours {
 }
 
 export function RegistrationPage() {
+  const { executeRecaptcha } = useGoogleReCaptcha();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<
     "business" | "services" | "masters" | "schedule"
@@ -198,6 +200,12 @@ export function RegistrationPage() {
           specialties: m.specialties || [],
         }));
 
+      // Execute reCAPTCHA v3 verification
+      let recaptchaToken: string | undefined;
+      if (executeRecaptcha) {
+        recaptchaToken = await executeRecaptcha('register');
+      }
+
       const response = await authAPI.register({
         email: businessEmail,
         password,
@@ -206,6 +214,7 @@ export function RegistrationPage() {
         businessName,
         services: servicesData,
         masters: mastersData,
+        recaptchaToken,
       });
 
       let slug = response.bookingUrl || formatPhoneForUrl(businessPhone);
@@ -339,8 +348,8 @@ export function RegistrationPage() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm flex items-center gap-2 ${activeTab === tab.id
-                  ? "bg-[#ff3131] text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-[#ff3131] text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
             >
               <tab.icon className="w-4 h-4" />
@@ -492,8 +501,8 @@ export function RegistrationPage() {
                           <button
                             onClick={() => toggleExecutor(service.id, "Бәрібір")}
                             className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes("Бәрібір")
-                                ? "bg-[#ff3131] text-white"
-                                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                              ? "bg-[#ff3131] text-white"
+                              : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                               }`}
                           >
                             Любой
@@ -503,8 +512,8 @@ export function RegistrationPage() {
                               key={master.id}
                               onClick={() => toggleExecutor(service.id, master.name)}
                               className={`px-3 py-1 rounded-lg text-sm transition-colors ${service.executors.includes(master.name)
-                                  ? "bg-[#ff3131] text-white"
-                                  : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                                ? "bg-[#ff3131] text-white"
+                                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                                 }`}
                             >
                               {master.name}

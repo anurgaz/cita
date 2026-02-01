@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { LoginPage } from '@/app/components/admin/LoginPage';
 import { AdminDashboard } from '@/app/components/admin/AdminDashboard';
-import { ProviderSetup } from '@/app/components/ProviderSetup';
+
 import { AdminSettings } from '@/app/components/admin/AdminSettings';
 import { AppFooter } from '@/app/components/AppFooter';
 import { authAPI } from '@/services/api';
@@ -54,9 +54,7 @@ export function AdminPage() {
         navigate('/', { replace: true });
     };
 
-    if (currentView === 'setup') {
-        return <ProviderSetup onClose={() => setCurrentView('login')} />;
-    }
+
 
     if (currentView === 'settings' && isAuthenticated) {
         return <AdminSettings onBack={() => setCurrentView('dashboard')} onLogout={handleLogout} />;
@@ -72,7 +70,7 @@ export function AdminPage() {
             <LoginPage onLogin={handleLogin} />
             <div className="fixed bottom-4 right-4">
                 <button
-                    onClick={() => setCurrentView('setup')}
+                    onClick={() => navigate('/register')}
                     className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition"
                 >
                     Регистрация нового партнера

@@ -14,6 +14,15 @@ function BookingPageWithRecaptcha() {
   );
 }
 
+
+function RegistrationPageWithRecaptcha() {
+  return (
+    <GoogleReCaptchaProvider reCaptchaKey={import.meta.env.VITE_RECAPTCHA_SITE_KEY || ''}>
+      <RegistrationPage />
+    </GoogleReCaptchaProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -25,7 +34,7 @@ export default function App() {
         <Route path="/hey" element={<LandingPage />} />
 
         {/* Registration page (full page) */}
-        <Route path="/register" element={<RegistrationPage />} />
+        <Route path="/register" element={<RegistrationPageWithRecaptcha />} />
 
         {/* Super Admin панель */}
         <Route path="/superadmin" element={<SuperAdminPage />} />
