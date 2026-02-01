@@ -48,13 +48,16 @@ export function QRCodeBlock({ url, title = "QR-код для записи", desc
     return (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <div className="flex flex-col md:flex-row gap-8 items-center">
-                <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm" ref={qrRef}>
+                <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center" ref={qrRef}>
                     <QRCodeCanvas
                         value={url}
                         size={200}
                         level={"H"}
                         includeMargin={true}
                     />
+                    <p className="mt-2 text-sm font-medium text-gray-800 font-['Geist',sans-serif]">
+                        Записаться через cita
+                    </p>
                 </div>
 
                 <div className="flex-1 space-y-4 text-center md:text-left">

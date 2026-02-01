@@ -20,6 +20,7 @@ import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { CatalogTab } from "../components/admin/catalog/CatalogTab";
 import { QRCodeBlock } from "../components/common/QRCodeBlock";
+import { formatPhoneInput, isValidPhone } from "@/utils/phone";
 
 interface Service {
   id: string;
@@ -366,11 +367,7 @@ export function RegistrationPage() {
         <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
           <div className="bg-gradient-to-r from-green-500 to-green-600 text-white px-8 py-12 text-center">
             <div className="flex justify-center mb-4">
-              <div className="w-20 h-20 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
-                <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
+              <span className="text-7xl">🏁</span>
             </div>
             <h1 className="text-3xl font-bold mb-2">Регистрация успешно завершена!</h1>
             <p className="text-green-100">Ваша конфигурация сохранена</p>
@@ -382,7 +379,7 @@ export function RegistrationPage() {
                 <QRCodeBlock
                   url={`https://cita.kz/${bookingSlug || formatPhoneForUrl(businessPhone)}`}
                   title="Готово!"
-                  description="Скачайте QR-код и начните работу"
+                  description="Скачайте QR-код и наклейте куда нибудь"
                 />
               </div>
 
@@ -487,20 +484,36 @@ export function RegistrationPage() {
                 <input
                   type="text"
                   value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="Название"
+                  onChange={(e) => setBusinessName(e.target.value.slice(0, 20))}
+                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessName.length > 0 && (businessName.length < 3 || businessName.length > 20)
+                    ? 'border-red-400 bg-red-50'
+                    : 'border-gray-300'
+                    }`}
+                  placeholder="Название (3-20 символов)"
+                  maxLength={20}
                 />
+                {businessName.length > 0 && businessName.length < 3 && (
+                  <p className="text-red-500 text-xs mt-1">Минимум 3 символа</p>
+                )}
+                {businessName.length > 0 && (
+                  <p className="text-gray-400 text-xs mt-1">{businessName.length}/20 символов</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Телефон *</label>
                 <input
                   type="tel"
                   value={businessPhone}
-                  onChange={(e) => setBusinessPhone(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="+7 (___) ___-__-__"
+                  onChange={(e) => setBusinessPhone(formatPhoneInput(e.target.value))}
+                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessPhone.length > 0 && !isValidPhone(businessPhone)
+                    ? 'border-red-400 bg-red-50'
+                    : 'border-gray-300'
+                    }`}
+                  placeholder="+7 701 722 18 93"
                 />
+                {businessPhone.length > 0 && !isValidPhone(businessPhone) && (
+                  <p className="text-red-500 text-xs mt-1">Введите корректный номер телефона</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
@@ -691,8 +704,8 @@ export function RegistrationPage() {
           {activeTab === "schedule" ? (
             <button
               onClick={handleSave}
-              disabled={isLoading}
-              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 font-medium"
+              disabled={isLoading || businessName.length < 3 || !isValidPhone(businessPhone)}
+              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             >
               {isLoading ? (
                 <>
@@ -709,7 +722,8 @@ export function RegistrationPage() {
           ) : (
             <button
               onClick={goToNextTab}
-              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors font-medium"
+              disabled={activeTab === "business" && (businessName.length < 3 || !isValidPhone(businessPhone))}
+              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             >
               <span>Далее</span>
               <ArrowRight className="w-4 h-4" />

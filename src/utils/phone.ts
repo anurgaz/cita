@@ -66,3 +66,20 @@ export function formatPhoneInput(phone: string): string {
     if (digits.length <= 9) return `+${digits[0]} ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
     return `+${digits[0]} ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7, 9)} ${digits.slice(9)}`;
 }
+
+/**
+ * Проверяет валидность телефонного номера
+ * Возвращает true если номер содержит 11 цифр и начинается с 7
+ */
+export function isValidPhone(phone: string): boolean {
+    const digits = phone.replace(/\D/g, '');
+    // Нормализуем 8 -> 7
+    let normalized = digits;
+    if (digits.length === 11 && digits.startsWith('8')) {
+        normalized = '7' + digits.slice(1);
+    }
+    if (digits.length === 10) {
+        normalized = '7' + digits;
+    }
+    return normalized.length === 11 && normalized.startsWith('7');
+}
