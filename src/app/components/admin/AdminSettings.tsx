@@ -198,9 +198,9 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
                 breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
-            // Reload only schedules to confirm
-            const updatedSchedules = await scheduleAPI.getAll();
-            setSchedules(updatedSchedules);
+            // NO REFETCH - rely on optimistic update to prevent UI flashing
+            // const updatedSchedules = await scheduleAPI.getAll();
+            // setSchedules(updatedSchedules);
         } catch (err) {
             // Revert on error
             const original = await scheduleAPI.getAll();
@@ -335,11 +335,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
                 breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
-            // Reload master schedule to confirm
-            if (selectedMasterForSchedule) {
-                const updatedSchedule = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
-                setMasterSchedules(updatedSchedule);
-            }
+            // NO REFETCH - rely on optimistic update
+            // if (selectedMasterForSchedule) {
+            //     const updatedSchedule = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
+            //     setMasterSchedules(updatedSchedule);
+            // }
         } catch (err) {
             // Revert optimistic update on error (by reloading original)
             console.error('Update master schedule error:', err);
@@ -496,7 +496,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                 <div className="pl-36">
                                                     {!schedule.breakStartTime ? (
                                                         <button
-                                                            onClick={() => handleUpdateSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' })}
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                handleUpdateSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' });
+                                                            }}
                                                             className="text-sm text-gray-500 hover:text-[#ff3131] flex items-center gap-1 transition-colors"
                                                         >
                                                             <Plus className="w-3 h-3" /> Добавить перерыв
@@ -518,7 +522,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                                 className="px-2 py-1 border rounded text-sm w-24"
                                                             />
                                                             <button
-                                                                onClick={() => handleUpdateSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined })}
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.preventDefault();
+                                                                    handleUpdateSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined });
+                                                                }}
                                                                 className="ml-2 text-gray-400 hover:text-red-500"
                                                                 title="Удалить перерыв"
                                                             >
@@ -626,7 +634,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                                     <div className="pl-36">
                                                                         {!schedule.breakStartTime ? (
                                                                             <button
-                                                                                onClick={() => handleUpdateMasterSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' })}
+                                                                                type="button"
+                                                                                onClick={(e) => {
+                                                                                    e.preventDefault();
+                                                                                    handleUpdateMasterSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' });
+                                                                                }}
                                                                                 className="text-sm text-blue-500 hover:text-blue-700 flex items-center gap-1 transition-colors"
                                                                             >
                                                                                 <Plus className="w-3 h-3" /> Добавить перерыв
@@ -648,7 +660,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                                                     className="px-2 py-1 border rounded text-sm w-24"
                                                                                 />
                                                                                 <button
-                                                                                    onClick={() => handleUpdateMasterSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined })}
+                                                                                    type="button"
+                                                                                    onClick={(e) => {
+                                                                                        e.preventDefault();
+                                                                                        handleUpdateMasterSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined });
+                                                                                    }}
                                                                                     className="ml-2 text-blue-400 hover:text-red-500"
                                                                                     title="Удалить перерыв"
                                                                                 >
