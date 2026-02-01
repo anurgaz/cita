@@ -280,7 +280,41 @@ export function AdminDashboard({
                 </button>
               </div>
             </div>
-            <div className="flex-1 p-4">
+            <div className="flex-1 p-4 space-y-1">
+              {/* Tab Navigation */}
+              <button
+                onClick={() => {
+                  setActiveTab('calendar');
+                  setShowSidebar(false);
+                }}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'calendar' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
+              >
+                <Calendar className="w-5 h-5" />
+                <span className="font-medium">Календарь</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('analytics');
+                  setShowSidebar(false);
+                }}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'analytics' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
+              >
+                <BarChart2 className="w-5 h-5" />
+                <span className="font-medium">Аналитика</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('clients');
+                  setShowSidebar(false);
+                }}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'clients' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
+              >
+                <Users className="w-5 h-5" />
+                <span className="font-medium">Клиенты</span>
+              </button>
+
+              <div className="border-t border-gray-100 my-3"></div>
+
               <button
                 onClick={() => {
                   setShowSidebar(false);
@@ -288,34 +322,18 @@ export function AdminDashboard({
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"
               >
-                <Settings className="w-5 h-5 text-[#ff3131]" />
-                <span className="font-medium">
-                  Настройка конфигурации
-                </span>
+                <Settings className="w-5 h-5 text-gray-500" />
+                <span className="font-medium">Настройки</span>
               </button>
               <a
                 href={`https://t.me/citakz_bot?start=provider_${businessId || ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left mt-2"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"
               >
                 <Send className="w-5 h-5 text-[#0088cc]" />
-                <span className="font-medium">
-                  Уведомления в Telegram
-                </span>
+                <span className="font-medium">Telegram бот</span>
               </a>
-              <button
-                onClick={() => {
-                  setShowSidebar(false);
-                  setShowClientsModal(true);
-                }}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left mt-2"
-              >
-                <UserCircle className="w-5 h-5 text-green-600" />
-                <span className="font-medium">
-                  Список клиентов
-                </span>
-              </button>
             </div>
             <div className="p-4 border-t border-gray-200 text-xs text-gray-500">
               Cita! v1.5.2
@@ -325,158 +343,173 @@ export function AdminDashboard({
       )}
 
       <div className="max-w-7xl mx-auto p-6">
-        {/* BI Dashboard - Only 2 widgets */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          {/* Total Bookings Today */}
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-red-50 rounded-lg flex items-center justify-center">
-                <Calendar className="w-6 h-6 text-[#ff3131]" />
-              </div>
-              <span className="text-2xl font-bold text-gray-800 text-[16px]">
-                {bookings.filter(b => b.date.toDateString() === currentDate.toDateString()).length}
-              </span>
-            </div>
-            <h3 className="text-sm font-medium text-gray-600">
-              Записи на {currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-            </h3>
-          </div>
-
-          {/* Total Revenue Today */}
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <DollarSign className="w-6 h-6 text-green-600" />
-              </div>
-              <span className="text-2xl font-bold text-gray-800 text-[16px]">
-                {bookings
-                  .filter(b => b.date.toDateString() === currentDate.toDateString())
-                  .reduce((sum, b) => sum + b.price, 0)
-                  .toLocaleString()}{" "}
-                ₸
-              </span>
-            </div>
-            <h3 className="text-sm font-medium text-gray-600">
-              Доход за день
-            </h3>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Calendar and Search */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Search Bar */}
-            <div className="bg-white rounded-xl shadow-lg p-4">
-              <input
-                type="text"
-                placeholder="Поиск по имени клиента..."
-                className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-              />
-            </div>
-
-            {/* Calendar Card */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-gray-800">Календарь записей</h3>
-              </div>
-              <MultiViewCalendar
-                selectedDate={currentDate}
-                onDateSelect={setCurrentDate}
-                viewMode="month"
-                bookings={bookings.map(b => ({
-                  ...b,
-                  date: b.date
-                }))}
-              />
-            </div>
-          </div>
-
-          {/* Right Column - Schedule Timeline */}
-          <div className="lg:col-span-7">
-            <div className="bg-white rounded-xl shadow-lg flex flex-col h-[calc(100vh-280px)] min-h-[600px]">
-              <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl">
-                <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-[#ff3131]" />
-                  Расписание
-                </h2>
-                <button
-                  onClick={handleAddBooking}
-                  className="p-2 hover:bg-white rounded-lg transition-colors text-[#ff3131]"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
+        {/* CALENDAR TAB */}
+        {activeTab === 'calendar' && (
+          <>
+            {/* BI Dashboard - Only 2 widgets */}
+            <div className="grid grid-cols-2 gap-4 mb-6">
+              {/* Total Bookings Today */}
+              <div className="bg-white rounded-xl shadow-lg p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-red-50 rounded-lg flex items-center justify-center">
+                    <Calendar className="w-6 h-6 text-[#ff3131]" />
+                  </div>
+                  <span className="text-2xl font-bold text-gray-800 text-[16px]">
+                    {bookings.filter(b => b.date.toDateString() === currentDate.toDateString()).length}
+                  </span>
+                </div>
+                <h3 className="text-sm font-medium text-gray-600">
+                  Записи на {currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
+                </h3>
               </div>
 
-              <div
-                className="flex-1 overflow-y-auto custom-scrollbar relative bg-white select-none"
-                ref={scrollRef}
-                onClick={handleTimelineClick}
-              >
-                {/* Hour Grid Lines */}
-                {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
-                  const hour = START_HOUR + i;
-                  return (
-                    <div key={hour}
-                      className="absolute w-full border-t border-gray-100 flex items-center"
-                      style={{ top: i * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+              {/* Total Revenue Today */}
+              <div className="bg-white rounded-xl shadow-lg p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                    <DollarSign className="w-6 h-6 text-green-600" />
+                  </div>
+                  <span className="text-2xl font-bold text-gray-800 text-[16px]">
+                    {bookings
+                      .filter(b => b.date.toDateString() === currentDate.toDateString())
+                      .reduce((sum, b) => sum + b.price, 0)
+                      .toLocaleString()}{" "}
+                    ₸
+                  </span>
+                </div>
+                <h3 className="text-sm font-medium text-gray-600">
+                  Доход за день
+                </h3>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Column: Calendar and Search */}
+              <div className="lg:col-span-5 space-y-6">
+                {/* Search Bar */}
+                <div className="bg-white rounded-xl shadow-lg p-4">
+                  <input
+                    type="text"
+                    placeholder="Поиск по имени клиента..."
+                    className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                  />
+                </div>
+
+                {/* Calendar Card */}
+                <div className="bg-white rounded-xl shadow-lg p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-bold text-gray-800">Календарь записей</h3>
+                  </div>
+                  <MultiViewCalendar
+                    selectedDate={currentDate}
+                    onDateSelect={setCurrentDate}
+                    viewMode="month"
+                    bookings={bookings.map(b => ({
+                      ...b,
+                      date: b.date
+                    }))}
+                  />
+                </div>
+              </div>
+
+              {/* Right Column - Schedule Timeline */}
+              <div className="lg:col-span-7">
+                <div className="bg-white rounded-xl shadow-lg flex flex-col h-[calc(100vh-280px)] min-h-[600px]">
+                  <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl">
+                    <h2 className="font-semibold text-gray-800 flex items-center gap-2">
+                      <Clock className="w-5 h-5 text-[#ff3131]" />
+                      Расписание
+                    </h2>
+                    <button
+                      onClick={handleAddBooking}
+                      className="p-2 hover:bg-white rounded-lg transition-colors text-[#ff3131]"
                     >
-                      <span className="absolute -top-3 left-4 bg-white px-1 text-xs text-gray-400 font-medium z-10">
-                        {hour}:00
-                      </span>
-                    </div>
-                  );
-                })}
+                      <Plus className="w-5 h-5" />
+                    </button>
+                  </div>
 
-                {/* Bookings */}
-                {bookings
-                  .filter(b => b.date.toDateString() === currentDate.toDateString())
-                  .map(booking => {
-                    const top = timeToOffset(booking.time);
-                    const height = booking.duration * PIXELS_PER_MINUTE;
+                  <div
+                    className="flex-1 overflow-y-auto custom-scrollbar relative bg-white select-none"
+                    ref={scrollRef}
+                    onClick={handleTimelineClick}
+                  >
+                    {/* Hour Grid Lines */}
+                    {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
+                      const hour = START_HOUR + i;
+                      return (
+                        <div key={hour}
+                          className="absolute w-full border-t border-gray-100 flex items-center"
+                          style={{ top: i * HOUR_HEIGHT, height: HOUR_HEIGHT }}
+                        >
+                          <span className="absolute -top-3 left-4 bg-white px-1 text-xs text-gray-400 font-medium z-10">
+                            {hour}:00
+                          </span>
+                        </div>
+                      );
+                    })}
 
-                    return (
-                      <div
-                        key={booking.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditBooking(booking);
-                        }}
-                        className="absolute left-16 right-4 rounded-lg bg-red-50 border-l-4 border-[#ff3131] hover:bg-red-100 transition-all cursor-pointer overflow-hidden shadow-sm hover:shadow-md group"
-                        style={{ top: top + 1, height: Math.max(height - 2, 24) }}
-                      >
-                        <div className="p-2 text-xs leading-tight">
-                          <div className="font-bold text-gray-800 flex justify-between">
-                            <span>{booking.time} - {booking.clientName}</span>
-                            <div className="flex gap-1 opacity-0 group-hover:opacity-100">
-                              <Edit2 className="w-3 h-3 text-gray-500 hover:text-blue-500" />
+                    {/* Bookings */}
+                    {bookings
+                      .filter(b => b.date.toDateString() === currentDate.toDateString())
+                      .map(booking => {
+                        const top = timeToOffset(booking.time);
+                        const height = booking.duration * PIXELS_PER_MINUTE;
+
+                        return (
+                          <div
+                            key={booking.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditBooking(booking);
+                            }}
+                            className="absolute left-16 right-4 rounded-lg bg-red-50 border-l-4 border-[#ff3131] hover:bg-red-100 transition-all cursor-pointer overflow-hidden shadow-sm hover:shadow-md group"
+                            style={{ top: top + 1, height: Math.max(height - 2, 24) }}
+                          >
+                            <div className="p-2 text-xs leading-tight">
+                              <div className="font-bold text-gray-800 flex justify-between">
+                                <span>{booking.time} - {booking.clientName}</span>
+                                <div className="flex gap-1 opacity-0 group-hover:opacity-100">
+                                  <Edit2 className="w-3 h-3 text-gray-500 hover:text-blue-500" />
+                                </div>
+                              </div>
+                              {height > 30 && (
+                                <div className="text-gray-600 mt-1 truncate">
+                                  {booking.serviceName}
+                                </div>
+                              )}
+                              {height > 50 && (
+                                <div className="text-gray-500 mt-0.5 flex gap-2">
+                                  <span>{booking.masterName}</span>
+                                  <span>{booking.price} ₸</span>
+                                </div>
+                              )}
                             </div>
                           </div>
-                          {height > 30 && (
-                            <div className="text-gray-600 mt-1 truncate">
-                              {booking.serviceName}
-                            </div>
-                          )}
-                          {height > 50 && (
-                            <div className="text-gray-500 mt-0.5 flex gap-2">
-                              <span>{booking.masterName}</span>
-                              <span>{booking.price} ₸</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                        );
+                      })}
 
-                {/* Empty state */}
-                {bookings.filter(b => b.date.toDateString() === currentDate.toDateString()).length === 0 && (
-                  <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-                    Нет записей на этот день
+                    {/* Empty state */}
+                    {bookings.filter(b => b.date.toDateString() === currentDate.toDateString()).length === 0 && (
+                      <div className="absolute inset-0 flex items-center justify-center text-gray-400">
+                        Нет записей на этот день
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
+
+        {/* ANALYTICS TAB */}
+        {activeTab === 'analytics' && (
+          <AnalyticsTab bookings={bookings} services={services} masters={masters} />
+        )}
+
+        {/* CLIENTS TAB */}
+        {activeTab === 'clients' && (
+          <ClientsTab bookings={bookings} />
+        )}
       </div>
 
       {/* Booking Modal */}
@@ -713,100 +746,6 @@ export function AdminDashboard({
                   </button>
                 </>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Clients Modal */}
-      {showClientsModal && (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-            <div className="bg-[#ff3131] text-white p-6 rounded-t-xl">
-              <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-semibold">
-                  Список клиентов
-                </h2>
-                <button
-                  onClick={() => setShowClientsModal(false)}
-                  className="p-2 hover:bg-[#cc2727] rounded-lg transition-colors"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6">
-              {clientStats.length === 0 ? (
-                <div className="text-center text-gray-500 py-8">
-                  Пока нет клиентов
-                </div>
-              ) : (
-                <div className="grid gap-4">
-                  {clientStats.map((client, index) => (
-                    <div
-                      key={index}
-                      className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors border border-gray-200"
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-[#ff3131] rounded-full flex items-center justify-center text-white font-semibold text-lg">
-                            {client.name.charAt(0)}
-                          </div>
-                          <div>
-                            <h3 className="font-semibold text-lg">
-                              {client.name}
-                            </h3>
-                            <p className="text-sm text-gray-600">
-                              {client.phone}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-center">
-                            <div className="text-2xl font-bold text-[#ff3131]">
-                              {client.visits}
-                            </div>
-                            <div className="text-xs text-gray-600">
-                              Визитов
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <span className="text-gray-600">
-                            Последний визит:
-                          </span>
-                          <span className="ml-2 font-medium">
-                            {client.lastVisit}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-gray-600">
-                            Общая сумма:
-                          </span>
-                          <span className="ml-2 font-medium text-green-600">
-                            {client.totalSpent.toLocaleString()} ₸
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="p-4 border-t border-gray-200 flex justify-between items-center">
-              <p className="text-sm text-gray-600">
-                Всего клиентов: {clientStats.length}
-              </p>
-              <button
-                onClick={() => setShowClientsModal(false)}
-                className="px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors font-medium"
-              >
-                Закрыть
-              </button>
             </div>
           </div>
         </div>
