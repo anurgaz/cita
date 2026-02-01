@@ -184,6 +184,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 startTime: updates.startTime || schedule.startTime,
                 endTime: updates.endTime || schedule.endTime,
                 isActive: updates.isActive !== undefined ? updates.isActive : schedule.isActive,
+                breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
+                breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
             await loadData();
         } catch (err) {
@@ -248,6 +250,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 startTime: updates.startTime || schedule.startTime,
                 endTime: updates.endTime || schedule.endTime,
                 isActive: updates.isActive !== undefined ? updates.isActive : schedule.isActive,
+                breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
+                breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
             });
             // Reload master schedule
             if (selectedMasterForSchedule) {
@@ -310,8 +314,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as SettingsTab)}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${activeTab === tab.id
-                                    ? 'bg-[#ff3131] text-white'
-                                    : 'bg-white text-gray-600 hover:bg-gray-100'
+                                ? 'bg-[#ff3131] text-white'
+                                : 'bg-white text-gray-600 hover:bg-gray-100'
                                 }`}
                         >
                             <tab.icon className="w-4 h-4" />
@@ -418,38 +422,76 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     .map(dayNum => schedules.find(s => s.dayOfWeek === dayNum))
                                     .filter((schedule): schedule is Schedule => !!schedule)
                                     .map(schedule => (
-                                        <div key={schedule.id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                                            <label className="flex items-center gap-2 w-32">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={schedule.isActive}
-                                                    onChange={(e) => handleUpdateSchedule(schedule, { isActive: e.target.checked })}
-                                                    className="w-4 h-4 text-[#ff3131] rounded"
-                                                />
-                                                <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
-                                                    {dayNames[schedule.dayOfWeek]}
-                                                </span>
-                                            </label>
+                                        <div key={schedule.id} className="flex flex-col gap-2 p-4 bg-gray-50 rounded-lg">
+                                            <div className="flex items-center gap-4">
+                                                <label className="flex items-center gap-2 w-32">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={schedule.isActive}
+                                                        onChange={(e) => handleUpdateSchedule(schedule, { isActive: e.target.checked })}
+                                                        className="w-4 h-4 text-[#ff3131] rounded"
+                                                    />
+                                                    <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
+                                                        {dayNames[schedule.dayOfWeek]}
+                                                    </span>
+                                                </label>
+                                                {schedule.isActive && (
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="time"
+                                                            value={schedule.startTime}
+                                                            onChange={(e) => handleUpdateSchedule(schedule, { startTime: e.target.value })}
+                                                            className="px-3 py-2 border rounded-lg"
+                                                        />
+                                                        <span>-</span>
+                                                        <input
+                                                            type="time"
+                                                            value={schedule.endTime}
+                                                            onChange={(e) => handleUpdateSchedule(schedule, { endTime: e.target.value })}
+                                                            className="px-3 py-2 border rounded-lg"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
                                             {schedule.isActive && (
-                                                <div className="flex items-center gap-2">
-                                                    <input
-                                                        type="time"
-                                                        value={schedule.startTime}
-                                                        onChange={(e) => handleUpdateSchedule(schedule, { startTime: e.target.value })}
-                                                        className="px-3 py-2 border rounded-lg"
-                                                    />
-                                                    <span>-</span>
-                                                    <input
-                                                        type="time"
-                                                        value={schedule.endTime}
-                                                        onChange={(e) => handleUpdateSchedule(schedule, { endTime: e.target.value })}
-                                                        className="px-3 py-2 border rounded-lg"
-                                                    />
+                                                <div className="pl-36">
+                                                    {!schedule.breakStartTime ? (
+                                                        <button
+                                                            onClick={() => handleUpdateSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' })}
+                                                            className="text-sm text-gray-500 hover:text-[#ff3131] flex items-center gap-1 transition-colors"
+                                                        >
+                                                            <Plus className="w-3 h-3" /> Добавить перерыв
+                                                        </button>
+                                                    ) : (
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs text-gray-400">Обед/Перерыв:</span>
+                                                            <input
+                                                                type="time"
+                                                                value={schedule.breakStartTime}
+                                                                onChange={(e) => handleUpdateSchedule(schedule, { breakStartTime: e.target.value })}
+                                                                className="px-2 py-1 border rounded text-sm w-24"
+                                                            />
+                                                            <span className="text-gray-400">-</span>
+                                                            <input
+                                                                type="time"
+                                                                value={schedule.breakEndTime}
+                                                                onChange={(e) => handleUpdateSchedule(schedule, { breakEndTime: e.target.value })}
+                                                                className="px-2 py-1 border rounded text-sm w-24"
+                                                            />
+                                                            <button
+                                                                onClick={() => handleUpdateSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined })}
+                                                                className="ml-2 text-gray-400 hover:text-red-500"
+                                                                title="Удалить перерыв"
+                                                            >
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
+                        </div>
                                     ))}
-                            </div>
                         </div>
 
                         {/* Per-Master Schedule */}
@@ -500,33 +542,71 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                         .map(dayNum => masterSchedules.find(s => s.dayOfWeek === dayNum))
                                                         .filter((schedule): schedule is Schedule => !!schedule)
                                                         .map(schedule => (
-                                                            <div key={schedule.id} className="flex items-center gap-4 p-4 bg-blue-50 rounded-lg">
-                                                                <label className="flex items-center gap-2 w-32">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={schedule.isActive}
-                                                                        onChange={(e) => handleUpdateMasterSchedule(schedule, { isActive: e.target.checked })}
-                                                                        className="w-4 h-4 text-blue-600 rounded"
-                                                                    />
-                                                                    <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
-                                                                        {dayNames[schedule.dayOfWeek]}
-                                                                    </span>
-                                                                </label>
+                                                            <div key={schedule.id} className="flex flex-col gap-2 p-4 bg-blue-50 rounded-lg">
+                                                                <div className="flex items-center gap-4">
+                                                                    <label className="flex items-center gap-2 w-32">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={schedule.isActive}
+                                                                            onChange={(e) => handleUpdateMasterSchedule(schedule, { isActive: e.target.checked })}
+                                                                            className="w-4 h-4 text-blue-600 rounded"
+                                                                        />
+                                                                        <span className={schedule.isActive ? 'font-medium' : 'text-gray-400'}>
+                                                                            {dayNames[schedule.dayOfWeek]}
+                                                                        </span>
+                                                                    </label>
+                                                                    {schedule.isActive && (
+                                                                        <div className="flex items-center gap-2">
+                                                                            <input
+                                                                                type="time"
+                                                                                value={schedule.startTime}
+                                                                                onChange={(e) => handleUpdateMasterSchedule(schedule, { startTime: e.target.value })}
+                                                                                className="px-3 py-2 border rounded-lg"
+                                                                            />
+                                                                            <span>-</span>
+                                                                            <input
+                                                                                type="time"
+                                                                                value={schedule.endTime}
+                                                                                onChange={(e) => handleUpdateMasterSchedule(schedule, { endTime: e.target.value })}
+                                                                                className="px-3 py-2 border rounded-lg"
+                                                                            />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
                                                                 {schedule.isActive && (
-                                                                    <div className="flex items-center gap-2">
-                                                                        <input
-                                                                            type="time"
-                                                                            value={schedule.startTime}
-                                                                            onChange={(e) => handleUpdateMasterSchedule(schedule, { startTime: e.target.value })}
-                                                                            className="px-3 py-2 border rounded-lg"
-                                                                        />
-                                                                        <span>-</span>
-                                                                        <input
-                                                                            type="time"
-                                                                            value={schedule.endTime}
-                                                                            onChange={(e) => handleUpdateMasterSchedule(schedule, { endTime: e.target.value })}
-                                                                            className="px-3 py-2 border rounded-lg"
-                                                                        />
+                                                                    <div className="pl-36">
+                                                                        {!schedule.breakStartTime ? (
+                                                                            <button
+                                                                                onClick={() => handleUpdateMasterSchedule(schedule, { breakStartTime: '13:00', breakEndTime: '14:00' })}
+                                                                                className="text-sm text-blue-500 hover:text-blue-700 flex items-center gap-1 transition-colors"
+                                                                            >
+                                                                                <Plus className="w-3 h-3" /> Добавить перерыв
+                                                                            </button>
+                                                                        ) : (
+                                                                            <div className="flex items-center gap-2">
+                                                                                <span className="text-xs text-blue-400">Обед/Перерыв:</span>
+                                                                                <input
+                                                                                    type="time"
+                                                                                    value={schedule.breakStartTime}
+                                                                                    onChange={(e) => handleUpdateMasterSchedule(schedule, { breakStartTime: e.target.value })}
+                                                                                    className="px-2 py-1 border rounded text-sm w-24"
+                                                                                />
+                                                                                <span className="text-gray-400">-</span>
+                                                                                <input
+                                                                                    type="time"
+                                                                                    value={schedule.breakEndTime}
+                                                                                    onChange={(e) => handleUpdateMasterSchedule(schedule, { breakEndTime: e.target.value })}
+                                                                                    className="px-2 py-1 border rounded text-sm w-24"
+                                                                                />
+                                                                                <button
+                                                                                    onClick={() => handleUpdateMasterSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined })}
+                                                                                    className="ml-2 text-blue-400 hover:text-red-500"
+                                                                                    title="Удалить перерыв"
+                                                                                >
+                                                                                    <X className="w-4 h-4" />
+                                                                                </button>
+                                                                            </div>
+                                                                        )}
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -548,198 +628,204 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 )}
 
                 {/* Business Tab */}
-                {activeTab === 'business' && (
-                    <div className="bg-white rounded-xl shadow-lg p-6">
-                        <h2 className="text-lg font-semibold mb-4">Информация о бизнесе</h2>
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Название</label>
-                                <input
-                                    type="text"
-                                    value={businessForm.name}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, name: e.target.value })}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Телефон</label>
-                                <input
-                                    type="text"
-                                    value={businessForm.phone}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, phone: e.target.value })}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                                <input
-                                    type="email"
-                                    value={businessForm.email}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, email: e.target.value })}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Адрес</label>
-                                <input
-                                    type="text"
-                                    value={businessForm.address}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, address: e.target.value })}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Описание</label>
-                                <textarea
-                                    value={businessForm.description}
-                                    onChange={(e) => setBusinessForm({ ...businessForm, description: e.target.value })}
-                                    rows={3}
-                                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                                />
-                            </div>
-                            <div className={`p-4 rounded-lg border ${business?.telegramChatId ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
-                                <div className="flex items-center gap-3 mb-2">
-                                    <div className={`w-3 h-3 rounded-full ${business?.telegramChatId ? 'bg-green-500' : 'bg-yellow-500'}`} />
-                                    <span className="text-sm font-medium text-gray-700">
-                                        {business?.telegramChatId ? 'Telegram подключен' : 'Telegram не подключен'}
-                                    </span>
+                {
+                    activeTab === 'business' && (
+                        <div className="bg-white rounded-xl shadow-lg p-6">
+                            <h2 className="text-lg font-semibold mb-4">Информация о бизнесе</h2>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Название</label>
+                                    <input
+                                        type="text"
+                                        value={businessForm.name}
+                                        onChange={(e) => setBusinessForm({ ...businessForm, name: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
                                 </div>
-                                <p className="text-xs text-gray-500">
-                                    {business?.telegramChatId
-                                        ? 'Уведомления о новых записях приходят в Telegram. Для переподключения нажмите кнопку ниже.'
-                                        : 'Подключите Telegram, чтобы получать уведомления о новых записях с кнопками подтверждения.'}
-                                </p>
-                                <a
-                                    href={`https://t.me/citakz_bot?start=provider_${business?.id || ''}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm font-medium"
-                                >
-                                    {business?.telegramChatId ? 'Переподключить Telegram' : 'Подключить Telegram'}
-                                </a>
-                            </div>
-                            {business?.slug && (
-                                <div className="p-4 bg-gray-50 rounded-lg">
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ссылка для клиентов</label>
-                                    <a href={`https://cita.kz/${business.slug}`} target="_blank" rel="noopener noreferrer" className="text-[#ff3131] hover:underline">
-                                        https://cita.kz/{business.slug}
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Телефон</label>
+                                    <input
+                                        type="text"
+                                        value={businessForm.phone}
+                                        onChange={(e) => setBusinessForm({ ...businessForm, phone: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                    <input
+                                        type="email"
+                                        value={businessForm.email}
+                                        onChange={(e) => setBusinessForm({ ...businessForm, email: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Адрес</label>
+                                    <input
+                                        type="text"
+                                        value={businessForm.address}
+                                        onChange={(e) => setBusinessForm({ ...businessForm, address: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Описание</label>
+                                    <textarea
+                                        value={businessForm.description}
+                                        onChange={(e) => setBusinessForm({ ...businessForm, description: e.target.value })}
+                                        rows={3}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                </div>
+                                <div className={`p-4 rounded-lg border ${business?.telegramChatId ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
+                                    <div className="flex items-center gap-3 mb-2">
+                                        <div className={`w-3 h-3 rounded-full ${business?.telegramChatId ? 'bg-green-500' : 'bg-yellow-500'}`} />
+                                        <span className="text-sm font-medium text-gray-700">
+                                            {business?.telegramChatId ? 'Telegram подключен' : 'Telegram не подключен'}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-gray-500">
+                                        {business?.telegramChatId
+                                            ? 'Уведомления о новых записях приходят в Telegram. Для переподключения нажмите кнопку ниже.'
+                                            : 'Подключите Telegram, чтобы получать уведомления о новых записях с кнопками подтверждения.'}
+                                    </p>
+                                    <a
+                                        href={`https://t.me/citakz_bot?start=provider_${business?.id || ''}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm font-medium"
+                                    >
+                                        {business?.telegramChatId ? 'Переподключить Telegram' : 'Подключить Telegram'}
                                     </a>
                                 </div>
-                            )}
-                            <button
-                                onClick={handleSaveBusiness}
-                                className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                            >
-                                Сохранить
-                            </button>
+                                {business?.slug && (
+                                    <div className="p-4 bg-gray-50 rounded-lg">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Ссылка для клиентов</label>
+                                        <a href={`https://cita.kz/${business.slug}`} target="_blank" rel="noopener noreferrer" className="text-[#ff3131] hover:underline">
+                                            https://cita.kz/{business.slug}
+                                        </a>
+                                    </div>
+                                )}
+                                <button
+                                    onClick={handleSaveBusiness}
+                                    className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
+                                >
+                                    Сохранить
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                )}
-            </div>
+                    )
+                }
 
-            {/* Service Modal */}
-            {showServiceModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl w-full max-w-md p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-semibold">
-                                {editingService ? 'Редактировать услугу' : 'Новая услуга'}
-                            </h3>
-                            <button onClick={() => setShowServiceModal(false)} className="p-2 hover:bg-gray-100 rounded">
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-                        <div className="space-y-4">
-                            <input
-                                type="text"
-                                placeholder="Название услуги"
-                                value={serviceForm.name}
-                                onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
-                                className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                            />
-                            <input
-                                type="number"
-                                placeholder="Длительность (минуты)"
-                                value={serviceForm.duration === '' ? '' : serviceForm.duration}
-                                onChange={(e) => setServiceForm({ ...serviceForm, duration: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                                className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                            />
-                            <input
-                                type="number"
-                                placeholder="Стоимость (тенге)"
-                                value={serviceForm.price === '' ? '' : serviceForm.price}
-                                onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                                className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                            />
-                            <textarea
-                                placeholder="Описание (опционально)"
-                                value={serviceForm.description}
-                                onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
-                                className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                            />
-                            <button
-                                onClick={handleSaveService}
-                                className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                            >
-                                Сохранить
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
 
-            {/* Master Modal */}
-            {showMasterModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl w-full max-w-md p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-semibold">
-                                {editingMaster ? 'Редактировать мастера' : 'Новый мастер'}
-                            </h3>
-                            <button onClick={() => setShowMasterModal(false)} className="p-2 hover:bg-gray-100 rounded">
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-                        <div className="space-y-4">
-                            <input
-                                type="text"
-                                placeholder="Имя мастера"
-                                value={masterForm.name}
-                                onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
-                                className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
-                            />
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Услуги мастера</label>
-                                <div className="space-y-2 max-h-40 overflow-y-auto">
-                                    {services.map(service => (
-                                        <label key={service.id} className="flex items-center gap-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={masterForm.serviceIds.includes(service.id)}
-                                                onChange={(e) => {
-                                                    if (e.target.checked) {
-                                                        setMasterForm({ ...masterForm, serviceIds: [...masterForm.serviceIds, service.id] });
-                                                    } else {
-                                                        setMasterForm({ ...masterForm, serviceIds: masterForm.serviceIds.filter(id => id !== service.id) });
-                                                    }
-                                                }}
-                                                className="w-4 h-4 text-[#ff3131] rounded"
-                                            />
-                                            <span>{service.name}</span>
-                                        </label>
-                                    ))}
+                {/* Service Modal */}
+                {
+                    showServiceModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="bg-white rounded-xl w-full max-w-md p-6">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="text-lg font-semibold">
+                                        {editingService ? 'Редактировать услугу' : 'Новая услуга'}
+                                    </h3>
+                                    <button onClick={() => setShowServiceModal(false)} className="p-2 hover:bg-gray-100 rounded">
+                                        <X className="w-5 h-5" />
+                                    </button>
+                                </div>
+                                <div className="space-y-4">
+                                    <input
+                                        type="text"
+                                        placeholder="Название услуги"
+                                        value={serviceForm.name}
+                                        onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                    <input
+                                        type="number"
+                                        placeholder="Длительность (минуты)"
+                                        value={serviceForm.duration === '' ? '' : serviceForm.duration}
+                                        onChange={(e) => setServiceForm({ ...serviceForm, duration: e.target.value === '' ? '' : parseInt(e.target.value) })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                    <input
+                                        type="number"
+                                        placeholder="Стоимость (тенге)"
+                                        value={serviceForm.price === '' ? '' : serviceForm.price}
+                                        onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value === '' ? '' : parseInt(e.target.value) })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                    <textarea
+                                        placeholder="Описание (опционально)"
+                                        value={serviceForm.description}
+                                        onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                    <button
+                                        onClick={handleSaveService}
+                                        className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
+                                    >
+                                        Сохранить
+                                    </button>
                                 </div>
                             </div>
-                            <button
-                                onClick={handleSaveMaster}
-                                className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                            >
-                                Сохранить
-                            </button>
                         </div>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+                    )
+                }
+
+                {/* Master Modal */}
+                {
+                    showMasterModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="bg-white rounded-xl w-full max-w-md p-6">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="text-lg font-semibold">
+                                        {editingMaster ? 'Редактировать мастера' : 'Новый мастер'}
+                                    </h3>
+                                    <button onClick={() => setShowMasterModal(false)} className="p-2 hover:bg-gray-100 rounded">
+                                        <X className="w-5 h-5" />
+                                    </button>
+                                </div>
+                                <div className="space-y-4">
+                                    <input
+                                        type="text"
+                                        placeholder="Имя мастера"
+                                        value={masterForm.name}
+                                        onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
+                                        className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#ff3131] focus:outline-none"
+                                    />
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Услуги мастера</label>
+                                        <div className="space-y-2 max-h-40 overflow-y-auto">
+                                            {services.map(service => (
+                                                <label key={service.id} className="flex items-center gap-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={masterForm.serviceIds.includes(service.id)}
+                                                        onChange={(e) => {
+                                                            if (e.target.checked) {
+                                                                setMasterForm({ ...masterForm, serviceIds: [...masterForm.serviceIds, service.id] });
+                                                            } else {
+                                                                setMasterForm({ ...masterForm, serviceIds: masterForm.serviceIds.filter(id => id !== service.id) });
+                                                            }
+                                                        }}
+                                                        className="w-4 h-4 text-[#ff3131] rounded"
+                                                    />
+                                                    <span>{service.name}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={handleSaveMaster}
+                                        className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
+                                    >
+                                        Сохранить
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
+            </div >
+            );
 }

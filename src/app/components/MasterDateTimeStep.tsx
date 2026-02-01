@@ -107,20 +107,28 @@ export function MasterDateTimeStep({
     fetchSchedule();
   }, [slug]);
 
-  // Calculate working hours for the selected day from schedule
-  const { START_HOUR, END_HOUR, isWorkingDay } = useMemo(() => {
+  // Calculate working hours and break time for the selected day from schedule
+  const { START_HOUR, END_HOUR, isWorkingDay, breakInterval } = useMemo(() => {
     const dayOfWeek = selectedDate.getDay(); // 0=Sunday, 1=Monday, etc.
     const daySchedule = schedules.find(s => s.dayOfWeek === dayOfWeek && s.isActive);
 
     if (!daySchedule) {
       // No schedule for this day - default to closed or fallback
-      return { START_HOUR: 9, END_HOUR: 21, isWorkingDay: false };
+      return { START_HOUR: 9, END_HOUR: 21, isWorkingDay: false, breakInterval: null };
     }
 
     const [startH] = daySchedule.startTime.split(':').map(Number);
     const [endH] = daySchedule.endTime.split(':').map(Number);
 
-    return { START_HOUR: startH, END_HOUR: endH, isWorkingDay: true };
+    let breakData = null;
+    if (daySchedule.breakStartTime && daySchedule.breakEndTime) {
+      breakData = {
+        start: daySchedule.breakStartTime,
+        end: daySchedule.breakEndTime
+      };
+    }
+
+    return { START_HOUR: startH, END_HOUR: endH, isWorkingDay: true, breakInterval: breakData };
   }, [selectedDate, schedules]);
 
   const handleMasterChange = (masterId: string) => {
@@ -177,6 +185,20 @@ export function MasterDateTimeStep({
 
     const startTotal = startH * 60 + startM;
     const endTotal = startTotal + duration;
+
+    // Check collision with break
+    if (breakInterval) {
+      const [breakStartH, breakStartM] = breakInterval.start.split(':').map(Number);
+      const [breakEndH, breakEndM] = breakInterval.end.split(':').map(Number);
+
+      const breakStartTotal = breakStartH * 60 + breakStartM;
+      const breakEndTotal = breakEndH * 60 + breakEndM;
+
+      // Swap if needed (though breakStart should be < breakEnd)
+      if (startTotal < breakEndTotal && endTotal > breakStartTotal) {
+        return true;
+      }
+    }
 
     // Guard against potentially undefined busySlots
     if (!busySlots || !Array.isArray(busySlots)) return false;
@@ -331,6 +353,22 @@ export function MasterDateTimeStep({
                     </div>
                   );
                 })}
+
+                {/* Break Interval Rendering */}
+                {breakInterval && (
+                  <div
+                    className="absolute left-16 right-4 bg-orange-50 border-l-4 border-orange-300 opacity-80 flex items-center justify-center transition-all z-10"
+                    style={{
+                      top: timeToOffset(breakInterval.start),
+                      height: timeToOffset(breakInterval.end) - timeToOffset(breakInterval.start)
+                    }}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span className="text-xs font-bold text-orange-400 uppercase tracking-widest">Перерыв</span>
+                      <span className="text-[10px] text-orange-300">{breakInterval.start} - {breakInterval.end}</span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Selected Block */}
                 {selectedTime && (

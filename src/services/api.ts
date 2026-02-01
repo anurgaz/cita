@@ -47,6 +47,8 @@ export interface Schedule {
     startTime: string;
     endTime: string;
     isActive: boolean;
+    breakStartTime?: string;
+    breakEndTime?: string;
 }
 
 export interface Business {
