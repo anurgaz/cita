@@ -52,9 +52,36 @@ export function LandingPage() {
           на услуги вашего бизнеса
         </p>
 
+        {/* Warning Badge - Registration Temporarily Suspended */}
+        <div className="w-full max-w-sm mx-auto mb-4 bg-[#ffd700] border-2 border-[#b8860b] rounded-xl p-4 shadow-lg">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl" role="img" aria-label="warning">⚠️</span>
+            <div className="text-left">
+              <p className="text-gray-900 font-medium text-sm leading-relaxed">
+                Регистрация временно приостановлена из-за наплыва сомнительных поставщиков.
+              </p>
+              <p className="text-gray-800 text-sm mt-2">
+                Если нужен аккаунт — пишите{" "}
+                <a
+                  href="https://t.me/anurgaz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.161c-.18 1.897-.962 6.502-1.359 8.627-.168.9-.5 1.201-.82 1.23-.697.064-1.226-.461-1.901-.903-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.479.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.244-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.831-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635.099-.002.321.023.465.178.121.13.154.305.17.432.015.127.034.332.02.512z"/>
+                  </svg>
+                  @anurgaz
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Disabled Registration Button */}
         <button
-          onClick={() => navigate("/register")}
-          className="w-full max-w-sm bg-gradient-to-r from-cyan-50 to-teal-100 text-[#ff3131] border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:from-cyan-100 hover:to-teal-200 hover:scale-105 transition-all mx-auto block shadow-lg hover:shadow-xl animate-pulse"
+          disabled
+          className="w-full max-w-sm bg-gray-200 text-gray-400 border-2 border-gray-300 px-8 py-4 rounded-2xl font-semibold mx-auto block shadow-md cursor-not-allowed opacity-60"
         >
           СОЗДАТЬ РАСПИСАНИЕ
         </button>
