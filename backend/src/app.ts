@@ -8,6 +8,7 @@ import scheduleRoutes from './routes/schedule.routes';
 import businessRoutes from './routes/business.routes';
 import superadminRoutes from './routes/superadmin.routes';
 import rescheduleRoutes from './routes/reschedule.routes';
+import analyticsRoutes from './routes/analytics.routes';
 import locationRoutes from './routes/location.routes';
 import { initNotificationListeners } from './services/notification.service';
 
@@ -32,6 +33,7 @@ app.use('/api/schedule', scheduleRoutes);
 app.use('/api/business', businessRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/reschedule', rescheduleRoutes);
+app.use('/api/analytics', analyticsRoutes);
 app.use('/api/location', locationRoutes);
 
 // Health check

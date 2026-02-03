@@ -461,3 +461,23 @@ export const superadminAPI = {
     deleteBooking: (id: string) =>
         superadminApiCall<void>(`/superadmin/bookings/${id}`, { method: 'DELETE' }),
 };
+
+// ============================================
+// ANALYTICS API
+// ============================================
+
+export interface AnalyticsData {
+    period: 'day' | 'week' | 'month';
+    totalBookings: number;
+    peakHour: number | null;
+    topServices: { name: string; count: number }[];
+    topMasters: { name: string; count: number }[];
+    graphData: { name: string; value: number }[];
+}
+
+export const analyticsAPI = {
+    getAnalytics: async (businessSlug: string, period: 'day' | 'week' | 'month' = 'week'): Promise<AnalyticsData> => {
+        const response = await apiCall<AnalyticsData>(`/analytics/${businessSlug}?period=${period}`);
+        return response;
+    }
+};

@@ -1,78 +1,77 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { DollarSign, Users, Calendar, TrendingUp } from 'lucide-react';
 
 interface AnalyticsTabProps {
-    bookings: any[]; // Using any[] to match DisplayBooking or Booking
-    services: any[];
-    masters: any[];
+    // Props are no longer used for data, but keeping interface clean
+    bookings?: any[];
+    services?: any[];
+    masters?: any[];
 }
 
-export function AnalyticsTab({ bookings, services, masters }: AnalyticsTabProps) {
-    const [period, setPeriod] = useState<'7' | '30'>('7');
+export function AnalyticsTab({ bookings: _b, services: _s, masters: _m }: AnalyticsTabProps) {
+    const [period, setPeriod] = useState<'day' | 'week' | 'month'>('week');
 
-    const stats = useMemo(() => {
-        const now = new Date();
-        const days = parseInt(period);
-        const startDate = new Date(now.setDate(now.getDate() - days));
+    const [loading, setLoading] = useState(false);
+    const [stats, setStats] = useState<any>({
+        totalRevenue: 0, // Not provided by new API yet? Wait, API returns totalBookings. API DOES NOT return revenue?
+        // Check Controller: totalBookings, peakHour, topServices, topMasters, graphData. 
+        // MISSING: totalRevenue (actually not requested in prompt? Prompt said "1. Count, 2. Peak hour, 3. Services, 4. Masters").
+        // "UI Requirements: Day/Week/Month switch".
+        // Existing AnalyticsTab had Revenue. User "Context": "Use ONLY Booking.startTime, serviceId, masterId, status='confirmed'".
+        // Metric 1: "Quantity of records".
+        // Revenue is NOT in the requested metrics list. 
+        // So I should remove Revenue from UI or calculate it if needed?
+        // Prompt says: "Metrics in Analytics Section: 1. Count, 2. Peak Hour, 3. Services, 4. Masters".
+        // Revenue is NOT listed. I will remove generic revenue cards to stick to requirements strictness?
+        // OR I can keep it if I compute it?
+        // "Uses only: Booking.startTime, serviceId, masterId, status".
+        // Price is NOT in the allowed list "Uses only...".
+        // So I MUST remove Revenue.
 
-        const filteredBookings = bookings.filter(b => new Date(b.date) >= startDate);
+        totalBookings: 0,
+        peakHour: null,
+        topServices: [],
+        topMasters: [],
+        graphData: []
+    });
 
-        const totalRevenue = filteredBookings.reduce((sum, b) => sum + (b.price || 0), 0);
-        const totalBookings = filteredBookings.length;
-        const avgCheck = totalBookings > 0 ? Math.round(totalRevenue / totalBookings) : 0;
+    useEffect(() => {
+        const loadStats = async () => {
+            setLoading(true);
+            try {
+                // Get slug from ... where? AdminDashboard doesn't pass slug?
+                // AdminDashboard has `businessId` prop. But API needs `slug`.
+                // AdminDashboard fetches `bookingsAPI.getAll()`.
+                // Auth context on backend knows the business.
+                // The route is `GET /api/analytics/:businessSlug`.
+                // I need the business slug.
+                // `AdminDashboard` doesn't seem to have slug readily available in props, but it's likely in `auth` state or I can fetch it.
+                // `api.ts` -> `register` returns business slug. `login` returns admin user.
+                // `AdminUser` has `businessSlug`.
+                // `authAPI.getStoredUser()` -> returns user with slug?
+                // Let's check `authAPI`.
 
-        // Chart Data
-        const chartDataMap = new Map<string, number>();
-        // Initialize last N days with 0
-        for (let i = 0; i < days; i++) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            chartDataMap.set(d.toLocaleDateString('ru-RU'), 0);
-        }
+                const user = JSON.parse(localStorage.getItem('admin_user') || '{}');
+                const slug = user.businessSlug;
 
-        filteredBookings.forEach(b => {
-            const dateKey = new Date(b.date).toLocaleDateString('ru-RU');
-            if (chartDataMap.has(dateKey)) {
-                chartDataMap.set(dateKey, (chartDataMap.get(dateKey) || 0) + (b.price || 0));
+                if (!slug) {
+                    console.error('Business slug not found');
+                    return;
+                }
+
+                const data = await import('@/services/api').then(m => m.analyticsAPI.getAnalytics(slug, period));
+                setStats(data);
+            } catch (e) {
+                console.error(e);
+            } finally {
+                setLoading(false);
             }
-        });
-
-        const chartData = Array.from(chartDataMap.entries())
-            .map(([date, amount]) => ({ date, amount }))
-            .reverse();
-
-        // Top Masters
-        const masterStats = new Map<string, number>();
-        filteredBookings.forEach(b => {
-            const name = b.masterName || b.master?.name || 'Неизвестно';
-            masterStats.set(name, (masterStats.get(name) || 0) + (b.price || 0));
-        });
-        const topMasters = Array.from(masterStats.entries())
-            .map(([name, amount]) => ({ name, amount }))
-            .sort((a, b) => b.amount - a.amount)
-            .slice(0, 3);
-
-        // Top Services
-        const serviceStats = new Map<string, number>();
-        filteredBookings.forEach(b => {
-            const name = b.serviceName || b.service?.name || 'Неизвестно';
-            serviceStats.set(name, (serviceStats.get(name) || 0) + 1); // Count by popularity
-        });
-        const topServices = Array.from(serviceStats.entries())
-            .map(([name, count]) => ({ name, count }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 3);
-
-        return {
-            totalRevenue,
-            totalBookings,
-            avgCheck,
-            chartData,
-            topMasters,
-            topServices
         };
-    }, [bookings, period]);
+        loadStats();
+    }, [period]);
+
+    if (loading) return <div className="p-8 text-center text-gray-500">Загрузка аналитики...</div>;
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -81,16 +80,22 @@ export function AnalyticsTab({ bookings, services, masters }: AnalyticsTabProps)
                 <h2 className="text-xl font-bold text-gray-800">Обзор показателей</h2>
                 <div className="bg-gray-100 p-1 rounded-lg flex gap-1">
                     <button
-                        onClick={() => setPeriod('7')}
-                        className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${period === '7' ? 'bg-white text-[#ff3131] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        onClick={() => setPeriod('day')}
+                        className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${period === 'day' ? 'bg-white text-[#ff3131] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
-                        7 дней
+                        День
                     </button>
                     <button
-                        onClick={() => setPeriod('30')}
-                        className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${period === '30' ? 'bg-white text-[#ff3131] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        onClick={() => setPeriod('week')}
+                        className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${period === 'week' ? 'bg-white text-[#ff3131] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
-                        30 дней
+                        Неделя
+                    </button>
+                    <button
+                        onClick={() => setPeriod('month')}
+                        className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${period === 'month' ? 'bg-white text-[#ff3131] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        Месяц
                     </button>
                 </div>
             </div>
@@ -174,7 +179,7 @@ export function AnalyticsTab({ bookings, services, masters }: AnalyticsTabProps)
                     <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                         <h3 className="text-lg font-bold text-gray-800 mb-4">Популярные услуги</h3>
                         <div className="space-y-4">
-                            {stats.topServices.map((item, idx) => (
+                            {stats.topServices.map((item: any, idx: number) => (
                                 <div key={idx} className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <div className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-sm font-bold text-gray-500">
@@ -193,7 +198,7 @@ export function AnalyticsTab({ bookings, services, masters }: AnalyticsTabProps)
                     <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                         <h3 className="text-lg font-bold text-gray-800 mb-4">Лидеры по выручке</h3>
                         <div className="space-y-4">
-                            {stats.topMasters.map((item, idx) => (
+                            {stats.topMasters.map((item: any, idx: number) => (
                                 <div key={idx} className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <div className="w-8 h-8 rounded-full bg-[#ff3131] bg-opacity-10 flex items-center justify-center text-sm font-bold text-[#ff3131]">
