@@ -81,7 +81,8 @@ router.post('/login', async (req, res) => {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
-        const secret = process.env.JWT_SECRET || 'your-secret-key';
+        const secret = process.env.JWT_SECRET;
+        if (!secret) throw new Error('JWT_SECRET environment variable is required');
         const token = jwt.sign(
             { userId: admin.id, businessId: admin.businessId },
             secret,
@@ -207,7 +208,8 @@ router.post('/register', async (req, res) => {
         });
 
         // Создаем токен
-        const secret = process.env.JWT_SECRET || 'your-secret-key';
+        const secret = process.env.JWT_SECRET;
+        if (!secret) throw new Error('JWT_SECRET environment variable is required');
         const token = jwt.sign(
             { userId: result.admin.id, businessId: result.business.id },
             secret,

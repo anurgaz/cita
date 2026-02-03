@@ -19,7 +19,8 @@ export const authenticateToken = (
     }
 
     try {
-        const secret = process.env.JWT_SECRET || 'your-secret-key';
+        const secret = process.env.JWT_SECRET;
+        if (!secret) throw new Error('JWT_SECRET environment variable is required');
         const decoded = jwt.verify(token, secret) as { userId: string; businessId?: string };
         req.userId = decoded.userId;
         req.businessId = decoded.businessId;

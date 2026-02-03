@@ -31,14 +31,23 @@ router.post('/login', async (req, res) => {
     try {
         const { email, password } = loginSchema.parse(req.body);
 
-        const superadminEmail = process.env.SUPERADMIN_EMAIL || 'anuar722@gmail.com';
-        const superadminPassword = process.env.SUPERADMIN_PASSWORD || '14275352Ab!';
+        const superadminEmail = process.env.SUPERADMIN_EMAIL;
+        const superadminPassword = process.env.SUPERADMIN_PASSWORD;
+
+        if (!superadminEmail || !superadminPassword) {
+            console.error('SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD environment variables are required');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
 
         if (email !== superadminEmail || password !== superadminPassword) {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
-        const secret = process.env.SUPERADMIN_JWT_SECRET || 'superadmin-secret-key';
+        const secret = process.env.SUPERADMIN_JWT_SECRET;
+        if (!secret) {
+            console.error('SUPERADMIN_JWT_SECRET environment variable is required');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
         const token = jwt.sign(
             { isSuperAdmin: true },
             secret,

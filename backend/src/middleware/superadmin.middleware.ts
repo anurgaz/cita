@@ -18,7 +18,10 @@ export const authenticateSuperAdmin = (
     }
 
     try {
-        const secret = process.env.SUPERADMIN_JWT_SECRET || 'superadmin-secret-key';
+        const secret = process.env.SUPERADMIN_JWT_SECRET;
+        if (!secret) {
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
         const decoded = jwt.verify(token, secret) as { isSuperAdmin: boolean };
 
         if (!decoded.isSuperAdmin) {
