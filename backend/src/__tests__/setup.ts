@@ -8,6 +8,14 @@ jest.mock('../lib/prisma', () => {
     };
 });
 
+
+beforeAll(() => {
+    process.env.JWT_SECRET = 'test-secret';
+    process.env.SUPERADMIN_JWT_SECRET = 'super-test-secret';
+    process.env.SUPERADMIN_EMAIL = 'admin@example.com';
+    process.env.SUPERADMIN_PASSWORD = 'password';
+});
+
 beforeEach(() => {
     mockReset(prismaMock);
 });
