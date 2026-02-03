@@ -10,6 +10,7 @@ const serviceSchema = z.object({
     duration: z.number().positive(), // Must be > 0 minutes
     price: z.number().nonnegative(), // Can be 0 for free services
     description: z.string().optional(),
+    masterIds: z.array(z.string()).optional(),
 });
 
 // Get services by business slug (public)
@@ -64,6 +65,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
         }
 
         const data = serviceSchema.parse(req.body);
+
         const service = await prisma.service.create({
             data: {
                 name: data.name,
@@ -72,8 +74,12 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
                 description: data.description,
                 business: {
                     connect: { id: req.businessId }
-                }
+                },
+                masters: data.masterIds && data.masterIds.length > 0 ? {
+                    connect: data.masterIds.map(id => ({ id }))
+                } : undefined
             },
+            include: { masters: true } // Include masters in response
         });
 
         res.status(201).json(service);
@@ -108,7 +114,16 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
 
         const service = await prisma.service.update({
             where: { id: serviceId },
-            data,
+            data: {
+                name: data.name,
+                duration: data.duration,
+                price: data.price,
+                description: data.description,
+                masters: data.masterIds ? {
+                    set: data.masterIds.map(id => ({ id }))
+                } : undefined
+            },
+            include: { masters: true }
         });
 
         res.json(service);
