@@ -202,7 +202,7 @@ export function MultiViewCalendar({
     checkDate.setHours(0, 0, 0, 0);
     // If minDate is vastly in past, maybe snap to today? Assuming minDate is usually today for bookings.
 
-    const count = calendarMode === 'compact' ? 7 : 35; // 35 to fill grid nicely
+    const count = calendarMode === 'compact' ? 8 : 35; // 35 to fill grid nicely
     const dates: Date[] = [];
     for (let i = 0; i < count; i++) {
       const d = new Date(startDate);
@@ -222,8 +222,8 @@ export function MultiViewCalendar({
 
         {/* Grid */}
         <div className={`grid gap-2 transition-all duration-300 ${calendarMode === 'compact'
-            ? 'grid-cols-4 sm:grid-cols-7'
-            : 'grid-cols-7'
+          ? 'grid-cols-4 sm:grid-cols-7'
+          : 'grid-cols-7'
           }`}>
           {dates.map((date, i) => {
             const isSelected = isSameDay(date, selectedDate);
@@ -277,7 +277,7 @@ export function MultiViewCalendar({
         <div className="mt-4 pt-2 border-t border-dashed border-gray-100 text-center">
           <button
             onClick={() => setCalendarMode(calendarMode === 'compact' ? 'expanded' : 'compact')}
-            className="text-sm font-medium text-[#ff3131] hover:text-[#d42626] transition-colors py-2 px-4 rounded-lg hover:bg-red-50 inline-flex items-center gap-1"
+            className="text-base font-semibold text-[#ff3131] hover:text-[#d42626] transition-colors py-2 px-4 rounded-lg hover:bg-red-50 inline-flex items-center gap-1"
           >
             {calendarMode === 'compact' ? (
               <>Показать на месяц <ChevronRight className="w-4 h-4 rotate-90" /></>
