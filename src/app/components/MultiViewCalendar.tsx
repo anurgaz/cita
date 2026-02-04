@@ -4,9 +4,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 interface MultiViewCalendarProps {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
-  viewMode: 'day' | '3day' | 'week' | 'month';
+  viewMode: 'day' | '3day' | 'week' | 'month'; // kept for compatibility
   showViewToggle?: boolean;
-  minDate?: Date; // Minimum selectable date (dates before this are disabled)
+  minDate?: Date;
   bookings?: Array<{
     id: string;
     date: Date;
@@ -15,18 +15,23 @@ interface MultiViewCalendarProps {
     service: string;
     master: string;
   }>;
+  variant?: 'admin' | 'wizard'; // New prop
 }
 
 export function MultiViewCalendar({
   selectedDate,
   onDateSelect,
-  viewMode,
+  viewMode, // legacy prop for admin
   showViewToggle = true,
   minDate,
   bookings = [],
+  variant = 'admin', // Default to admin to avoid breaking dashboard
 }: MultiViewCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
+
+  // Wizard Mode State
+  const [calendarMode, setCalendarMode] = useState<'compact' | 'expanded'>('compact');
 
   // Update month/year view when selectedDate changes (external sync)
   useState(() => {
@@ -35,18 +40,8 @@ export function MultiViewCalendar({
   });
 
   const monthNames = [
-    'Январь',
-    'Февраль',
-    'Март',
-    'Апрель',
-    'Май',
-    'Июнь',
-    'Июль',
-    'Август',
-    'Сентябрь',
-    'Октябрь',
-    'Ноябрь',
-    'Декабрь',
+    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
   ];
 
   const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -81,7 +76,6 @@ export function MultiViewCalendar({
   const prevDay = () => {
     const newDate = new Date(selectedDate);
     newDate.setDate(newDate.getDate() - 1);
-    // Don't go before minDate
     if (minDate) {
       const minDateStart = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
       if (newDate < minDateStart) return;
@@ -103,19 +97,17 @@ export function MultiViewCalendar({
     );
   };
 
-  const isToday = (day: number) => {
+  const isToday = (day: number, month: number, year: number) => {
     const today = new Date();
     return (
       day === today.getDate() &&
-      currentMonth === today.getMonth() &&
-      currentYear === today.getFullYear()
+      month === today.getMonth() &&
+      year === today.getFullYear()
     );
   };
 
-  // Check if a date is before minDate (disabled)
-  const isBeforeMinDate = (day: number) => {
+  const isBeforeMinDate = (date: Date) => {
     if (!minDate) return false;
-    const date = new Date(currentYear, currentMonth, day);
     const minDateStart = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
     return date < minDateStart;
   };
@@ -127,6 +119,7 @@ export function MultiViewCalendar({
     });
   };
 
+  // --- ADMIN VIEW (Legacy) ---
   const renderMonthView = () => {
     const daysInMonth = getDaysInMonth(currentMonth, currentYear);
     const firstDay = getFirstDayOfMonth(currentMonth, currentYear);
@@ -139,8 +132,8 @@ export function MultiViewCalendar({
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(currentYear, currentMonth, day);
       const isSelected = isSameDay(date, selectedDate);
-      const isCurrentDay = isToday(day);
-      const isDisabled = isBeforeMinDate(day);
+      const isCurrentDay = isToday(day, currentMonth, currentYear);
+      const isDisabled = isBeforeMinDate(date);
       const dayBookings = getBookingsForDate(date);
 
       days.push(
@@ -176,19 +169,13 @@ export function MultiViewCalendar({
     return (
       <div className="bg-white rounded-xl border border-gray-200 p-4">
         <div className="flex items-center justify-between mb-4">
-          <button
-            onClick={prevMonth}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+          <button onClick={prevMonth} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <ChevronLeft className="w-5 h-5" />
           </button>
           <h3 className="font-semibold text-lg">
             {monthNames[currentMonth]} {currentYear}
           </h3>
-          <button
-            onClick={nextMonth}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+          <button onClick={nextMonth} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
@@ -204,30 +191,122 @@ export function MultiViewCalendar({
     );
   };
 
+  // --- WIZARD VIEW (New Dual-Mode) ---
+  const renderDualModeView = () => {
+    // Generate dates: 7 or 30 days starting from minDate (or today)
+    const startDate = minDate ? new Date(minDate) : new Date();
+    // Reset to start of day
+    startDate.setHours(0, 0, 0, 0);
+
+    const checkDate = new Date();
+    checkDate.setHours(0, 0, 0, 0);
+    // If minDate is vastly in past, maybe snap to today? Assuming minDate is usually today for bookings.
+
+    const count = calendarMode === 'compact' ? 7 : 35; // 35 to fill grid nicely
+    const dates: Date[] = [];
+    for (let i = 0; i < count; i++) {
+      const d = new Date(startDate);
+      d.setDate(startDate.getDate() + i);
+      dates.push(d);
+    }
+
+    return (
+      <div className={`bg-white rounded-xl border border-gray-200 overflow-hidden transition-all duration-300 ease-in-out ${calendarMode === 'compact' ? 'p-2' : 'p-4'}`}>
+        {/* Header - Only in expanded mode or just title */}
+        <div className="flex items-center justify-between mb-2 px-2">
+          <span className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+            {calendarMode === 'compact' ? 'Ближайшие дни' : 'Календарь'}
+          </span>
+          {/* Maybe put month name here if needed */}
+        </div>
+
+        {/* Grid */}
+        <div className={`grid gap-2 transition-all duration-300 ${calendarMode === 'compact'
+            ? 'grid-cols-4 sm:grid-cols-7'
+            : 'grid-cols-7'
+          }`}>
+          {dates.map((date, i) => {
+            const isSelected = isSameDay(date, selectedDate);
+            const isTodayDate = isSameDay(date, new Date());
+            const dayName = dayNames[date.getDay() === 0 ? 6 : date.getDay() - 1]; // 0=Sun -> index 6
+
+            return (
+              <button
+                key={date.toISOString()}
+                onClick={() => onDateSelect(date)}
+                className={`
+                            relative flex flex-col items-center justify-center rounded-xl transition-all duration-200 border
+                            ${calendarMode === 'compact' ? 'h-20 sm:h-24' : 'aspect-square h-12'}
+                            ${isSelected
+                    ? 'bg-[#ff3131] border-[#ff3131] text-white shadow-md scale-[1.02]'
+                    : isTodayDate
+                      ? 'bg-red-50 border-red-200 text-gray-900'
+                      : 'bg-white border-transparent hover:border-gray-200 hover:bg-gray-50 text-gray-700'
+                  }
+                        `}
+              >
+                {/* Weekday */}
+                <span className={`
+                             font-medium 
+                             ${isSelected ? 'text-white/90' : 'text-gray-400'}
+                             ${calendarMode === 'compact' ? 'text-xs uppercase mb-1' : 'text-[10px]'}
+                         `}>
+                  {dayName}
+                </span>
+
+                {/* Day Number */}
+                <span className={`
+                             font-bold leading-none
+                             ${calendarMode === 'compact' ? 'text-2xl' : 'text-base'}
+                         `}>
+                  {date.getDate()}
+                </span>
+
+                {/* Month label for 1st of month */}
+                {date.getDate() === 1 && (
+                  <span className="absolute -top-2 -right-2 bg-gray-900 text-white text-[9px] px-1.5 py-0.5 rounded-full z-10">
+                    {monthNames[date.getMonth()].slice(0, 3)}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Toggle Button */}
+        <div className="mt-4 pt-2 border-t border-dashed border-gray-100 text-center">
+          <button
+            onClick={() => setCalendarMode(calendarMode === 'compact' ? 'expanded' : 'compact')}
+            className="text-sm font-medium text-[#ff3131] hover:text-[#d42626] transition-colors py-2 px-4 rounded-lg hover:bg-red-50 inline-flex items-center gap-1"
+          >
+            {calendarMode === 'compact' ? (
+              <>Показать на месяц <ChevronRight className="w-4 h-4 rotate-90" /></>
+            ) : (
+              <>Свернуть <ChevronLeft className="w-4 h-4 rotate-90" /></>
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderDayView = () => {
-    const hours = Array.from({ length: 12 }, (_, i) => i + 9); // 9:00 to 20:00
+    // ... existing day view logic ...
+    const hours = Array.from({ length: 12 }, (_, i) => i + 9);
     const dayBookings = getBookingsForDate(selectedDate);
 
     return (
       <div className="bg-white rounded-xl border border-gray-200">
         <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          <button
-            onClick={prevDay}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+          <button onClick={prevDay} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <ChevronLeft className="w-5 h-5" />
           </button>
           <h3 className="font-semibold text-lg text-center flex-1">
             {selectedDate.toLocaleDateString('ru-RU', {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
+              weekday: 'long', month: 'long', day: 'numeric',
             })}
           </h3>
-          <button
-            onClick={nextDay}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+          <button onClick={nextDay} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
@@ -244,14 +323,9 @@ export function MultiViewCalendar({
                     return bookingHour === hour;
                   })
                   .map((booking) => (
-                    <div
-                      key={booking.id}
-                      className="bg-white border-l-4 border-l-[#ff3131] shadow-sm rounded-r-lg p-2 mb-2"
-                    >
+                    <div key={booking.id} className="bg-white border-l-4 border-l-[#ff3131] shadow-sm rounded-r-lg p-2 mb-2">
                       <div className="font-semibold text-sm">{booking.clientName}</div>
-                      <div className="text-xs text-gray-600">
-                        {booking.time} • {booking.service}
-                      </div>
+                      <div className="text-xs text-gray-600">{booking.time} • {booking.service}</div>
                       <div className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{booking.master}</div>
                     </div>
                   ))}
@@ -265,7 +339,10 @@ export function MultiViewCalendar({
 
   return (
     <div className="space-y-4">
-      {viewMode === 'month' ? renderMonthView() : renderDayView()}
+      {viewMode === 'day'
+        ? renderDayView()
+        : variant === 'wizard' ? renderDualModeView() : renderMonthView()
+      }
     </div>
   );
 }

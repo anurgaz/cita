@@ -286,6 +286,7 @@ export function MasterDateTimeStep({
               viewMode="month"
               showViewToggle={false}
               minDate={new Date()}
+              variant="wizard"
             />
           </div>
         </div>
