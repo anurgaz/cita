@@ -107,6 +107,8 @@ model Schedule {
   dayOfWeek  Int      // 0-6 (0 = воскресенье, 1 = понедельник, ...)
   startTime  String   // формат "09:00"
   endTime    String   // формат "18:00"
+  breakStartTime String? // формат "13:00"
+  breakEndTime   String? // формат "14:00"
   isActive   Boolean  @default(true)
   businessId String
   business   Business @relation(fields: [businessId], references: [id])

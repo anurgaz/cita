@@ -116,6 +116,8 @@ async function main() {
                 dayOfWeek: day,
                 startTime: '09:00',
                 endTime: '18:00',
+                breakStartTime: '13:00',
+                breakEndTime: '14:00',
                 isActive: true,
                 businessId
             }
