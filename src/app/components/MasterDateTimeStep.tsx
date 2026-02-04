@@ -92,12 +92,13 @@ export function MasterDateTimeStep({
     setSelectedTime(''); // Reset time on date/master change
   }, [selectedDate, selectedMasterId, slug]);
 
-  // Fetch schedule on mount
+  // Fetch schedule when master or slug changes
   useEffect(() => {
     const fetchSchedule = async () => {
       if (!slug) return;
       try {
-        const data = await publicAPI.getScheduleBySlug(slug);
+        const effectiveMasterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
+        const data = await publicAPI.getScheduleBySlug(slug, effectiveMasterId);
         setSchedules(data || []);
       } catch (error) {
         console.error('Error fetching schedule:', error);
@@ -105,7 +106,7 @@ export function MasterDateTimeStep({
       }
     };
     fetchSchedule();
-  }, [slug]);
+  }, [slug, selectedMasterId]);
 
   // Calculate working hours and break time for the selected day from schedule
   const { START_HOUR, END_HOUR, isWorkingDay, breakInterval } = useMemo(() => {

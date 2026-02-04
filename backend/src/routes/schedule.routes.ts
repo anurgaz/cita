@@ -14,6 +14,7 @@ const scheduleSchema = z.object({
 });
 
 // Get schedule by business slug (public)
+// Optional query param: masterId - if provided, returns effective schedule for that master
 router.get('/business/:slug', async (req, res) => {
     try {
         const business = await prisma.business.findUnique({
@@ -24,8 +25,47 @@ router.get('/business/:slug', async (req, res) => {
             return res.status(404).json({ error: 'Business not found' });
         }
 
+        const masterId = req.query.masterId as string | undefined;
+
+        if (masterId) {
+            // Fetch default schedule
+            const defaultSchedule = await prisma.schedule.findMany({
+                where: { businessId: business.id, masterId: null },
+                orderBy: { dayOfWeek: 'asc' },
+            });
+
+            // Fetch master overrides
+            const masterSchedule = await prisma.schedule.findMany({
+                where: { businessId: business.id, masterId },
+                orderBy: { dayOfWeek: 'asc' },
+            });
+
+            // Merge: Master Schedule > Default Schedule
+            // Create a map of dayOfWeek -> Schedule
+            const scheduleMap = new Map();
+
+            // Populate with default first
+            defaultSchedule.forEach(s => scheduleMap.set(s.dayOfWeek, s));
+
+            // Overwrite with master specific
+            masterSchedule.forEach(s => scheduleMap.set(s.dayOfWeek, s));
+
+            // Convert back to array (0-6)
+            const effectiveSchedule = Array.from(scheduleMap.values()).sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+
+            return res.json(effectiveSchedule);
+        }
+
+        // Default behavior (business schedule only? or all? Legacy behavior was just findMany businessId)
+        // If we want just the "Base" schedule displayed on landing, we should filter masterId: null.
+        // But let's keep it safe compatible with existing admin UI which calls other endpoints usually.
+        // Admin UI uses GET /, not this public one.
+        // Booking page uses this.
+
+        // If no master specified, return ONLY the default business schedule (masterId: null)
+        // This is safer than returning random master schedules mixed in.
         const schedule = await prisma.schedule.findMany({
-            where: { businessId: business.id },
+            where: { businessId: business.id, masterId: null },
             orderBy: { dayOfWeek: 'asc' },
         });
 

@@ -174,6 +174,9 @@ router.get('/business/:slug/slots', async (req, res) => {
 
         // Parse date query to start and end of day
         const queryDate = new Date(date);
+        const dayOfWeek = queryDate.getDay(); // 0-6 (Sun-Sat) normalized to match Prisma if needed. JS getDay() is 0=Sun. Prisma is strict intake? Zod logic below uses Date.
+        // Prisma Schedule: 0=Sun, 1=Mon... match JS getDay()
+
         const startOfDay = new Date(queryDate.setHours(0, 0, 0, 0));
         const endOfDay = new Date(queryDate.setHours(23, 59, 59, 999));
 
@@ -189,6 +192,7 @@ router.get('/business/:slug/slots', async (req, res) => {
                 const currentTotalMinutes = startTotalMinutes + (i * 15);
                 const hour = Math.floor(currentTotalMinutes / 60);
                 const minute = currentTotalMinutes % 60;
+                if (hour >= 24) continue; // cap at midnight
 
                 const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
                 slots.push(timeString);
@@ -196,8 +200,99 @@ router.get('/business/:slug/slots', async (req, res) => {
             return slots;
         };
 
+        // Helper: Generate ALL slots for a day
+        const generateAllDaySlots = () => {
+            const slots: string[] = [];
+            for (let h = 0; h < 24; h++) {
+                for (let m = 0; m < 60; m += 15) {
+                    slots.push(`${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`);
+                }
+            }
+            return slots;
+        };
+
+        // Helper: Check if a slot is within a time range [start, end)
+        const isTimeinRange = (time: string, start: string, end: string) => {
+            const t = timeToMinutes(time);
+            const s = timeToMinutes(start);
+            const e = timeToMinutes(end);
+            return t >= s && t < e;
+        };
+
+        const allDaySlots = generateAllDaySlots();
+        const busySlotsSet = new Set<string>();
+
+        // 1. Determine Effective Schedule
+        // If masterId provided, check master schedule first, then fallback to default
+        let schedule = null;
+
         if (masterId && typeof masterId === 'string') {
-            // Per-master mode: return slots busy for this specific master
+            // Try specific master schedule
+            schedule = await prisma.schedule.findUnique({
+                where: {
+                    businessId_dayOfWeek_masterId: {
+                        businessId: business.id,
+                        dayOfWeek,
+                        masterId: masterId
+                    }
+                }
+            });
+        }
+
+        // Fallback to business default if no master specific schedule found (and regardless of whether masterId was passed, 
+        // if we are in "Any master" mode we might need logic too, but "Any Master" behavior is complex)
+        // Actually for "Any Master", we rely on existing logic of checking if ALL masters are busy.
+        // BUT we must also check if ALL masters are OFF.
+
+        if (!schedule && masterId && typeof masterId === 'string') {
+            // Fallback
+            schedule = await prisma.schedule.findUnique({
+                where: {
+                    businessId_dayOfWeek_masterId: {
+                        businessId: business.id,
+                        dayOfWeek,
+                        masterId: null as any // Prisma workaround for null compount index if needed, or just finding first
+                    }
+                }
+            });
+            // Actually allow finding via findFirst to be safe if index types are strict
+            if (!schedule) {
+                schedule = await prisma.schedule.findFirst({
+                    where: {
+                        businessId: business.id,
+                        dayOfWeek,
+                        masterId: null
+                    }
+                });
+            }
+        }
+
+        // IF SPECIFIC MASTER MODE
+        if (masterId && typeof masterId === 'string') {
+            // If still no schedule found -> Default to CLOSED (no working hours defined)
+            if (!schedule || !schedule.isActive) {
+                // Return ALL slots as busy
+                return res.json(allDaySlots);
+            }
+
+            // Calculate Non-Working Slots (Before Start, After End, During Break)
+            const nonWorkingSlots = allDaySlots.filter(slot => {
+                // Too early?
+                if (timeToMinutes(slot) < timeToMinutes(schedule.startTime)) return true;
+                // Too late? (Slot time must be strictly less than endTime to be startable? usually working hours 09:00-18:00 means you can start at 17:45 max for 15m service?)
+                // Usually endTime is "closing time". So a 15 min slot at 18:00 is out.
+                if (timeToMinutes(slot) >= timeToMinutes(schedule.endTime)) return true;
+
+                // In break?
+                if (schedule.breakStartTime && schedule.breakEndTime) {
+                    if (isTimeinRange(slot, schedule.breakStartTime, schedule.breakEndTime)) return true;
+                }
+                return false;
+            });
+
+            nonWorkingSlots.forEach(s => busySlotsSet.add(s));
+
+            // Add Booking Conflicts
             const bookings = await prisma.booking.findMany({
                 where: {
                     businessId: business.id,
@@ -211,7 +306,6 @@ router.get('/business/:slug/slots', async (req, res) => {
                 },
             });
 
-            const busySlotsSet = new Set<string>();
             bookings.forEach(booking => {
                 generateBusySlots(booking.time, booking.service.duration)
                     .forEach(slot => busySlotsSet.add(slot));
@@ -220,16 +314,52 @@ router.get('/business/:slug/slots', async (req, res) => {
             return res.json(Array.from(busySlotsSet));
         }
 
-        // "Any master" mode: a slot is busy only if ALL masters are booked at that time
+        // "ANY MASTER" MODE
+        // Complex: A slot is busy ONLY if ALL masters are either (a) Off / Closed OR (b) Booked.
         const masters = await prisma.master.findMany({
             where: { businessId: business.id },
             select: { id: true },
         });
 
         if (masters.length === 0) {
-            return res.json([]);
+            return res.json(allDaySlots); // No masters = nothing available
         }
 
+        // We need to know availability for EACH master to intersect or union
+        // Map<MasterId, Set<BusySlots>>
+        const masterBusySlotsMap = new Map<string, Set<string>>();
+
+        // Fetch Default Schedule once
+        const defaultSchedule = await prisma.schedule.findFirst({
+            where: { businessId: business.id, dayOfWeek, masterId: null }
+        });
+
+        // 1. Calculate Schedule-based unavailability for each master
+        for (const master of masters) {
+            // Try find override
+            let mSchedule = await prisma.schedule.findFirst({
+                where: { businessId: business.id, dayOfWeek, masterId: master.id }
+            });
+            if (!mSchedule) mSchedule = defaultSchedule;
+
+            const mSet = new Set<string>();
+
+            if (!mSchedule || !mSchedule.isActive) {
+                // Master is fully OFF
+                allDaySlots.forEach(s => mSet.add(s));
+            } else {
+                allDaySlots.forEach(slot => {
+                    if (timeToMinutes(slot) < timeToMinutes(mSchedule!.startTime)) mSet.add(slot);
+                    if (timeToMinutes(slot) >= timeToMinutes(mSchedule!.endTime)) mSet.add(slot);
+                    if (mSchedule!.breakStartTime && mSchedule!.breakEndTime) {
+                        if (isTimeinRange(slot, mSchedule!.breakStartTime, mSchedule!.breakEndTime)) mSet.add(slot);
+                    }
+                });
+            }
+            masterBusySlotsMap.set(master.id, mSet);
+        }
+
+        // 2. Add Booking-based unavailability
         const bookings = await prisma.booking.findMany({
             where: {
                 businessId: business.id,
@@ -243,30 +373,30 @@ router.get('/business/:slug/slots', async (req, res) => {
             },
         });
 
-        // For each slot, track which masters are busy
-        const slotBusyMasters = new Map<string, Set<string>>();
-
         bookings.forEach(booking => {
-            const slots = generateBusySlots(booking.time, booking.service.duration);
-            slots.forEach(slot => {
-                if (!slotBusyMasters.has(slot)) {
-                    slotBusyMasters.set(slot, new Set());
-                }
-                slotBusyMasters.get(slot)!.add(booking.masterId);
-            });
-        });
-
-        // A slot is busy only when ALL masters are occupied
-        const totalMasters = masters.length;
-        const busySlots: string[] = [];
-
-        slotBusyMasters.forEach((busyMasterIds, slot) => {
-            if (busyMasterIds.size >= totalMasters) {
-                busySlots.push(slot);
+            const mSet = masterBusySlotsMap.get(booking.masterId);
+            if (mSet) {
+                generateBusySlots(booking.time, booking.service.duration)
+                    .forEach(slot => mSet.add(slot));
             }
         });
 
-        res.json(busySlots);
+        // 3. A slot is globally busy if ALL masters has it in their busy Set
+        const finalBusySlots: string[] = [];
+
+        allDaySlots.forEach(slot => {
+            let allBusy = true;
+            for (const master of masters) {
+                if (!masterBusySlotsMap.get(master.id)?.has(slot)) {
+                    allBusy = false;
+                    break;
+                }
+            }
+            if (allBusy) finalBusySlots.push(slot);
+        });
+
+        res.json(finalBusySlots);
+
     } catch (error) {
         console.error('Error fetching slots:', error);
         res.status(500).json({ error: 'Failed to fetch slots' });

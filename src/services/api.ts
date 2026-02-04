@@ -212,8 +212,8 @@ export const publicAPI = {
         apiCall<Master[]>(`/masters/business/${slug}`),
 
     // Get schedule for a business
-    getScheduleBySlug: (slug: string) =>
-        apiCall<Schedule[]>(`/schedule/business/${slug}`),
+    getScheduleBySlug: (slug: string, masterId?: string) =>
+        apiCall<Schedule[]>(`/schedule/business/${slug}${masterId && masterId !== 'any' ? `?masterId=${masterId}` : ''}`),
 
     // Get busy time slots for a specific date (optionally filtered by master)
     getBusySlots: (slug: string, date: string, masterId?: string) =>
