@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { LogIn, X, Phone, Loader2 } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { authAPI } from "@/services/api";
@@ -8,8 +9,9 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState(searchParams.get("email") || "");
+  const [password, setPassword] = useState(searchParams.get("password") || "");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 

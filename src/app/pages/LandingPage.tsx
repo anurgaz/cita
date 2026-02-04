@@ -58,6 +58,26 @@ export function LandingPage() {
         >
           СОЗДАТЬ РАСПИСАНИЕ
         </button>
+
+        <div className="mt-8 flex flex-col gap-3 justify-center items-center">
+          <p className="text-gray-500 text-sm font-medium">Попробовать демо:</p>
+          <div className="flex flex-wrap gap-3 justify-center">
+            <a
+              href="/my/7017221893?email=anuar722@gmail.com&password=123456"
+              className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 hover:border-[#ff3131] hover:text-[#ff3131] transition-all flex items-center gap-2 shadow-sm"
+            >
+              <span>🏢</span>
+              как поставщик
+            </a>
+            <a
+              href="/7017221893"
+              className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 hover:border-[#ff3131] hover:text-[#ff3131] transition-all flex items-center gap-2 shadow-sm"
+            >
+              <span>👤</span>
+              как клиент
+            </a>
+          </div>
+        </div>
       </div>
 
       {/* Features */}
