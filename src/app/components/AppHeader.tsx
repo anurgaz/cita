@@ -34,8 +34,8 @@ export function AppHeader({
                 key={step}
                 onClick={() => canClick && onStepClick(step)}
                 disabled={!canClick}
-                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center text-sm font-medium transition-all ${step === currentStep
-                  ? "bg-[#ff3131] text-white"
+                className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center text-xl font-bold transition-all shadow-sm ${step === currentStep
+                  ? "bg-[#ff3131] text-white transform scale-105"
                   : step < currentStep
                     ? "bg-white text-[#ff3131] cursor-pointer hover:bg-[#ff3131]/10"
                     : "bg-white text-[#ff3131] opacity-50"

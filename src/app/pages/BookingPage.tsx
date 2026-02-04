@@ -129,8 +129,8 @@ export function BookingPage() {
         setCurrentStep(3);
     };
 
-    const handleConfirm = useCallback(async () => {
-        if (!slug || !serviceData || !masterDateTimeData) {
+    const handleConfirm = useCallback(async (contactData?: { firstName: string; phone: string; notes: string }) => {
+        if (!slug || !serviceData || !masterDateTimeData || !contactData) {
             alert('Не все данные заполнены');
             return;
         }
@@ -153,11 +153,14 @@ export function BookingPage() {
                 masterId: masterDateTimeData.masterId === 'any' ? undefined : masterDateTimeData.masterId,
                 date: localDate,
                 time: masterDateTimeData.time,
-                firstName: masterDateTimeData.firstName,
-                phone: masterDateTimeData.phone,
-                notes: masterDateTimeData.notes,
+                firstName: contactData.firstName,
+                phone: contactData.phone,
+                notes: contactData.notes,
                 recaptchaToken,
             });
+
+            // Update state with final contact details for display/persistence
+            setMasterDateTimeData(prev => prev ? ({ ...prev, ...contactData }) : null);
 
             setBookingId(booking.id);
             setAssignedMasterName(booking.master.name);
@@ -178,7 +181,7 @@ export function BookingPage() {
             const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
             alert(errorMessage);
         }
-    }, [slug, serviceData, masterDateTimeData, executeRecaptcha]);
+    }, [slug, serviceData, masterDateTimeData, executeRecaptcha, businessName]);
 
     const handleNewBooking = () => {
         setCurrentStep(1);

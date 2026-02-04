@@ -17,7 +17,7 @@ interface Service {
 interface ConfirmationStepProps {
   masterData: { master: string; masterId?: string; service: Service };
   dateTimeData: { date: Date; time: string; firstName: string; phone: string; notes: string };
-  onConfirm: () => void;
+  onConfirm: (contactData?: { firstName: string; phone: string; notes: string }) => void;
   onBack: () => void;
   isConfirmed?: boolean;
   onNewBooking?: () => void;
@@ -106,9 +106,31 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   // Service name logic
   const displayServiceName = actualBookingData?.service?.name || masterData.service.name;
 
+  const [firstName, setFirstName] = useState(dateTimeData.firstName || '');
+  const [phone, setPhone] = useState(dateTimeData.phone || '');
+  const [notes, setNotes] = useState(dateTimeData.notes || '');
+
+  // Update local state if props change (e.g. going back and forth)
+  useEffect(() => {
+    if (dateTimeData.firstName) setFirstName(dateTimeData.firstName);
+    if (dateTimeData.phone) setPhone(dateTimeData.phone);
+    if (dateTimeData.notes) setNotes(dateTimeData.notes);
+  }, [dateTimeData]);
+
+  const handleConfirmClick = () => {
+    // Validate
+    if (!firstName.trim()) {
+      alert('Пожалуйста, введите ваше имя');
+      return;
+    }
+
+    // Pass updated data back
+    onConfirm({ firstName, phone, notes });
+  }
+
   return (
     <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
-      {/* Status Banner when confirmed */}
+      {/* ... keeping status banner ... */}
       {isConfirmed && (
         <div className="max-w-4xl mx-auto mb-6">
           {bookingStatus === 'pending' && (
@@ -195,34 +217,78 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
           </div>
         </div>
 
-        {/* Contact Info */}
+        {/* Contact Info (Editable) */}
         <div>
-          <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Контактная информация</h3>
-          <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-start gap-3">
-              <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
+          <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Ваши данные</h3>
+
+          {!isConfirmed ? (
+            <div className="space-y-4">
               <div>
-                <p className="text-sm text-gray-500">Имя</p>
-                <p className="text-gray-900 font-medium">{dateTimeData.firstName}</p>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Имя <span className="text-[#ff3131]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all shadow-sm"
+                  placeholder="Как к вам обращаться"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Телефон
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(normalizePhone(e.target.value))} // Assuming normalizePhone handles formatting or import formatPhone
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all shadow-sm"
+                  placeholder="Для уведомлений"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Заметка
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full h-20 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all resize-none shadow-sm"
+                  placeholder="Пожелания..."
+                />
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Phone className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-              <div>
-                <p className="text-sm text-gray-500">Телефон</p>
-                <p className="text-gray-900">{dateTimeData.phone}</p>
-              </div>
-            </div>
-            {dateTimeData.notes && (
+          ) : (
+            // Read-only view after confirmation
+            <div className="space-y-3 sm:space-y-4">
               <div className="flex items-start gap-3">
-                <FileText className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
+                <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
                 <div>
-                  <p className="text-sm text-gray-500">Заметка</p>
-                  <p className="text-gray-600">{dateTimeData.notes}</p>
+                  <p className="text-sm text-gray-500">Имя</p>
+                  <p className="text-gray-900 font-medium">{firstName}</p>
                 </div>
               </div>
-            )}
-          </div>
+              <div className="flex items-start gap-3">
+                <Phone className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
+                <div>
+                  <p className="text-sm text-gray-500">Телефон</p>
+                  <p className="text-gray-900">{phone || 'Не указан'}</p>
+                </div>
+              </div>
+              {notes && (
+                <div className="flex items-start gap-3">
+                  <FileText className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm text-gray-500">Заметка</p>
+                    <p className="text-gray-600">{notes}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -248,7 +314,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                 const telegramWindow = window.open(getTelegramSubscribeLink(), '_blank');
 
                 // Then call confirm API
-                onConfirm();
+                handleConfirmClick();
 
                 // Focus the Telegram window if it was opened
                 if (telegramWindow) {

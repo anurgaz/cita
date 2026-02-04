@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Lock, User } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
 import { publicAPI, type Schedule } from '@/services/api';
-import { formatPhoneInput } from '@/utils/phone';
+
 
 interface Service {
   id: string;
@@ -62,9 +62,6 @@ export function MasterDateTimeStep({
   const [selectedTime, setSelectedTime] = useState<string>(
     initialData?.time || '',
   );
-  const [firstName, setFirstName] = useState(initialData?.firstName || '');
-  const [phone, setPhone] = useState(initialData?.phone || '');
-  const [notes, setNotes] = useState(initialData?.notes || '');
   const [busySlots, setBusySlots] = useState<string[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
 
@@ -138,16 +135,16 @@ export function MasterDateTimeStep({
   };
 
   const handleNext = () => {
-    if (selectedDate && selectedTime && firstName) {
+    if (selectedDate && selectedTime) {
       const master = availableMasters.find((m) => m.id === selectedMasterId);
       onNext({
         masterId: selectedMasterId,
         masterName: selectedMasterId === 'any' ? 'Любой мастер' : (master?.name || selectedMasterId),
         date: selectedDate,
         time: selectedTime,
-        firstName,
-        phone,
-        notes,
+        firstName: '', // Moved to Step 3
+        phone: '',    // Moved to Step 3
+        notes: '',    // Moved to Step 3
       });
     }
   };
@@ -222,10 +219,9 @@ export function MasterDateTimeStep({
   /* Validation: 
    - Date selected
    - Time selected
-   - FirstName present
    - NO COLLISION for the selected time (critical fix)
   */
-  const isValid = selectedDate && selectedTime && firstName && !checkCollision(selectedTime, serviceDuration);
+  const isValid = selectedDate && selectedTime && !checkCollision(selectedTime, serviceDuration);
 
   return (
     <div className="flex-1 px-4 sm:px-8 py-8">
@@ -484,57 +480,6 @@ export function MasterDateTimeStep({
             </>
           )}
 
-        </div>
-
-        {/* Contact Information Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-4 bg-gray-50 border-b border-gray-100">
-            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
-              <span className="w-2 h-6 bg-[#ff3131] rounded-full"></span>
-              3. Ваши данные
-            </h3>
-          </div>
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Имя <span className="text-[#ff3131]">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
-                  placeholder="Ваше имя"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Телефон <span className="text-gray-400 font-normal text-xs">* не обязательно, но желательно</span>
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all"
-                  placeholder="7xxx-xxx-xx-xx"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                Заметка для мастера
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full h-[126px] px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all resize-none"
-                placeholder="Если есть особые пожелания..."
-              />
-            </div>
-          </div>
         </div>
 
         {/* Navigation buttons */}
