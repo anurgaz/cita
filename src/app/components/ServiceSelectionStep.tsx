@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { ChevronRight, Clock } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { ChevronRight, Clock, ChevronDown, FolderOpen } from "lucide-react";
 
 interface Service {
   id: string;
@@ -26,7 +26,12 @@ export function ServiceSelectionStep({
   const [selectedService, setSelectedService] = useState<Service | null>(
     initialData?.service || null,
   );
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+
+  // State for expanded categories
+  // Initialize with all open or just the first one? Or none?
+  // User wants "dropdown tree", usually starts collapsed or first open.
+  // Let's keep track of expanded category IDs.
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
   const handleNext = () => {
     if (selectedService) {
@@ -34,99 +39,137 @@ export function ServiceSelectionStep({
     }
   };
 
-  // Derive unique categories
-  const categories = useMemo(() => {
-    const cats: { id: string; name: string }[] = [];
-    const seen = new Set<string>();
+  // Group services by category
+  const groupedServices = useMemo(() => {
+    const groups: Record<string, { category: { id: string, name: string } | null, services: Service[] }> = {};
 
-    services.forEach(s => {
-      if (s.category && !seen.has(s.category.id)) {
-        seen.add(s.category.id);
-        cats.push(s.category);
+    services.forEach(service => {
+      if (service.category) {
+        if (!groups[service.category.id]) {
+          groups[service.category.id] = {
+            category: service.category,
+            services: []
+          };
+        }
+        groups[service.category.id].services.push(service);
+      } else {
+        if (!groups['uncategorized']) {
+          groups['uncategorized'] = {
+            category: null,
+            services: []
+          };
+        }
+        groups['uncategorized'].services.push(service);
       }
     });
 
-    return cats.sort((a, b) => a.name.localeCompare(b.name));
+    // Sort valid categories by name
+    const sortedIds = Object.keys(groups)
+      .filter(id => id !== 'uncategorized')
+      .sort((a, b) => groups[a].category!.name.localeCompare(groups[b].category!.name));
+
+    // Add uncategorized at the end
+    if (groups['uncategorized']) {
+      sortedIds.push('uncategorized');
+    }
+
+    return sortedIds.map(id => ({
+      id,
+      name: groups[id].category?.name || 'Другое', // 'Other' for uncategorized
+      services: groups[id].services,
+      isUncategorized: id === 'uncategorized'
+    }));
   }, [services]);
 
-  // Filter services
-  const filteredServices = useMemo(() => {
-    if (selectedCategory === 'all') return services;
-    return services.filter(s => s.category?.id === selectedCategory);
-  }, [services, selectedCategory]);
+  // Initial expand logic: if a service is selected, expand its category.
+  // Otherwise, if there are categories, maybe expand the first one?
+  useEffect(() => {
+    if (selectedService && selectedService.category) {
+      setExpandedCategories(prev => new Set(prev).add(selectedService.category!.id));
+    } else if (selectedService && !selectedService.category) {
+      setExpandedCategories(prev => new Set(prev).add('uncategorized'));
+    } else if (groupedServices.length > 0 && expandedCategories.size === 0) {
+      // Optionally open the first category by default
+      // setExpandedCategories(new Set([groupedServices[0].id]));
+    }
+  }, [selectedService]);
+  // Dependency on selectedService is intentionally limited to initial mount or when it changes externally, 
+  // but we don't want to re-collapse things randomly. 
+  // Actually, standard accordion behavior is usually user-controlled. 
+  // The auto-expand logic should probably only run on mount if initialData is present.
 
-  // Determine if we should show category chips (Progressive Disclosure: only if 2+ categories)
-  const showCategories = categories.length >= 2;
+  const toggleCategory = (id: string) => {
+    const newSet = new Set(expandedCategories);
+    if (newSet.has(id)) {
+      newSet.delete(id);
+    } else {
+      newSet.add(id);
+    }
+    setExpandedCategories(newSet);
+  };
 
   return (
     <div className="flex-1 px-4 sm:px-8 py-8">
       <div className="max-w-4xl mx-auto">
         <div>
-          <h3 className="text-xl font-semibold mb-4 text-center sm:text-left">Выберите услугу</h3>
+          <h3 className="text-xl font-semibold mb-6 text-center sm:text-left">Выберите услугу</h3>
 
-          {/* Category Chips */}
-          {showCategories && (
-            <div className="flex gap-2 overflow-x-auto pb-6 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-hide no-scrollbar">
-              <button
-                onClick={() => setSelectedCategory('all')}
-                className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedCategory === 'all'
-                    ? 'bg-[#ff3131] text-white shadow-md shadow-red-200'
-                    : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-              >
-                Все
-              </button>
-              {categories.map(cat => (
+          <div className="space-y-4">
+            {groupedServices.map(group => (
+              <div key={group.id} className="border border-gray-100 rounded-xl overflow-hidden bg-white shadow-sm">
+                {/* Category Header */}
                 <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedCategory === cat.id
-                      ? 'bg-[#ff3131] text-white shadow-md shadow-red-200'
-                      : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-                    }`}
+                  onClick={() => toggleCategory(group.id)}
+                  className="w-full flex items-center justify-between p-4 bg-gray-50 hover:bg-gray-100 transition-colors"
                 >
-                  {cat.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3">
-            {filteredServices.length === 0 ? (
-              <div className="text-center py-12 text-gray-400 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                В этой категории нет услуг
-              </div>
-            ) : (
-              filteredServices.map((service) => (
-                <button
-                  key={service.id}
-                  onClick={() => setSelectedService(service)}
-                  className={`p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden ${selectedService?.id === service.id
-                      ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
-                      : "border-gray-200 hover:border-[#ff3131] bg-white hover:shadow-md"
-                    }`}
-                >
-                  <div className="flex items-center justify-between relative z-10">
-                    <div className="flex-1">
-                      <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
-                      <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>{service.duration} мин</span>
-                        </div>
-                        {service.category && (
-                          <span className="text-xs bg-gray-100 px-2 py-0.5 rounded-full text-gray-500">
-                            {service.category.name}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-xl font-bold text-[#ff3131] pl-4">
-                      {service.price} ₸
-                    </div>
+                  <div className="flex items-center gap-2 font-medium text-gray-800">
+                    <FolderOpen className="w-5 h-5 text-gray-400" />
+                    <span className="text-lg">{group.name}</span>
+                    <span className="text-sm text-gray-400 bg-white px-2 py-0.5 rounded-full border border-gray-100">
+                      {group.services.length}
+                    </span>
                   </div>
+                  <ChevronDown
+                    className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${expandedCategories.has(group.id) ? 'transform rotate-180' : ''}`}
+                  />
                 </button>
-              ))
+
+                {/* Services List (Accordian Body) */}
+                {expandedCategories.has(group.id) && (
+                  <div className="p-2 space-y-2 animate-in slide-in-from-top-2 fade-in duration-200">
+                    {group.services.map(service => (
+                      <button
+                        key={service.id}
+                        onClick={() => setSelectedService(service)}
+                        className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex items-center justify-between ${selectedService?.id === service.id
+                            ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
+                            : "border-transparent hover:bg-gray-50"
+                          }`}
+                      >
+                        <div className="flex-1">
+                          <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
+                          <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
+                            <div className="flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>{service.duration} мин</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-lg font-bold text-[#ff3131] pl-4">
+                          {service.price} ₸
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Empty State */}
+            {services.length === 0 && (
+              <div className="text-center py-12 text-gray-400 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                Список услуг пуст
+              </div>
             )}
           </div>
         </div>
