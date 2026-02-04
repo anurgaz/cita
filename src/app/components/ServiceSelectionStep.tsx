@@ -115,7 +115,7 @@ export function ServiceSelectionStep({
           <h3 className="text-xl font-semibold mb-6 text-center sm:text-left">Выберите услугу</h3>
 
           <div className="space-y-4">
-            {groupedServices.map(group => (
+            {groupedServices.filter(g => !g.isUncategorized).map(group => (
               <div key={group.id} className="border border-gray-100 rounded-xl overflow-hidden bg-white shadow-sm">
                 {/* Category Header */}
                 <button
@@ -134,7 +134,7 @@ export function ServiceSelectionStep({
                   />
                 </button>
 
-                {/* Services List (Accordian Body) */}
+                {/* Services List (Accordion Body) */}
                 {expandedCategories.has(group.id) && (
                   <div className="p-2 space-y-2 animate-in slide-in-from-top-2 fade-in duration-200">
                     {group.services.map(service => (
@@ -163,6 +163,31 @@ export function ServiceSelectionStep({
                   </div>
                 )}
               </div>
+            ))}
+
+            {/* Uncategorized Services (Flat List) */}
+            {groupedServices.find(g => g.isUncategorized)?.services.map(service => (
+              <button
+                key={service.id}
+                onClick={() => setSelectedService(service)}
+                className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex items-center justify-between bg-white ${selectedService?.id === service.id
+                    ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
+                    : "border-gray-200 hover:border-[#ff3131] hover:shadow-md"
+                  }`}
+              >
+                <div className="flex-1">
+                  <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
+                  <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{service.duration} мин</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-lg font-bold text-[#ff3131] pl-4">
+                  {service.price} ₸
+                </div>
+              </button>
             ))}
 
             {/* Empty State */}
