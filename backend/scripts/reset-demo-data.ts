@@ -109,7 +109,7 @@ async function main() {
 
     // 7. Create Default Schedule (Business Level)
     console.log('📅 Creating default schedule...');
-    const weekDays = [1, 2, 3, 4, 5]; // Mon-Fri
+    const weekDays = [1, 2, 3, 4, 5, 6, 0]; // Mon-Sun
     for (const day of weekDays) {
         await prisma.schedule.create({
             data: {
