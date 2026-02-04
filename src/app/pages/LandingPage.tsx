@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Smile, Heart } from "lucide-react";
+import { Smile, Heart, Send } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
 
@@ -103,7 +103,14 @@ export function LandingPage() {
 
       {/* Footer */}
       <div className="px-6 pt-2 pb-8 text-center text-sm text-gray-500">
-        <p>Powered by <span className="text-[#ff3131] font-semibold">Cita!</span></p>
+        <p className="flex items-center justify-center gap-1">
+          по всем вопросам
+          <a href="https://t.me/anurgaz" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[#0088cc] hover:underline font-medium">
+            <Send className="w-3 h-3" />
+            anurgaz
+          </a>
+          🙃
+        </p>
       </div>
     </div>
   );
