@@ -190,45 +190,14 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         }
     };
 
-    // Schedule handlers - with optimistic update
-    const handleUpdateSchedule = async (schedule: Schedule, updates: Partial<Schedule>) => {
-        // Optimistic update
+    // Schedule handlers - MANUAL SAVE ONLY
+    const handleUpdateSchedule = (schedule: Schedule, updates: Partial<Schedule>) => {
         setSchedules(prev => prev.map(s => s.id === schedule.id ? { ...s, ...updates } : s));
-
-        try {
-            await scheduleAPI.update(schedule.id, {
-                dayOfWeek: schedule.dayOfWeek,
-                startTime: updates.startTime || schedule.startTime,
-                endTime: updates.endTime || schedule.endTime,
-                isActive: updates.isActive !== undefined ? updates.isActive : schedule.isActive,
-                breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
-                breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
-            });
-            // NO REFETCH - rely on optimistic update to prevent UI flashing
-            // const updatedSchedules = await scheduleAPI.getAll();
-            // setSchedules(updatedSchedules);
-        } catch (err) {
-            // Revert on error
-            const original = await scheduleAPI.getAll();
-            setSchedules(original);
-            setError('Ошибка обновления расписания');
-        }
     };
 
-    // Apply schedule to all days
-    const applyToAllDays = async (sourceSchedule: Schedule) => {
-        const updates = schedules.map(s => ({
-            ...s,
-            startTime: sourceSchedule.startTime,
-            endTime: sourceSchedule.endTime,
-            isActive: sourceSchedule.isActive,
-            breakStartTime: sourceSchedule.breakStartTime,
-            breakEndTime: sourceSchedule.breakEndTime,
-        }));
-        setSchedules(updates);
-
+    const handleSaveSchedules = async () => {
         try {
-            await Promise.all(updates.map(s =>
+            await Promise.all(schedules.map(s =>
                 scheduleAPI.update(s.id, {
                     dayOfWeek: s.dayOfWeek,
                     startTime: s.startTime,
@@ -238,15 +207,34 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     breakEndTime: s.breakEndTime,
                 })
             ));
+            alert('Расписание сохранено');
+            await loadData(); // Reload to confirm
         } catch (err) {
-            setError('Ошибка применения ко всем дням');
-            const original = await scheduleAPI.getAll();
-            setSchedules(original);
+            setError('Ошибка сохранения расписания');
+            console.error(err);
         }
     };
 
+    const handleResetSchedules = async () => {
+        if (!confirm('Отменить внесенные изменения?')) return;
+        await loadData();
+    };
+
+    // Apply schedule to all days
+    const applyToAllDays = (sourceSchedule: Schedule) => {
+        const updates = schedules.map(s => ({
+            ...s,
+            startTime: sourceSchedule.startTime,
+            endTime: sourceSchedule.endTime,
+            isActive: sourceSchedule.isActive,
+            breakStartTime: sourceSchedule.breakStartTime,
+            breakEndTime: sourceSchedule.breakEndTime,
+        }));
+        setSchedules(updates);
+    };
+
     // Apply master schedule to all days
-    const applyMasterScheduleToAllDays = async (sourceSchedule: Schedule) => {
+    const applyMasterScheduleToAllDays = (sourceSchedule: Schedule) => {
         if (!selectedMasterForSchedule) return;
         const updates = masterSchedules.map(s => ({
             ...s,
@@ -257,25 +245,6 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             breakEndTime: sourceSchedule.breakEndTime,
         }));
         setMasterSchedules(updates);
-
-        try {
-            await Promise.all(updates.map(s =>
-                scheduleAPI.update(s.id, {
-                    dayOfWeek: s.dayOfWeek,
-                    startTime: s.startTime,
-                    endTime: s.endTime,
-                    isActive: s.isActive,
-                    breakStartTime: s.breakStartTime,
-                    breakEndTime: s.breakEndTime,
-                })
-            ));
-        } catch (err) {
-            setError('Ошибка применения ко всем дням');
-            if (selectedMasterForSchedule) {
-                const original = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
-                setMasterSchedules(original);
-            }
-        }
     };
 
     // Business handlers
@@ -287,6 +256,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         } catch (err) {
             setError('Ошибка сохранения');
         }
+    };
+
+    const handleResetBusiness = async () => {
+        if (!confirm('Сбросить изменения?')) return;
+        await loadData();
     };
 
     // Master schedule handlers
@@ -328,33 +302,36 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         }
     };
 
-    const handleUpdateMasterSchedule = async (schedule: Schedule, updates: Partial<Schedule>) => {
-        // Optimistic update
+    const handleUpdateMasterSchedule = (schedule: Schedule, updates: Partial<Schedule>) => {
         setMasterSchedules(prev => prev.map(s => s.id === schedule.id ? { ...s, ...updates } : s));
+    };
 
+    const handleSaveMasterSchedule = async () => {
         try {
-            await scheduleAPI.update(schedule.id, {
-                dayOfWeek: schedule.dayOfWeek,
-                startTime: updates.startTime || schedule.startTime,
-                endTime: updates.endTime || schedule.endTime,
-                isActive: updates.isActive !== undefined ? updates.isActive : schedule.isActive,
-                breakStartTime: 'breakStartTime' in updates ? updates.breakStartTime : schedule.breakStartTime,
-                breakEndTime: 'breakEndTime' in updates ? updates.breakEndTime : schedule.breakEndTime,
-            });
-            // NO REFETCH - rely on optimistic update
-            // if (selectedMasterForSchedule) {
-            //     const updatedSchedule = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
-            //     setMasterSchedules(updatedSchedule);
-            // }
-        } catch (err) {
-            // Revert optimistic update on error (by reloading original)
-            console.error('Update master schedule error:', err);
+            await Promise.all(masterSchedules.map(s =>
+                scheduleAPI.update(s.id, {
+                    dayOfWeek: s.dayOfWeek,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    isActive: s.isActive,
+                    breakStartTime: s.breakStartTime,
+                    breakEndTime: s.breakEndTime,
+                })
+            ));
+            alert('Расписание мастера сохранено');
             if (selectedMasterForSchedule) {
-                const original = await scheduleAPI.getMasterSchedule(selectedMasterForSchedule);
-                setMasterSchedules(original);
+                await loadMasterSchedule(selectedMasterForSchedule);
             }
-            setError('Ошибка обновления расписаниястера');
+        } catch (err) {
+            setError('Ошибка сохранения расписания мастера');
+            console.error(err);
         }
+    };
+
+    const handleResetMasterSchedule = async () => {
+        if (!selectedMasterForSchedule) return;
+        if (!confirm('Сбросить изменения мастера?')) return;
+        await loadMasterSchedule(selectedMasterForSchedule);
     };
 
     if (loading) {
@@ -549,6 +526,20 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                         </div>
                                     ))}
                             </div>
+                            <div className="mt-6 flex justify-end gap-3 border-t pt-4">
+                                <button
+                                    onClick={handleResetSchedules}
+                                    className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium"
+                                >
+                                    Сбросить
+                                </button>
+                                <button
+                                    onClick={handleSaveSchedules}
+                                    className="px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium flex items-center gap-2"
+                                >
+                                    <Save className="w-4 h-4" /> Сохранить расписание
+                                </button>
+                            </div>
                         </div>
 
                         {/* Per-Master Schedule */}
@@ -687,6 +678,20 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                             </div>
                                                         ))}
                                                 </div>
+                                                <div className="mt-6 flex justify-end gap-3 border-t pt-4">
+                                                    <button
+                                                        onClick={handleResetMasterSchedule}
+                                                        className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium"
+                                                    >
+                                                        Сбросить
+                                                    </button>
+                                                    <button
+                                                        onClick={handleSaveMasterSchedule}
+                                                        className="px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium flex items-center gap-2"
+                                                    >
+                                                        <Save className="w-4 h-4" /> Сохранить
+                                                    </button>
+                                                </div>
                                                 <button
                                                     onClick={() => handleDeleteMasterSchedule(selectedMasterForSchedule)}
                                                     className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
@@ -797,12 +802,20 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                         </a>
                                     </div>
                                 )}
-                                <button
-                                    onClick={handleSaveBusiness}
-                                    className="w-full py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
-                                >
-                                    Сохранить
-                                </button>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={handleResetBusiness}
+                                        className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium"
+                                    >
+                                        Сбросить
+                                    </button>
+                                    <button
+                                        onClick={handleSaveBusiness}
+                                        className="flex-1 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium"
+                                    >
+                                        Сохранить
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )
