@@ -79,69 +79,39 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     };
 
     // Service handlers
+    // Service handlers
     const handleSaveService = async (id: string, data: any) => {
         try {
-            // Update Service
+            // Update Service with masterIds directly
             await servicesAPI.update(id, {
                 name: data.name,
                 duration: Number(data.duration),
                 price: Number(data.price),
-                description: data.description || ''
+                description: data.description || '',
+                masterIds: data.masterIds // Atomic update supported by backend
             });
-
-            // Sync Masters
-            if (data.masterIds) {
-                const serviceId = id;
-                const selectedIds = data.masterIds;
-
-                const updatePromises = masters.map(master => {
-                    const shouldHave = selectedIds.includes(master.id);
-                    const has = master.services?.some(s => s.id === serviceId);
-
-                    if (shouldHave && !has) {
-                        const current = master.services?.map(s => s.id) || [];
-                        return mastersAPI.update(master.id, { serviceIds: [...current, serviceId] });
-                    } else if (!shouldHave && has) {
-                        const current = master.services?.map(s => s.id) || [];
-                        return mastersAPI.update(master.id, { serviceIds: current.filter(sid => sid !== serviceId) });
-                    }
-                    return Promise.resolve();
-                });
-                await Promise.all(updatePromises);
-            }
 
             await loadData();
         } catch (err) {
             setError('Ошибка сохранения услуги');
+            console.error(err);
         }
     };
 
     const handleCreateService = async (data: any) => {
         try {
-            const newService = await servicesAPI.create({
+            await servicesAPI.create({
                 name: data.name,
                 duration: Number(data.duration),
                 price: Number(data.price),
-                description: data.description || ''
+                description: data.description || '',
+                masterIds: data.masterIds // Atomic creation supported by backend
             });
-
-            // Sync Masters
-            if (data.masterIds && data.masterIds.length > 0) {
-                const serviceId = newService.id;
-                const selectedIds = data.masterIds as string[];
-
-                const updatePromises = masters
-                    .filter(m => selectedIds.includes(m.id))
-                    .map(master => {
-                        const current = master.services?.map(s => s.id) || [];
-                        return mastersAPI.update(master.id, { serviceIds: [...current, serviceId] });
-                    });
-                await Promise.all(updatePromises);
-            }
 
             await loadData();
         } catch (err) {
             setError('Ошибка создания услуги');
+            console.error(err);
         }
     };
 

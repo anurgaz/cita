@@ -10,6 +10,7 @@ export interface Service {
     price: number;
     description?: string;
     masters?: Master[];
+    masterIds?: string[]; // For creation/updates
 }
 
 export interface Master {

@@ -121,6 +121,39 @@ describe('Services Routes', () => {
             expect(response.status).toBe(400);
             expect(response.body.error).toBe('Invalid input');
         });
+
+        // Specific User Scenario Test
+        it('should create service "Нокаут" with master assignment (User Scenario)', async () => {
+            const token = jwt.sign(
+                { userId: 'admin-1', businessId: 'business-1' },
+                process.env.JWT_SECRET || 'your-secret-key',
+                { expiresIn: '1h' }
+            );
+
+            const mockMaster = { id: 'master-1', name: 'Головкин' };
+            const mockServiceWithMaster = {
+                ...mockService,
+                name: 'Нокаут',
+                masters: [mockMaster]
+            };
+
+            prismaMock.service.create.mockResolvedValue(mockServiceWithMaster as any);
+
+            const response = await request(app)
+                .post('/api/services')
+                .set('Authorization', `Bearer ${token}`)
+                .send({
+                    name: 'Нокаут',
+                    duration: 30,
+                    price: 1000,
+                    masterIds: ['master-1']
+                });
+
+            expect(response.status).toBe(201);
+            expect(response.body.name).toBe('Нокаут');
+            expect(response.body.masters).toHaveLength(1);
+            expect(response.body.masters[0].name).toBe('Головкин');
+        });
     });
 
     describe('PUT /api/services/:id', () => {
