@@ -29,8 +29,6 @@ export function CatalogTab({
     onDeleteService,
     onUpdateMaster,
     onCreateMaster,
-    onUpdateMaster,
-    onCreateMaster,
     onDeleteMaster,
     categories,
     onCreateCategory,
@@ -58,7 +56,6 @@ export function CatalogTab({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="bg-white rounded-xl shadow-sm p-6 h-fit">
                 <ServiceList
-                    services={services}
                     services={services}
                     availableMasters={masters}
                     categories={categories}
