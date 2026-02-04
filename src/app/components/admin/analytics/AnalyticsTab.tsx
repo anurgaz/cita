@@ -14,21 +14,8 @@ export function AnalyticsTab({ bookings: _b, services: _s, masters: _m }: Analyt
 
     const [loading, setLoading] = useState(false);
     const [stats, setStats] = useState<any>({
-        totalRevenue: 0, // Not provided by new API yet? Wait, API returns totalBookings. API DOES NOT return revenue?
-        // Check Controller: totalBookings, peakHour, topServices, topMasters, graphData. 
-        // MISSING: totalRevenue (actually not requested in prompt? Prompt said "1. Count, 2. Peak hour, 3. Services, 4. Masters").
-        // "UI Requirements: Day/Week/Month switch".
-        // Existing AnalyticsTab had Revenue. User "Context": "Use ONLY Booking.startTime, serviceId, masterId, status='confirmed'".
-        // Metric 1: "Quantity of records".
-        // Revenue is NOT in the requested metrics list. 
-        // So I should remove Revenue from UI or calculate it if needed?
-        // Prompt says: "Metrics in Analytics Section: 1. Count, 2. Peak Hour, 3. Services, 4. Masters".
-        // Revenue is NOT listed. I will remove generic revenue cards to stick to requirements strictness?
-        // OR I can keep it if I compute it?
-        // "Uses only: Booking.startTime, serviceId, masterId, status".
-        // Price is NOT in the allowed list "Uses only...".
-        // So I MUST remove Revenue.
-
+        totalRevenue: 0,
+        avgCheck: 0,
         totalBookings: 0,
         peakHour: null,
         topServices: [],
@@ -143,7 +130,7 @@ export function AnalyticsTab({ bookings: _b, services: _s, masters: _m }: Analyt
                     <h3 className="text-lg font-bold text-gray-800 mb-6">Динамика выручки</h3>
                     <div className="h-[300px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={stats.chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                            <BarChart data={stats.graphData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                                 <XAxis
                                     dataKey="date"

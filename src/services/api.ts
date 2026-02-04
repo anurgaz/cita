@@ -470,10 +470,12 @@ export const superadminAPI = {
 export interface AnalyticsData {
     period: 'day' | 'week' | 'month';
     totalBookings: number;
+    totalRevenue: number;
+    avgCheck: number;
     peakHour: number | null;
     topServices: { name: string; count: number }[];
-    topMasters: { name: string; count: number }[];
-    graphData: { name: string; value: number }[];
+    topMasters: { name: string; count: number; amount: number }[];
+    graphData: { date: string; amount: number }[];
 }
 
 export const analyticsAPI = {

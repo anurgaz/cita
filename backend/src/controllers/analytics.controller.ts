@@ -60,20 +60,81 @@ export class AnalyticsController {
 
             // 2. Metrics Calculation
 
-            // Total Count
+            // Total Count & Revenue
             const totalBookings = bookings.length;
+            let totalRevenue = 0;
 
             // Peak Hour
             const hourCounts = new Map<number, number>();
+
+            // Graph Data Maps
+            const graphDataMap = new Map<string, number>(); // Date/Hour -> Revenue amount
+
+            // Initialize Graph Data Keys (Pre-fill with 0)
+            if (period === 'day') {
+                for (let i = 0; i < 24; i++) {
+                    graphDataMap.set(i.toString(), 0);
+                }
+            } else {
+                let current = new Date(startDate);
+                while (current <= now) {
+                    const key = current.toLocaleDateString('ru-RU');
+                    graphDataMap.set(key, 0);
+                    current.setDate(current.getDate() + 1);
+                }
+            }
+
+            // Top Services & Masters
+            const serviceStats = new Map<string, { name: string, count: number }>();
+            const masterStats = new Map<string, { name: string, count: number, amount: number }>();
+
             bookings.forEach(b => {
-                // b.time is string "HH:MM", extract HH
+                const price = b.service?.price || 0;
+                totalRevenue += price;
+
+                // Peak Hour
                 const [hourStr] = b.time.split(':');
                 const hour = parseInt(hourStr, 10);
                 if (!isNaN(hour)) {
                     hourCounts.set(hour, (hourCounts.get(hour) || 0) + 1);
                 }
+
+                // Graph Data (Revenue over time)
+                let graphKey = '';
+                if (period === 'day') {
+                    graphKey = hour.toString();
+                } else {
+                    graphKey = new Date(b.date).toLocaleDateString('ru-RU');
+                }
+
+                if (graphDataMap.has(graphKey)) { // Only track if within range/initialized
+                    graphDataMap.set(graphKey, (graphDataMap.get(graphKey) || 0) + price);
+                } else if (period !== 'day') {
+                    // Fallback for edge cases with dates
+                    graphDataMap.set(graphKey, (graphDataMap.get(graphKey) || 0) + price);
+                }
+
+
+                // Services
+                const sId = b.serviceId;
+                const sName = b.service?.name || 'Удалена';
+                if (!serviceStats.has(sId)) {
+                    serviceStats.set(sId, { name: sName, count: 0 });
+                }
+                serviceStats.get(sId)!.count += 1;
+
+                // Masters
+                const mId = b.masterId;
+                const mName = b.master?.name || 'Удалён';
+                if (!masterStats.has(mId)) {
+                    masterStats.set(mId, { name: mName, count: 0, amount: 0 });
+                }
+                const mStat = masterStats.get(mId)!;
+                mStat.count += 1;
+                mStat.amount += price;
             });
 
+            // Peak Hour Result
             let peakHour: number | null = null;
             let maxCount = 0;
             hourCounts.forEach((count, hour) => {
@@ -83,82 +144,29 @@ export class AnalyticsController {
                 }
             });
 
+            // Average Check
+            const avgCheck = totalBookings > 0 ? Math.round(totalRevenue / totalBookings) : 0;
 
-            // Top Services (Pie Chart)
-            const serviceStats = new Map<string, { name: string, count: number }>();
-            bookings.forEach(b => {
-                const id = b.serviceId;
-                const name = b.service?.name || 'Удалена';
-                if (!serviceStats.has(id)) {
-                    serviceStats.set(id, { name, count: 0 });
-                }
-                const stat = serviceStats.get(id)!;
-                stat.count += 1;
-            });
+            // Arrays
             const topServices = Array.from(serviceStats.values())
-                .sort((a, b) => b.count - a.count);
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 5);
 
-
-            // Top Masters (Pie Chart)
-            const masterStats = new Map<string, { name: string, count: number }>();
-            bookings.forEach(b => {
-                const id = b.masterId;
-                const name = b.master?.name || 'Удалён';
-                if (!masterStats.has(id)) {
-                    masterStats.set(id, { name, count: 0 });
-                }
-                const stat = masterStats.get(id)!;
-                stat.count += 1;
-            });
             const topMasters = Array.from(masterStats.values())
-                .sort((a, b) => b.count - a.count);
-
-
-            // Graph Data (by period unit)
-            // day -> per hour (or just total? Req says "day -> per hour")
-            // week -> per day
-            // month -> per day
-
-            const graphDataMap = new Map<string, number>();
-
-            if (period === 'day') {
-                // Initialize hours 0-23
-                for (let i = 0; i < 24; i++) {
-                    graphDataMap.set(i.toString(), 0);
-                }
-                bookings.forEach(b => {
-                    const [h] = b.time.split(':');
-                    const hour = parseInt(h, 10);
-                    const key = hour.toString();
-                    graphDataMap.set(key, (graphDataMap.get(key) || 0) + 1);
-                });
-            } else {
-                // By Date
-                // Pre-fill dates
-                let current = new Date(startDate);
-                while (current <= now) {
-                    const key = current.toLocaleDateString('ru-RU');
-                    graphDataMap.set(key, 0);
-                    current.setDate(current.getDate() + 1);
-                }
-
-                bookings.forEach(b => {
-                    const key = new Date(b.date).toLocaleDateString('ru-RU');
-                    if (graphDataMap.has(key)) {
-                        graphDataMap.set(key, (graphDataMap.get(key) || 0) + 1);
-                    }
-                });
-            }
+                .sort((a, b) => b.amount - a.amount) // Sort by revenue
+                .slice(0, 5);
 
             const graphData = Array.from(graphDataMap.entries()).map(([key, value]) => ({
-                name: key,
-                value
+                date: key, // Frontend expects 'date' for XAxis
+                amount: value // Frontend expects 'amount' for Bar
             }));
 
 
             res.json({
                 period,
                 totalBookings,
+                totalRevenue,
+                avgCheck,
                 peakHour,
                 topServices,
                 topMasters,
