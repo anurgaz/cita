@@ -107,6 +107,21 @@ async function main() {
         }
     }
 
+    // 7. Create Default Schedule (Business Level)
+    console.log('📅 Creating default schedule...');
+    const weekDays = [1, 2, 3, 4, 5]; // Mon-Fri
+    for (const day of weekDays) {
+        await prisma.schedule.create({
+            data: {
+                dayOfWeek: day,
+                startTime: '09:00',
+                endTime: '18:00',
+                isActive: true,
+                businessId
+            }
+        });
+    }
+
     console.log('✅ Demo data reset complete!');
 }
 
