@@ -44,7 +44,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
         const masters = await prisma.master.findMany({
             where: { businessId: req.businessId },
             include: { services: true },
-            orderBy: { name: 'asc' },
+            orderBy: { createdAt: 'desc' },
         });
 
         res.json(masters);
