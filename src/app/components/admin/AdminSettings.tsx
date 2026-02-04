@@ -91,7 +91,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 duration: Number(data.duration),
                 price: Number(data.price),
                 description: data.description || '',
-                masterIds: data.masterIds // Atomic update supported by backend
+                masterIds: data.masterIds, // Atomic update supported by backend
+                categoryId: data.categoryId
             });
 
             await loadData();
@@ -108,7 +109,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 duration: Number(data.duration),
                 price: Number(data.price),
                 description: data.description || '',
-                masterIds: data.masterIds // Atomic creation supported by backend
+                masterIds: data.masterIds, // Atomic creation supported by backend
+                categoryId: data.categoryId
             });
 
             await loadData();
