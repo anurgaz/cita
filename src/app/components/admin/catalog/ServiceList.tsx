@@ -153,16 +153,28 @@ export function ServiceList({ services, availableMasters, onSave, onDelete }: Se
                                     ))}
                                 </div>
                             </div>
-                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex gap-2">
                                 <button
-                                    onClick={() => startEdit(service)}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        startEdit(service);
+                                    }}
                                     className="p-2 text-gray-400 hover:text-[#ff3131] hover:bg-red-50 rounded-lg transition-colors"
+                                    title="Редактировать"
                                 >
                                     <Edit2 className="w-4 h-4" />
                                 </button>
                                 <button
-                                    onClick={() => onDelete(service.id)}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (window.confirm('Вы уверены, что хотите удалить эту услугу?')) {
+                                            onDelete(service.id);
+                                        }
+                                    }}
                                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                    title="Удалить"
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </button>

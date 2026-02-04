@@ -116,7 +116,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     };
 
     const handleDeleteService = async (id: string) => {
-        if (!confirm('Удалить услугу?')) return;
+        // Confirmation moved to UI component
         try {
             await servicesAPI.delete(id);
             await loadData();
@@ -145,7 +145,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     };
 
     const handleDeleteMaster = async (id: string) => {
-        if (!confirm('Удалить мастера?')) return;
+        // Confirmation moved to UI component
         try {
             await mastersAPI.delete(id);
             await loadData();
