@@ -10,6 +10,7 @@ import superadminRoutes from './routes/superadmin.routes';
 import rescheduleRoutes from './routes/reschedule.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import locationRoutes from './routes/location.routes';
+import categoriesRoutes from './routes/categories.routes';
 import { initNotificationListeners } from './services/notification.service';
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/superadmin', superadminRoutes);
 app.use('/api/reschedule', rescheduleRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/location', locationRoutes);
+app.use('/api/categories', categoriesRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

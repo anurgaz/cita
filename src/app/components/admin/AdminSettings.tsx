@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Clock, Hand, UserCircle, Building, Menu, Link as LinkIcon, QrCode } from 'lucide-react';
-import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, Service, Master, Schedule, Business } from '@/services/api';
+import { servicesAPI, mastersAPI, scheduleAPI, businessAPI, categoriesAPI, Service, Master, Schedule, Business, Category } from '@/services/api';
 import { CatalogTab } from './catalog/CatalogTab';
 import { QRCodeBlock } from '../common/QRCodeBlock';
 import { CityAutocomplete, type City } from '../common/CityAutocomplete';
@@ -21,6 +21,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     // Data states
     const [services, setServices] = useState<Service[]>([]);
     const [masters, setMasters] = useState<Master[]>([]);
+    const [categories, setCategories] = useState<Category[]>([]);
     const [schedules, setSchedules] = useState<Schedule[]>([]);
     const [business, setBusiness] = useState<Business | null>(null);
 
@@ -53,14 +54,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         setLoading(true);
         setError(null);
         try {
-            const [servicesData, mastersData, schedulesData, businessData] = await Promise.all([
+            const [servicesData, mastersData, schedulesData, businessData, categoriesData] = await Promise.all([
                 servicesAPI.getAll(),
                 mastersAPI.getAll(),
                 scheduleAPI.getAll(),
                 businessAPI.get(),
+                categoriesAPI.getAll(),
             ]);
             setServices(servicesData);
             setMasters(mastersData);
+            setCategories(categoriesData);
             setSchedules(schedulesData);
             setBusiness(businessData);
             setBusinessForm({
@@ -151,6 +154,37 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await loadData();
         } catch (err) {
             setError('Ошибка удаления мастера');
+        }
+    };
+
+    // Category handlers
+    const handleCreateCategory = async (name: string) => {
+        try {
+            await categoriesAPI.create(name);
+            await loadData();
+        } catch (err) {
+            console.error(err);
+            setError('Ошибка создания категории');
+        }
+    };
+
+    const handleUpdateCategory = async (id: string, name: string) => {
+        try {
+            await categoriesAPI.update(id, name);
+            await loadData();
+        } catch (err) {
+            console.error(err);
+            setError('Ошибка обновления категории');
+        }
+    };
+
+    const handleDeleteCategory = async (id: string) => {
+        try {
+            await categoriesAPI.delete(id);
+            await loadData();
+        } catch (err) {
+            console.error(err);
+            setError('Ошибка удаления категории');
         }
     };
 
@@ -387,12 +421,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     <CatalogTab
                         services={services}
                         masters={masters}
+                        categories={categories}
                         onUpdateService={handleSaveService}
                         onCreateService={handleCreateService}
                         onDeleteService={handleDeleteService}
                         onUpdateMaster={handleSaveMaster}
                         onCreateMaster={handleCreateMaster}
                         onDeleteMaster={handleDeleteMaster}
+                        onCreateCategory={handleCreateCategory}
+                        onUpdateCategory={handleUpdateCategory}
+                        onDeleteCategory={handleDeleteCategory}
                     />
                 )}
 

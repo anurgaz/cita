@@ -11,6 +11,7 @@ const serviceSchema = z.object({
     price: z.number().nonnegative(), // Can be 0 for free services
     description: z.string().optional(),
     masterIds: z.array(z.string()).optional(),
+    categoryId: z.string().optional().nullable(),
 });
 
 // Get services by business slug (public)
@@ -26,7 +27,7 @@ router.get('/business/:slug', async (req, res) => {
 
         const services = await prisma.service.findMany({
             where: { businessId: business.id },
-            include: { masters: true },
+            include: { masters: true, category: true },
             orderBy: { name: 'asc' },
         });
 
@@ -46,7 +47,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
 
         const services = await prisma.service.findMany({
             where: { businessId: req.businessId },
-            include: { masters: true },
+            include: { masters: true, category: true },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -64,22 +65,23 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(400).json({ error: 'No business associated' });
         }
 
-        const data = serviceSchema.parse(req.body);
+        const { name, duration, price, description, masterIds, categoryId } = serviceSchema.parse(req.body);
 
         const service = await prisma.service.create({
             data: {
-                name: data.name,
-                duration: data.duration,
-                price: data.price,
-                description: data.description,
+                name,
+                duration,
+                price,
+                description,
                 business: {
                     connect: { id: req.businessId }
                 },
-                masters: data.masterIds && data.masterIds.length > 0 ? {
-                    connect: data.masterIds.map(id => ({ id }))
-                } : undefined
+                masters: masterIds && masterIds.length > 0 ? {
+                    connect: masterIds.map(id => ({ id }))
+                } : undefined,
+                category: categoryId ? { connect: { id: categoryId } } : undefined,
             },
-            include: { masters: true } // Include masters in response
+            include: { masters: true, category: true } // Include masters and category in response
         });
 
         res.status(201).json(service);
@@ -99,7 +101,7 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
             return res.status(400).json({ error: 'No business associated' });
         }
 
-        const data = serviceSchema.parse(req.body);
+        const { name, duration, price, description, masterIds, categoryId } = serviceSchema.parse(req.body);
         const serviceId = req.params.id as string;
         const businessId = req.businessId as string;
 
@@ -115,15 +117,16 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
         const service = await prisma.service.update({
             where: { id: serviceId },
             data: {
-                name: data.name,
-                duration: data.duration,
-                price: data.price,
-                description: data.description,
-                masters: data.masterIds ? {
-                    set: data.masterIds.map(id => ({ id }))
-                } : undefined
+                name,
+                duration,
+                price,
+                description,
+                masters: masterIds ? {
+                    set: masterIds.map(id => ({ id }))
+                } : undefined,
+                category: categoryId !== undefined ? (categoryId ? { connect: { id: categoryId } } : { disconnect: true }) : undefined,
             },
-            include: { masters: true }
+            include: { masters: true, category: true }
         });
 
         res.json(service);

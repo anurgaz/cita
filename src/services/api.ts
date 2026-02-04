@@ -11,6 +11,16 @@ export interface Service {
     description?: string;
     masters?: Master[];
     masterIds?: string[]; // For creation/updates
+    categoryId?: string | null; // For creation/updates
+    category?: Category | null;
+}
+
+export interface Category {
+    id: string;
+    name: string;
+    _count?: {
+        services: number;
+    };
 }
 
 export interface Master {
@@ -263,6 +273,20 @@ export const mastersAPI = {
         body: JSON.stringify(data),
     }),
     delete: (id: string) => apiCall<void>(`/masters/${id}`, { method: 'DELETE' }),
+};
+
+// Categories API
+export const categoriesAPI = {
+    getAll: () => apiCall<Category[]>('/categories'),
+    create: (name: string) => apiCall<Category>('/categories', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+    }),
+    update: (id: string, name: string) => apiCall<Category>(`/categories/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name }),
+    }),
+    delete: (id: string) => apiCall<void>(`/categories/${id}`, { method: 'DELETE' }),
 };
 
 // Bookings API (for authenticated providers)

@@ -31,11 +31,25 @@ model Business {
   telegramChatId  String?   // Telegram chat ID для уведомлений
   admins          Admin[]
   services        Service[]
+  categories      Category[]
   masters         Master[]
   bookings        Booking[]
   schedules       Schedule[]
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  services    Service[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([businessId, name]) // Prevent duplicate category names per business
+  @@index([businessId])
 }
 
 model Service {
@@ -46,6 +60,8 @@ model Service {
   description String?
   businessId  String
   business    Business  @relation(fields: [businessId], references: [id])
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   bookings    Booking[]
