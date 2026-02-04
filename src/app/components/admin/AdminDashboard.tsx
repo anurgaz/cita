@@ -265,7 +265,7 @@ export function AdminDashboard({
       {showSidebar && (
         <>
           <div
-            className="fixed inset-0 bg-black bg-opacity-50 z-40"
+            className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40"
             onClick={() => setShowSidebar(false)}
           />
           <div className="fixed left-0 top-0 h-full w-80 bg-white shadow-2xl z-50 flex flex-col">
@@ -323,7 +323,7 @@ export function AdminDashboard({
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"
               >
                 <Settings className="w-5 h-5 text-gray-500" />
-                <span className="font-medium">Настройки</span>
+                <span className="font-medium">Конфиги</span>
               </button>
               <a
                 href={`https://t.me/citakz_bot?start=provider_${businessId || ''}`}
