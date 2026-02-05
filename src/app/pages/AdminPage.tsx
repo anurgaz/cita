@@ -65,17 +65,5 @@ export function AdminPage() {
         return <AdminDashboard onLogout={handleLogout} onConfigClick={() => setCurrentView('settings')} businessId={user?.businessId} />;
     }
 
-    return (
-        <>
-            <LoginPage onLogin={handleLogin} />
-            <div className="fixed bottom-4 right-4">
-                <button
-                    onClick={() => navigate('/register')}
-                    className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition"
-                >
-                    Регистрация нового партнера
-                </button>
-            </div>
-        </>
-    );
+    return <LoginPage onLogin={handleLogin} />;
 }
