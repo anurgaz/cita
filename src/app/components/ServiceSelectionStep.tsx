@@ -141,23 +141,41 @@ export function ServiceSelectionStep({
                       <button
                         key={service.id}
                         onClick={() => setSelectedService(service)}
-                        className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex items-center justify-between ${selectedService?.id === service.id
-                            ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
-                            : "border-transparent hover:bg-gray-50"
+                        className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex flex-col gap-3 ${selectedService?.id === service.id
+                          ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
+                          : "border-transparent hover:bg-gray-50 bg-transparent"
                           }`}
                       >
-                        <div className="flex-1">
-                          <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
-                          <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
-                            <div className="flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5" />
-                              <span>{service.duration} мин</span>
+                        <div className="flex w-full items-center justify-between">
+                          <div className="flex-1">
+                            <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
+                            <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
+                              <div className="flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>{service.duration} мин</span>
+                              </div>
                             </div>
                           </div>
+                          <div className="text-lg font-bold text-[#ff3131] pl-4">
+                            {service.price} ₸
+                          </div>
                         </div>
-                        <div className="text-lg font-bold text-[#ff3131] pl-4">
-                          {service.price} ₸
-                        </div>
+
+                        {/* Inline Next Button */}
+                        {selectedService?.id === service.id && (
+                          <div className="w-full pt-2 animate-in slide-in-from-top-1 fade-in duration-200">
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNext({ service: selectedService });
+                              }}
+                              className="w-full bg-[#ff3131] text-white py-3 rounded-lg font-bold shadow-md hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              ДАЛЕЕ
+                              <ChevronRight className="w-4 h-4" />
+                            </div>
+                          </div>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -170,23 +188,41 @@ export function ServiceSelectionStep({
               <button
                 key={service.id}
                 onClick={() => setSelectedService(service)}
-                className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex items-center justify-between bg-white ${selectedService?.id === service.id
-                    ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
-                    : "border-gray-200 hover:border-[#ff3131] hover:shadow-md"
+                className={`w-full p-4 rounded-xl border-2 transition-all text-left group relative overflow-hidden flex flex-col gap-3 bg-white ${selectedService?.id === service.id
+                  ? "border-[#ff3131] bg-[#ff3131]/5 shadow-sm"
+                  : "border-gray-200 hover:border-[#ff3131] hover:shadow-md"
                   }`}
               >
-                <div className="flex-1">
-                  <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
-                  <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{service.duration} мин</span>
+                <div className="flex w-full items-center justify-between">
+                  <div className="flex-1">
+                    <h4 className="font-medium text-base text-gray-900">{service.name}</h4>
+                    <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{service.duration} мин</span>
+                      </div>
                     </div>
                   </div>
+                  <div className="text-lg font-bold text-[#ff3131] pl-4">
+                    {service.price} ₸
+                  </div>
                 </div>
-                <div className="text-lg font-bold text-[#ff3131] pl-4">
-                  {service.price} ₸
-                </div>
+
+                {/* Inline Next Button */}
+                {selectedService?.id === service.id && (
+                  <div className="w-full pt-2 animate-in slide-in-from-top-1 fade-in duration-200">
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNext({ service: selectedService });
+                      }}
+                      className="w-full bg-[#ff3131] text-white py-3 rounded-lg font-bold shadow-md hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      ДАЛЕЕ
+                      <ChevronRight className="w-4 h-4" />
+                    </div>
+                  </div>
+                )}
               </button>
             ))}
 
@@ -199,16 +235,7 @@ export function ServiceSelectionStep({
           </div>
         </div>
 
-        <div className="mt-8 flex justify-end sticky bottom-4">
-          <button
-            onClick={handleNext}
-            disabled={!selectedService}
-            className="w-full sm:w-auto bg-[#ff3131] text-white px-10 py-4 rounded-2xl font-bold shadow-lg shadow-red-200 hover:bg-[#cc2727] hover:shadow-red-300 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            ДАЛЕЕ
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
+        {/* Bottom button removed as per requirement */}
       </div>
     </div>
   );

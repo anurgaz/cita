@@ -371,13 +371,21 @@ export function MasterDateTimeStep({
                 {/* Selected Block */}
                 {selectedTime && (
                   <div
-                    className="absolute left-16 right-4 bg-[#ff3131] rounded-lg shadow-lg border border-red-600 text-white z-20 flex items-center justify-center font-bold transition-all"
+                    className="absolute left-16 right-4 bg-[#ff3131] rounded-lg shadow-lg border border-red-600 text-white z-20 flex items-center justify-between px-4 font-bold transition-all group cursor-pointer"
                     style={{
                       top: timeToOffset(selectedTime),
-                      height: serviceDuration * PIXELS_PER_MINUTE,
+                      height: Math.max(serviceDuration * PIXELS_PER_MINUTE, 44), // Ensure min height for button
+                      minHeight: '44px'
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNext();
                     }}
                   >
-                    {selectedTime}
+                    <span>{selectedTime}</span>
+                    <div className="flex items-center gap-1 bg-white/20 px-2 py-1 rounded text-xs hover:bg-white/30 transition-colors">
+                      ДАЛЕЕ <ChevronRight className="w-3 h-3" />
+                    </div>
                   </div>
                 )}
 
@@ -465,13 +473,22 @@ export function MasterDateTimeStep({
                       </div>
                     </div>
 
-                    {/* Integrated Validation Feedback */}
-                    {selectedTime && checkCollision(selectedTime, serviceDuration) && (
-                      <div className="mt-3 text-center">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-600 border border-red-100">
-                          <Lock className="w-3 h-3" />
-                          <span className="text-xs font-medium">Это время занято</span>
-                        </div>
+                    {/* Integrated Validation Feedback / Next Button */}
+                    {selectedTime && (
+                      <div className="mt-4 flex justify-center">
+                        {checkCollision(selectedTime, serviceDuration) ? (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-600 border border-red-100">
+                            <Lock className="w-3 h-3" />
+                            <span className="text-xs font-medium">Это время занято</span>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={handleNext}
+                            className="bg-[#ff3131] text-white px-8 py-2 rounded-xl font-bold shadow-md hover:bg-[#cc2727] transition-all flex items-center gap-2"
+                          >
+                            ДАЛЕЕ <ChevronRight className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -492,16 +509,10 @@ export function MasterDateTimeStep({
             <span>НАЗАД</span>
           </button>
 
-          <button
-            onClick={handleNext}
-            disabled={!isValid}
-            className="bg-[#ff3131] text-white px-10 py-4 rounded-2xl font-bold shadow-lg shadow-red-200 hover:bg-[#cc2727] hover:shadow-red-300 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            ДАЛЕЕ
-            <ChevronRight className="w-5 h-5" />
-          </button>
         </div>
+        {/* Bottom Next button removed as per requirement */}
       </div>
+    </div>
     </div >
   );
 }
