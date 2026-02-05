@@ -513,6 +513,6 @@ export function MasterDateTimeStep({
         {/* Bottom Next button removed as per requirement */}
       </div>
     </div>
-    </div >
+
   );
 }
