@@ -24,7 +24,27 @@ git clone https://github.com/anurgaz/cita.git .
 ## 3. Configure Environment Variables
 Create `.env` files based on examples.
 
-**Backend (.env):**
+**Backend (.env) for FastAPI (V2):**
+Create `/var/www/cita.kz/backend_fastapi/.env`:
+```env
+# Database
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres_password_change_me
+POSTGRES_DB=cita_db
+
+# App
+SECRET_KEY="your-super-secret-key-change-this"
+
+# Third Party
+TWOGIS_API_KEY="your-2gis-api-key"
+TELEGRAM_BOT_TOKEN="your-telegram-bot-token"
+RECAPTCHA_SECRET_KEY="your-recaptcha-secret"
+
+# Domain
+DOMAIN=cita.kz
+```
+
+**Backend (.env) for Node.js (legacy):**
 Create `/var/www/cita.kz/backend/.env`:
 ```env
 DATABASE_URL="postgresql://postgres:postgres@postgres:5432/cita_db?schema=public"
@@ -45,8 +65,9 @@ TELEGRAM_BOT_TOKEN="7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
 **Frontend (.env):**
 Create `/var/www/cita.kz/.env`:
 ```env
-VITE_API_URL="https://api.cita.kz" 
-# Or if running everything on one domain/port, point to the backend proxy
+VITE_API_URL="https://cita.kz/api/v1"
+# If frontend and backend are on the same domain behind Nginx, you can also use:
+# VITE_API_URL="/api/v1"
 ```
 
 ## 4. Run with Docker Compose
