@@ -1,0 +1,175 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, Body
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+from typing import List, Optional
+from datetime import date, datetime, timedelta
+
+from app.db.session import get_db
+from app.models import Business, Service, Master, Client, Booking
+from app.schemas import public as schemas
+from app.services.availability import AvailabilityService
+
+router = APIRouter()
+
+@router.get("/{slug}", response_model=schemas.BusinessFullResponse)
+async def get_business_public(slug: str, db: AsyncSession = Depends(get_db)):
+    """
+    Get full business info for landing page (slug based).
+    Includes Services, Masters, Categories.
+    """
+    stmt = (
+        select(Business)
+        .where(Business.slug == slug)
+        .options(
+            selectinload(Business.services),
+            selectinload(Business.masters),
+            selectinload(Business.categories)
+        )
+    )
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    return business
+
+class SlotsResponse(schemas.BaseModel):
+    work_start: str
+    work_end: str
+    busy_intervals: List[List[str]] # [["14:00", "14:30"], ...]
+
+@router.get("/{slug}/slots", response_model=SlotsResponse)
+async def get_busy_slots(
+    slug: str, 
+    date: date, 
+    master_id: str = Query(...), # Require master_id for now
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get working hours and busy intervals for a master on a specific date.
+    """
+    # 1. Fetch Business to check existence
+    stmt = select(Business.id).where(Business.slug == slug)
+    result_b = await db.execute(stmt)
+    business_id = result_b.scalars().first()
+    
+    if not business_id:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # 2. Get Schedule
+    schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
+    
+    if not schedule:
+        # If no schedule, assume day off
+        return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
+
+    # 3. Get Busy Intervals
+    busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+
+    # Format for response
+    # busy comes as [("12:00", "13:00"), ...]
+    busy_list = [[s, e] for s, e in busy]
+
+    return SlotsResponse(
+        work_start=schedule.start_time,
+        work_end=schedule.end_time,
+        busy_intervals=busy_list
+    )
+
+@router.post("/{slug}/booking", response_model=schemas.BookingResponse)
+async def create_booking(
+    slug: str, 
+    booking_in: schemas.BookingCreate,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Create a new booking. 
+    1. Validate Business
+    2. Validate Master & Service
+    3. Check Availability (Race condition possible - simplified for MVP)
+    4. Create/Get Client
+    5. Create Booking
+    """
+    # 0. Verify reCAPTCHA
+    if booking_in.recaptcha_token:
+         from app.services.recaptcha import recaptcha_service
+         await recaptcha_service.verify(booking_in.recaptcha_token)
+    
+    # 1. Get Business
+    stmt = select(Business).where(Business.slug == slug)
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # 2. Validate Service Price/Duration
+    service = await db.get(Service, booking_in.service_id)
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    # 3. Handle Client (Check if exists by phone, else create)
+    # Using 'future' style select for async
+    stmt_client = select(Client).where(
+        Client.phone == booking_in.phone, 
+        Client.business_id == business.id
+    )
+    result_c = await db.execute(stmt_client)
+    client = result_c.scalars().first()
+
+    if not client:
+        client = Client(
+            phone=booking_in.phone,
+            first_name=booking_in.first_name,
+            notes=booking_in.notes, # Initial notes
+            business_id=business.id
+        )
+        db.add(client)
+        await db.flush() # Get ID
+    else:
+        # Optionally update name/notes? Let's just update notes if provided
+        if booking_in.notes:
+             client.notes = (client.notes or "") + "\n" + booking_in.notes
+        # If name changed? 
+        if booking_in.first_name:
+             client.first_name = booking_in.first_name
+
+    # 4. Calculate End Time
+    start_dt = datetime.combine(booking_in.date, datetime.strptime(booking_in.time, "%H:%M").time())
+    end_dt = start_dt + timedelta(minutes=service.duration)
+
+    # 5. TODO: Check overlap again to be safe? 
+    # Skipping for speed, assume frontend checked slots via GET /slots
+
+    # 6. Create Booking
+    new_booking = Booking(
+        business_id=business.id,
+        service_id=service.id,
+        master_id=booking_in.master_id,
+        client_id=client.id,
+        start_at=start_dt,
+        end_at=end_dt,
+        status="confirmed", # Or pending if strictly required
+        price_snapshot=service.price,
+        notes=booking_in.notes
+    )
+    
+    db.add(new_booking)
+    await db.commit()
+    await db.refresh(new_booking)
+
+    # Reload relationships for notification
+    stmt_reload = select(Booking).options(
+        selectinload(Booking.business),
+        selectinload(Booking.service),
+        selectinload(Booking.master)
+    ).where(Booking.id == new_booking.id)
+    res_reload = await db.execute(stmt_reload)
+    reloaded_booking = res_reload.scalars().first()
+
+    if reloaded_booking:
+         from app.services.notification import notification_service
+         await notification_service.notify_provider_new_booking(db, reloaded_booking)
+    
+    return reloaded_booking

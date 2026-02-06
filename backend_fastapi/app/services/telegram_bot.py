@@ -1,0 +1,72 @@
+import httpx
+from app.core.config import settings
+from typing import Optional, List, Dict, Any
+from app.models.notification import Subscription
+import logging
+
+logger = logging.getLogger(__name__)
+
+TELEGRAM_API_URL = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
+
+class TelegramBotService:
+    @staticmethod
+    async def send_message(chat_id: str, text: str, inline_keyboard: Optional[List[List[Dict[str, Any]]]] = None):
+        """
+        Send a message to a Telegram chat.
+        """
+        payload = {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "Markdown",
+        }
+        if inline_keyboard:
+            payload["reply_markup"] = {"inline_keyboard": inline_keyboard}
+            
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(f"{TELEGRAM_API_URL}/sendMessage", json=payload)
+                response.raise_for_status()
+                return response.json()
+            except Exception as e:
+                logger.error(f"Failed to send Telegram message to {chat_id}: {e}")
+                return None
+
+    @staticmethod
+    async def edit_message(chat_id: str, message_id: int, text: str, inline_keyboard: Optional[List[List[Dict[str, Any]]]] = None):
+        """
+        Edit a previously sent message.
+        """
+        payload = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "parse_mode": "Markdown",
+        }
+        if inline_keyboard:
+            payload["reply_markup"] = {"inline_keyboard": inline_keyboard}
+            
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(f"{TELEGRAM_API_URL}/editMessageText", json=payload)
+                response.raise_for_status()
+                return response.json()
+            except Exception as e:
+                logger.error(f"Failed to edit Telegram message {message_id} in {chat_id}: {e}")
+                return None
+
+    @staticmethod
+    async def answer_callback_query(callback_query_id: str, text: Optional[str] = None):
+        """
+        Answer a callback query (stop loading spinner).
+        """
+        payload = {"callback_query_id": callback_query_id}
+        if text:
+            payload["text"] = text
+            
+        async with httpx.AsyncClient() as client:
+            try:
+                await client.post(f"{TELEGRAM_API_URL}/answerCallbackQuery", json=payload)
+            except Exception as e:
+                logger.error(f"Failed to answer callback {callback_query_id}: {e}")
+
+bot_service = TelegramBotService()

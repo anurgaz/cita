@@ -27,6 +27,7 @@ describe('Services Routes', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         masters: [],
+        categoryId: null,
     };
 
     describe('GET /api/services/business/:slug', () => {

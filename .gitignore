@@ -8,3 +8,4 @@ dist/
 build/
 .parcel-cache/
 .turbo/
+backend_fastapi/venv/
