@@ -8,6 +8,17 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: Optional[str] = None
 
+class RegisterServicePayload(BaseModel):
+    name: str
+    description: Optional[str] = None
+    duration: int = 30
+    price: float = 0
+    executors: list[str] = []
+
+class RegisterMasterPayload(BaseModel):
+    name: str
+    specialties: list[str] = []
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
@@ -16,6 +27,9 @@ class RegisterRequest(BaseModel):
     business_name: str
     business_slug: str
     phone: str
+    address: str
+    services: list[RegisterServicePayload] = []
+    masters: list[RegisterMasterPayload] = []
     recaptcha_token: Optional[str] = None
 
 class PasswordResetRequest(BaseModel):

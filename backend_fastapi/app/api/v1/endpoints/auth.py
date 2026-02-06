@@ -1,12 +1,14 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.db.session import get_db
-from app.models.auth import User
+from app.models.auth import User, Business
+from app.models.catalog import Master, Service
 from app.schemas.auth import LoginRequest, LoginResponse, AdminUser, RegisterResponse # Explicit or use 'as schemas'
 from app.schemas import auth as schemas
-from app.core.security import verify_password, create_access_token
+from app.core.security import verify_password, create_access_token, get_password_hash
 
 router = APIRouter()
 
@@ -44,7 +46,7 @@ async def login(login_data: LoginRequest, db: AsyncSession = Depends(get_db)):
             business_slug=user.business.slug if user.business else None
         )
     )
-@router.post("/register", response_model=schemas.Token)
+@router.post("/register", response_model=RegisterResponse)
 async def register(
     user_in: schemas.RegisterRequest,
     db: AsyncSession = Depends(get_db)
@@ -66,72 +68,102 @@ async def register(
             detail="User with this email already exists"
         )
     
-    # 2. Check if business slug exists (slug from phone digits)
-    import re
-    slug = re.sub(r'\D', '', data.phone)
-    if not slug:
-         # Fallback if phone has no digits (unlikely valid phone)
-         slug = data.businessName.lower().replace(" ", "-")
-    # Ideally should check uniqueness and append suffix
-    
-    # Start transaction (FastAPI depends yield usually commits only at end, so we do manual flush/add)
-    # Actually, SQLAlchemy with async session:
-    
-    from app.core.security import get_password_hash
-    from app.models import Business, User as UserModel
-    import uuid
+    # 2. Build and deduplicate slug
+    base_slug = (user_in.business_slug or "").strip().lower()
+    if not base_slug:
+        base_slug = re.sub(r"\D", "", user_in.phone)
+    base_slug = re.sub(r"[^a-z0-9-]+", "-", base_slug).strip("-")
+    if not base_slug:
+        base_slug = "business"
 
-    # Create Business
+    slug = base_slug
+    suffix = 2
+    while True:
+        slug_result = await db.execute(select(Business.id).where(Business.slug == slug))
+        if not slug_result.scalar_one_or_none():
+            break
+        slug = f"{base_slug}-{suffix}"
+        suffix += 1
+
+    # 3. Create Business
     business = Business(
-        slug=slug, 
-        name=data.businessName,
-        phone=data.phone,
-        email=data.email,
-        address=data.address or ""
+        slug=slug,
+        name=user_in.business_name,
+        phone=user_in.phone,
+        email=user_in.email,
+        address=user_in.address.strip(),
     )
     db.add(business)
-    await db.flush() # To get ID
+    await db.flush()
 
-    # Create User
-    user = UserModel(
-        email=data.email,
-        password_hash=get_password_hash(data.password),
-        full_name=data.name,
-        phone=data.phone,
+    # 4. Create User
+    full_name = f"{user_in.first_name} {user_in.last_name or ''}".strip()
+    user = User(
+        email=user_in.email,
+        password_hash=get_password_hash(user_in.password),
+        full_name=full_name,
         business_id=business.id,
-        role="admin"
+        role="ADMIN",
     )
     db.add(user)
     await db.flush()
 
-    # Pre-populate services and masters if provided? 
-    # For now, MVP assumes empty or minimal. 
-    # Frontend handles onboarding steps usually via separate calls?
-    # No, existing frontend sends `services` and `masters` in register payload!
-    
-    from app.models import Service, Master
+    # 5. Optional onboarding payload: create masters/services and wire relations by names.
+    master_by_name: dict[str, Master] = {}
+    service_by_name: dict[str, Service] = {}
 
-    if data.services:
-        for srv in data.services:
-            new_service = Service(
-                business_id=business.id,
-                name=srv.get("name"),
-                duration=srv.get("duration", 60),
-                price=srv.get("price", 0),
-                description=srv.get("description")
-            )
-            db.add(new_service)
-    
-    if data.masters:
-        for mst in data.masters:
-            new_master = Master(
-                business_id=business.id,
-                name=mst.get("name")
-            )
-            # Masters might need services link, but IDs are not generated yet.
-            # Simplified for MVP: Create masters without service links first.
-            db.add(new_master)
-            
+    for master_in in user_in.masters:
+        clean_name = master_in.name.strip()
+        if not clean_name:
+            continue
+        if clean_name in master_by_name:
+            continue
+        master = Master(name=clean_name, business_id=business.id)
+        db.add(master)
+        master_by_name[clean_name] = master
+
+    await db.flush()
+
+    for service_in in user_in.services:
+        clean_name = service_in.name.strip()
+        if not clean_name:
+            continue
+        if clean_name in service_by_name:
+            continue
+        service = Service(
+            name=clean_name,
+            description=(service_in.description or "").strip() or None,
+            duration=max(1, int(service_in.duration or 30)),
+            price=float(service_in.price or 0),
+            business_id=business.id,
+        )
+        db.add(service)
+        service_by_name[clean_name] = service
+
+    await db.flush()
+
+    for service_in in user_in.services:
+        service = service_by_name.get(service_in.name.strip())
+        if not service:
+            continue
+        executors = [name.strip() for name in service_in.executors if name and name.strip()]
+        if not executors:
+            continue
+        linked_masters = [master_by_name[name] for name in executors if name in master_by_name]
+        if linked_masters:
+            service.masters = linked_masters
+
+    for master_in in user_in.masters:
+        master = master_by_name.get(master_in.name.strip())
+        if not master:
+            continue
+        specialties = [name.strip() for name in master_in.specialties if name and name.strip()]
+        if not specialties:
+            continue
+        linked_services = [service_by_name[name] for name in specialties if name in service_by_name]
+        if linked_services:
+            master.services = linked_services
+
     await db.commit()
     await db.refresh(user)
 
@@ -151,7 +183,7 @@ async def register(
             "slug": business.slug,
             "name": business.name
         },
-        bookingUrl=f"https://cita.kz/{slug}" # Mock URL
+        bookingUrl=f"https://cita.kz/{slug}"
     )
 
 @router.post("/reset-password")
