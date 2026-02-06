@@ -20,4 +20,25 @@ class RegisterRequest(BaseModel):
 
 class PasswordResetRequest(BaseModel):
     phone: str
-    recaptcha_token: Optional[str] = None # Optional for password reset too?
+    recaptcha_token: Optional[str] = None 
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class AdminUser(BaseModel):
+    id: str
+    email: EmailStr
+    name: str 
+    business_id: str
+    business_slug: Optional[str] = None
+
+class LoginResponse(BaseModel):
+    token: str
+    admin: AdminUser
+
+class RegisterResponse(BaseModel):
+    token: str
+    admin: AdminUser
+    business: dict 
+    bookingUrl: str
