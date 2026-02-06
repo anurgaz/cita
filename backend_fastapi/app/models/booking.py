@@ -1,4 +1,4 @@
-from sqlalchemy import String, DateTime, ForeignKey, Text, Enum
+from sqlalchemy import String, DateTime, ForeignKey, Text, Enum, Float
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 import uuid
 import enum
