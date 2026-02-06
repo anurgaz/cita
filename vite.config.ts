@@ -22,4 +22,13 @@ export default defineConfig({
     setupFiles: './src/__tests__/setup.ts',
     include: ['src/**/*.test.{ts,tsx}'],
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        // rewrite: (path) => path.replace(/^\/api/, ''), // FastAPI includes /api/v1 prefix often, lets check
+      },
+    },
+  },
 })

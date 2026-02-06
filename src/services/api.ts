@@ -241,6 +241,7 @@ export const authAPI = {
             last_name: "",
             business_name: data.businessName,
             business_slug: data.businessSlug || data.businessName.toLowerCase().replace(/ /g, '-'),
+            address: data.address,
             recaptcha_token: data.recaptchaToken
         };
 
