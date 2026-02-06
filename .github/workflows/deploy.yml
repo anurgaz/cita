@@ -1,50 +1,42 @@
-name: Deploy to Hetzner
+name: Deploy Backend
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
+    branches: [ main ]
+    paths:
+      - 'backend_fastapi/**'
+      - '.github/workflows/deploy.yml'
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v3
 
-      - name: Setup SSH
+      - name: Install SSH Key
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known_hosts: unnecessary
+          if_key_exists: replace
+
+      - name: Adding Known Hosts
+        run: ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to Server
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 159.69.28.60 >> ~/.ssh/known_hosts 2>/dev/null || true
+          # Create target directory
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p ~/cita-backend-v2"
+          
+          # Sync files
+          # We only sync the backend_fastapi directory contents to the target dir
+          rsync -avz --delete \
+            --exclude 'venv' \
+            --exclude '__pycache__' \
+            --exclude '.git' \
+            --exclude '.env' \
+            ./backend_fastapi/ \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/cita-backend-v2/
 
-      - name: Set environment variables on server
-        run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 '
-            grep -q "^RECAPTCHA_SECRET_KEY=" /var/www/cita/backend/.env 2>/dev/null \
-              && sed -i "s|^RECAPTCHA_SECRET_KEY=.*|RECAPTCHA_SECRET_KEY=${{ secrets.RECAPTCHA_SECRET_KEY }}|" /var/www/cita/backend/.env \
-              || echo "RECAPTCHA_SECRET_KEY=${{ secrets.RECAPTCHA_SECRET_KEY }}" >> /var/www/cita/backend/.env
-
-            grep -q "^VITE_RECAPTCHA_SITE_KEY=" /var/www/cita/.env 2>/dev/null \
-              && sed -i "s|^VITE_RECAPTCHA_SITE_KEY=.*|VITE_RECAPTCHA_SITE_KEY=${{ secrets.VITE_RECAPTCHA_SITE_KEY }}|" /var/www/cita/.env \
-              || echo "VITE_RECAPTCHA_SITE_KEY=${{ secrets.VITE_RECAPTCHA_SITE_KEY }}" >> /var/www/cita/.env
-          '
-
-      - name: Fetch and reset code on server
-        run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'cd /var/www/cita && git fetch origin && git reset --hard origin/main'
-
-      - name: Deploy to server
-        run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'bash /var/www/cita/deploy.sh'
-
-      - name: Verify deployment
-        run: |
-          ssh -i ~/.ssh/deploy_key root@159.69.28.60 'pm2 list && curl -s http://localhost:3001/health || echo "Health check pending..."'
-
-      - name: Slack notification (optional)
-        if: always()
-        run: echo "Deployment ${{ job.status }}"
+          # Restart services
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "cd ~/cita-backend-v2 && docker compose down && docker compose up -d --build"
