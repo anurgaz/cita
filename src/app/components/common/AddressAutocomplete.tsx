@@ -17,9 +17,8 @@ interface AddressAutocompleteProps {
     disabled?: boolean;
 }
 
-// Use relative URL in production, localhost in development
-const API_BASE_URL = import.meta.env.VITE_API_URL ||
-    (import.meta.env.PROD ? '/api' : 'http://localhost:3001/api');
+// Use VITE_API_URL when set; otherwise default to FastAPI v1 prefix
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 export function AddressAutocomplete({
     value,
