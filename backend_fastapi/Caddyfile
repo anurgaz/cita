@@ -13,7 +13,7 @@
 # Actually, if I use :80, automatic HTTPS won't trigger fully without domain.
 # I'll assume `v2.cita.kz` as discussed in plan/updates.
 
-v2.cita.kz {
+cita.kz {
     # Proxy to backend
     reverse_proxy backend:8000
 
@@ -21,6 +21,10 @@ v2.cita.kz {
     basicauth /* {
         anurgaz $2b$12$WeLn1hYZRI7fiG0wtmK86.k4Oby2dmV0wT3KXgOmjgNzflqZXoOkK
     }
+}
+
+www.cita.kz {
+    redir https://cita.kz{uri}
 }
 
 # Also allow access via IP just in case for testing (HTTP only maybe?)
