@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.db.session import get_db
 from app.models.auth import User
-from app.models.catalog import Booking
+from app.models.booking import Booking
 from app.api import deps
 from app.schemas.analytics import AnalyticsResponse, AnalyticsStats, AnalyticsChartPoint
 from datetime import datetime, timedelta
