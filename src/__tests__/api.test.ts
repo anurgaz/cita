@@ -18,13 +18,24 @@ describe('API Service', () => {
     describe('authAPI', () => {
         it('should login and store token', async () => {
             const mockResponse = {
-                token: 'test-token',
-                admin: { id: '1', email: 'test@example.com' },
+                access_token: 'test-token',
+                token_type: 'bearer',
             };
 
             mockFetch.mockResolvedValueOnce({
                 ok: true,
                 json: () => Promise.resolve(mockResponse),
+            });
+
+            // Second call for user context
+            mockFetch.mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve({
+                    id: '1',
+                    name: 'Test Business',
+                    slug: 'test-business',
+                    email: 'test@example.com'
+                }),
             });
 
             const result = await authAPI.login('test@example.com', 'password');
@@ -37,7 +48,7 @@ describe('API Service', () => {
             mockFetch.mockResolvedValueOnce({
                 ok: false,
                 status: 401,
-                json: () => Promise.resolve({ error: 'Invalid credentials' }),
+                json: () => Promise.resolve({ detail: 'Invalid credentials' }),
             });
 
             await expect(authAPI.login('test@example.com', 'wrong')).rejects.toThrow('Invalid credentials');
