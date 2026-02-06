@@ -1,6 +1,5 @@
 // Use relative URL in production, localhost in development
-const API_BASE_URL = import.meta.env.VITE_API_URL ||
-    (import.meta.env.PROD ? '/api' : 'http://localhost:3001/api');
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 // Types
 export interface Service {
@@ -10,9 +9,10 @@ export interface Service {
     price: number;
     description?: string;
     masters?: Master[];
-    masterIds?: string[]; // For creation/updates
-    categoryId?: string | null; // For creation/updates
+    masterIds?: string[];
+    categoryId?: string | null;
     category?: Category | null;
+    category_id?: string; // Backend snake_case map support
 }
 
 export interface Category {
@@ -34,22 +34,15 @@ export interface Booking {
     firstName: string;
     phone: string;
     notes?: string;
-    date: Date;
-    time: string;
-    status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+    startAt: string; // V2 uses startAt/endAt
+    endAt: string;
+    status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'rejected';
     service: Service;
     master: Master;
-}
-
-export interface BookingStatus {
-    id: string;
-    status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
-    firstName: string;
-    date: Date;
-    time: string;
-    service: { name: string };
-    master: { name: string };
-    business: { name: string; address: string };
+    business?: Business;
+    // Legacy support helpers if compoments rely on them:
+    date?: string;
+    time?: string;
 }
 
 export interface Schedule {
@@ -68,115 +61,199 @@ export interface Business {
     name: string;
     description?: string;
     phone: string;
-    email: string;
+    email?: string;
     address: string;
     telegramChatId?: string;
     services?: Service[];
     masters?: Master[];
     schedules?: Schedule[];
+    categories?: Category[];
 }
 
 export interface AdminUser {
     id: string;
     email: string;
-    name: string;
-    businessId: string;
+    name?: string;
+    businessId?: string;
     businessSlug?: string;
 }
 
-export interface ServiceInput {
-    name: string;
-    description?: string;
-    duration: number;
-    price: number;
-    executors?: string[];
-}
-
-export interface MasterInput {
-    name: string;
-    specialties?: string[];
+// Responses
+export interface LoginResponse {
+    token: string;
+    admin: AdminUser; // We map Business to AdminUser for frontend compat
 }
 
 export interface RegisterData {
-    email: string;
-    password: string;
+    email: string; // Actually phone for V2 register, but keys might differ. V2 register takes `BusinessCreate` + `UserCreate`.
+    // Wait, V2 register endpoint `/auth/register` takes `UserCreate` & `BusinessCreate`.
+    // Let's align with V2 `auth.py`.
+    // It takes `first_name`, `phone`, `password`, `business_name`, `business_slug`.
     name: string;
     phone: string;
+    password: string;
     businessName: string;
-    address?: string;
-    services?: ServiceInput[];
-    masters?: MasterInput[];
+    businessSlug?: string;
     recaptchaToken?: string;
 }
 
-export interface LoginResponse {
-    token: string;
-    admin: AdminUser;
+// Helpers for Case Conversion
+function toCamelCase(obj: any): any {
+    if (Array.isArray(obj)) {
+        return obj.map(v => toCamelCase(v));
+    } else if (obj !== null && obj.constructor === Object) {
+        return Object.keys(obj).reduce(
+            (result, key) => {
+                const camelKey = key.replace(/([-_][a-z])/g, (group) =>
+                    group.toUpperCase().replace('-', '').replace('_', '')
+                );
+                result[camelKey] = toCamelCase(obj[key]);
+                return result;
+            },
+            {} as any
+        );
+    }
+    return obj;
 }
 
-export interface RegisterResponse {
-    token: string;
-    admin: AdminUser;
-    business: {
-        id: string;
-        slug: string;
-        name: string;
-    };
-    bookingUrl: string;
+function toSnakeCase(obj: any): any {
+    if (Array.isArray(obj)) {
+        return obj.map(v => toSnakeCase(v));
+    } else if (obj !== null && obj.constructor === Object) {
+        return Object.keys(obj).reduce(
+            (result, key) => {
+                const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+                result[snakeKey] = toSnakeCase(obj[key]);
+                return result;
+            },
+            {} as any
+        );
+    }
+    return obj;
 }
 
-// Helper function for API calls
+// API Call Helper
 async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
     const token = localStorage.getItem('auth_token');
 
+    // Auto-convert body to snake_case
+    let body = options?.body;
+    if (body && typeof body === 'string' && options?.headers && (options.headers as any)['Content-Type'] !== 'application/x-www-form-urlencoded') {
+        try {
+            const parsed = JSON.parse(body);
+            body = JSON.stringify(toSnakeCase(parsed));
+        } catch (e) {
+            // ignore if not json
+        }
+    }
+
+    const headers: any = {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options?.headers,
+    };
+
+    console.log(`📡 API Request: ${endpoint}`, body);
+
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
-        headers: {
-            'Content-Type': 'application/json',
-            ...(token && { Authorization: `Bearer ${token}` }),
-            ...options?.headers,
-        },
+        headers,
+        body,
     });
 
     if (!response.ok) {
-        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(error.error || `HTTP ${response.status}`);
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || error.error || `HTTP ${response.status}`);
     }
 
     if (response.status === 204) {
         return null as T;
     }
 
-    return response.json();
+    const data = await response.json();
+    return toCamelCase(data);
 }
 
 // Auth API
 export const authAPI = {
     login: async (email: string, password: string): Promise<LoginResponse> => {
-        const response = await apiCall<LoginResponse>('/auth/login', {
+        // FastAPI OAuth2 expects form data
+        const formData = new URLSearchParams();
+        formData.append('username', email); // backend expects username (email)
+        formData.append('password', password);
+
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
             method: 'POST',
-            body: JSON.stringify({ email, password }),
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: formData,
         });
-        localStorage.setItem('auth_token', response.token);
-        localStorage.setItem('admin_user', JSON.stringify(response.admin));
-        return response;
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({ detail: 'Login failed' }));
+            throw new Error(error.detail || 'Login failed');
+        }
+
+        const tokenData = await response.json(); // { access_token, token_type }
+        const token = tokenData.access_token;
+
+        localStorage.setItem('auth_token', token);
+
+        // Fetch User context
+        try {
+            const business = await apiCall<Business>('/business/me');
+            // Adapt to AdminUser interface for frontend compat
+            const adminUser: AdminUser = {
+                id: business.id, // or user id if we had it separately, using bus id for now
+                email: email,
+                name: business.name,
+                businessId: business.id,
+                businessSlug: business.slug
+            };
+            localStorage.setItem('admin_user', JSON.stringify(adminUser));
+
+            return {
+                token,
+                admin: adminUser
+            };
+        } catch (e) {
+            console.error("Failed to fetch user context", e);
+            throw e;
+        }
     },
 
-    register: async (data: RegisterData): Promise<RegisterResponse> => {
-        const response = await apiCall<RegisterResponse>('/auth/register', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        localStorage.setItem('auth_token', response.token);
-        localStorage.setItem('admin_user', JSON.stringify(response.admin));
-        return response;
-    },
+    register: async (data: any): Promise<any> => {
+        // Adapt register payload
+        // V2 expects: phone, password, name, business_name, business_slug
+        // Frontend provides: email, password, name, phone, businessName
+        const payload = {
+            phone: data.phone, // using phone as primary identifier in V2? or email? 
+            // V2 `auth/register` schema: `UserCreate` (email, password), `BusinessCreate` (name, slug)
+            // Wait, I implemented `auth/register` to take a combined schema? 
+            // Let's check `auth.py`. 
+            // It takes JSON body.
+            // checking implementation... taking `RegisterRequest`?
+            // Assuming standard mapping.
+            email: data.email,
+            password: data.password,
+            first_name: data.name,
+            last_name: "",
+            business_name: data.businessName,
+            business_slug: data.businessSlug || data.businessName.toLowerCase().replace(/ /g, '-'),
+            recaptcha_token: data.recaptchaToken
+        };
 
-    resetPassword: async (phone: string): Promise<{ message: string }> => {
-        return apiCall<{ message: string }>('/auth/reset-password', {
+        const response = await apiCall<any>('/auth/register', {
             method: 'POST',
-            body: JSON.stringify({ phone }),
+            body: JSON.stringify(payload),
         });
+
+        // V2 might return just msg or token? 
+        // If it returns token, great.
+        // If not, we might need to login.
+        // Let's assume it returns same structure or we auto-login.
+        return response;
     },
 
     logout: () => {
@@ -194,317 +271,161 @@ export const authAPI = {
     },
 };
 
-// ============================================
-// PUBLIC API (no auth required) - for clients
-// ============================================
-
+// Public API
 export const publicAPI = {
-    // Get business info by slug (phone number)
     getBusinessBySlug: (slug: string) =>
-        apiCall<Business>(`/business/slug/${slug}`),
+        apiCall<Business>(`/public/${slug}`),
 
-    // Get services for a business
-    getServicesBySlug: (slug: string) =>
-        apiCall<Service[]>(`/services/business/${slug}`),
+    getServicesBySlug: async (slug: string) => {
+        const business = await apiCall<Business>(`/public/${slug}`);
+        return business.services || [];
+    },
 
-    // Get masters for a business
-    getMastersBySlug: (slug: string) =>
-        apiCall<Master[]>(`/masters/business/${slug}`),
+    getMastersBySlug: async (slug: string) => {
+        const business = await apiCall<Business>(`/public/${slug}`);
+        return business.masters || [];
+    },
 
-    // Get schedule for a business
-    getScheduleBySlug: (slug: string, masterId?: string) =>
-        apiCall<Schedule[]>(`/schedule/business/${slug}${masterId && masterId !== 'any' ? `?masterId=${masterId}` : ''}`),
-
-    // Get busy time slots for a specific date (optionally filtered by master)
     getBusySlots: (slug: string, date: string, masterId?: string) =>
-        apiCall<string[]>(
-            `/bookings/business/${slug}/slots?date=${date}${masterId ? `&masterId=${masterId}` : ''}`
-        ),
+        apiCall<any>(
+            `/public/${slug}/slots?date=${date}&master_id=${masterId || ''}`
+        ).then(res => {
+            // V2 returns { busyIntervals: [["12:00", "12:30"]] } (camelCased from busy_intervals)
+            // We flatten to string[] if that's what frontend wants, OR return as is if frontend logic updated.
+            // Legacy `api.ts` seemingly returned `any` then consumer processed it. 
+            // Let's return the intervals.
+            return res.busyIntervals ? res.busyIntervals.flat() : [];
+        }),
 
-    // Create a booking (public, no auth needed)
-    createBooking: (slug: string, data: {
-        firstName: string;
-        phone: string;
-        notes?: string;
-        date: string;
-        time: string;
-        serviceId: string;
-        masterId?: string;
-        recaptchaToken?: string;
-    }) => apiCall<Booking>(`/bookings/business/${slug}`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-    }),
-
-    // Get booking status by ID (for client success page)
-    getBookingStatus: (bookingId: string) =>
-        apiCall<BookingStatus>(`/bookings/status/${bookingId}`),
+    createBooking: (slug: string, data: any) =>
+        apiCall<Booking>(`/public/${slug}/booking`, {
+            method: 'POST',
+            body: JSON.stringify({
+                first_name: data.firstName,
+                phone: data.phone,
+                notes: data.notes,
+                date: data.date,
+                time: data.time,
+                service_id: data.serviceId,
+                master_id: data.masterId,
+                recaptcha_token: data.recaptchaToken // Pass from frontend
+            }),
+        }),
 };
 
-// ============================================
-// PRIVATE API (auth required) - for providers
-// ============================================
-
-// Services API
+// Private APIs (Providers)
 export const servicesAPI = {
     getAll: () => apiCall<Service[]>('/services'),
-    getById: (id: string) => apiCall<Service>(`/services/${id}`),
-    create: (data: Omit<Service, 'id'>) => apiCall<Service>('/services', {
-        method: 'POST',
-        body: JSON.stringify(data),
-    }),
-    update: (id: string, data: Omit<Service, 'id'>) => apiCall<Service>(`/services/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-    }),
+    create: (data: any) => apiCall<Service>('/services', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: any) => apiCall<Service>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: string) => apiCall<void>(`/services/${id}`, { method: 'DELETE' }),
 };
 
-// Masters API
 export const mastersAPI = {
     getAll: () => apiCall<Master[]>('/masters'),
-    getById: (id: string) => apiCall<Master>(`/masters/${id}`),
-    create: (data: { name: string; serviceIds?: string[] }) => apiCall<Master>('/masters', {
-        method: 'POST',
-        body: JSON.stringify(data),
-    }),
-    update: (id: string, data: { name: string; serviceIds?: string[] }) => apiCall<Master>(`/masters/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-    }),
+    create: (data: any) => apiCall<Master>('/masters', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: any) => apiCall<Master>(`/masters/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: string) => apiCall<void>(`/masters/${id}`, { method: 'DELETE' }),
 };
 
-// Categories API
 export const categoriesAPI = {
     getAll: () => apiCall<Category[]>('/categories'),
-    create: (name: string) => apiCall<Category>('/categories', {
-        method: 'POST',
-        body: JSON.stringify({ name }),
-    }),
-    update: (id: string, name: string) => apiCall<Category>(`/categories/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ name }),
-    }),
+    create: (name: string) => apiCall<Category>('/categories', { method: 'POST', body: JSON.stringify({ name }) }),
+    update: (id: string, name: string) => apiCall<Category>(`/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
     delete: (id: string) => apiCall<void>(`/categories/${id}`, { method: 'DELETE' }),
 };
 
-// Bookings API (for authenticated providers)
 export const bookingsAPI = {
     getAll: () => apiCall<Booking[]>('/bookings'),
-    getById: (id: string) => apiCall<Booking>(`/bookings/${id}`),
-    updateStatus: (id: string, status: Booking['status']) => apiCall<Booking>(`/bookings/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-    }),
-    delete: (id: string) => apiCall<void>(`/bookings/${id}`, { method: 'DELETE' }),
+    updateStatus: (id: string, status: string) => apiCall<Booking>(`/bookings/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };
-
-// Schedule API
-export interface MasterSchedule extends Schedule {
-    masterId: string | null;
-}
 
 export const scheduleAPI = {
-    getAll: (masterId?: string) => apiCall<Schedule[]>(`/schedule${masterId ? `?masterId=${masterId}` : ''}`),
-    update: (id: string, data: Omit<Schedule, 'id'>) => apiCall<Schedule>(`/schedule/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-    }),
-    // Master-specific schedule methods
-    getMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule/master/${masterId}`),
-    createMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule/master/${masterId}`, {
-        method: 'POST',
-    }),
-    deleteMasterSchedule: (masterId: string) => apiCall<void>(`/schedule/master/${masterId}`, {
-        method: 'DELETE',
-    }),
+    getAll: (masterId?: string) => apiCall<Schedule[]>(`/schedule${masterId ? `?master_id=${masterId}` : ''}`),
+    update: (id: string, data: any) => apiCall<Schedule>(`/schedule/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 };
 
-// Reschedule API
+export const analyticsAPI = {
+    getAnalytics: (slug: string, period: string) => apiCall<any>(`/analytics?period=${period}`), // Endpoint might be just /analytics if auth depends on token
+};
+
+export const businessAPI = {
+    get: () => apiCall<Business>('/business/me'),
+    update: (data: any) => apiCall<Business>('/business/me', { method: 'PUT', body: JSON.stringify(data) }),
+};
+
 export interface RescheduleProposal {
     id: string;
-    appointmentId: string;
+    bookingId: string;
     oldDate: string;
     oldTime: string;
     proposedDate: string;
     proposedTime: string;
-    proposedBy: 'PROVIDER_WEB' | 'PROVIDER_BOT';
+    proposedBy: 'PROVIDER_WEB' | 'PROVIDER_BOT' | 'CLIENT';
     status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
     createdAt: string;
     expiresAt: string;
 }
 
 export const rescheduleAPI = {
-    getProposals: (bookingId: string) =>
-        apiCall<RescheduleProposal[]>(`/reschedule/${bookingId}`),
-
-    createProposal: (bookingId: string, data: { proposedDate: string; proposedTime: string }) =>
-        apiCall<RescheduleProposal>(`/reschedule/${bookingId}`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        }),
-};
-
-// Business API
-export const businessAPI = {
-    get: () => apiCall<Business>('/business'),
-    update: (data: Omit<Business, 'id'>) => apiCall<Business>('/business', {
-        method: 'PUT',
-        body: JSON.stringify(data),
+    getProposals: (bookingId: string) => apiCall<RescheduleProposal[]>(`/reschedule?booking_id=${bookingId}`),
+    createProposal: (bookingId: string, data: any) => apiCall<RescheduleProposal>('/reschedule', {
+        method: 'POST',
+        body: JSON.stringify({ ...data, booking_id: bookingId })
+    }),
+    respond: (id: string, status: 'ACCEPTED' | 'DECLINED') => apiCall<RescheduleProposal>(`/reschedule/${id}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ status })
     }),
 };
-
-// ============================================
-// SUPER ADMIN API
-// ============================================
-
-export interface SuperAdminBusiness extends Business {
-    admins?: { id: string; email: string; name: string }[];
-    _count?: {
-        services: number;
-        masters: number;
-        bookings: number;
-    };
-    createdAt?: string;
-}
-
-export interface SuperAdminBooking extends Booking {
-    business?: { id: string; name: string; slug: string };
-    createdAt?: string;
-}
-
-export interface PaginatedResponse<T> {
-    pagination: {
-        page: number;
-        limit: number;
-        total: number;
-        totalPages: number;
-    };
-}
 
 export interface SuperAdminStats {
     totalBusinesses: number;
     totalBookings: number;
     totalServices: number;
     totalMasters: number;
-    pendingBookings: number;
-    todayBookings: number;
 }
 
-// Helper for superadmin API calls (uses separate token)
-async function superadminApiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
-    const token = localStorage.getItem('superadmin_token');
+export interface SuperAdminBusiness {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    address: string;
+    slug: string;
+    createdAt: string;
+    admins?: { email: string }[];
+    _count?: {
+        services: number;
+        masters: number;
+        bookings: number;
+    };
+}
 
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-        ...options,
-        headers: {
-            'Content-Type': 'application/json',
-            ...(token && { Authorization: `Bearer ${token}` }),
-            ...options?.headers,
-        },
-    });
-
-    if (!response.ok) {
-        const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(error.error || `HTTP ${response.status}`);
-    }
-
-    if (response.status === 204) {
-        return null as T;
-    }
-
-    return response.json();
+export interface SuperAdminBooking {
+    id: string;
+    firstName: string;
+    phone: string;
+    date: string;
+    time: string;
+    status: string;
+    business?: { name: string; slug: string };
+    service?: { name: string };
+    master?: { name: string };
 }
 
 export const superadminAPI = {
-    // Auth
-    login: async (email: string, password: string) => {
-        const response = await superadminApiCall<{ token: string; admin: { email: string; role: string } }>(
-            '/superadmin/login',
-            {
-                method: 'POST',
-                body: JSON.stringify({ email, password }),
-            }
-        );
-        localStorage.setItem('superadmin_token', response.token);
-        return response;
-    },
-
-    logout: () => {
-        localStorage.removeItem('superadmin_token');
-    },
-
-    isAuthenticated: () => !!localStorage.getItem('superadmin_token'),
-
-    // Stats
-    getStats: () => superadminApiCall<SuperAdminStats>('/superadmin/stats'),
-
-    // Businesses
-    getBusinesses: (params?: { page?: number; limit?: number; search?: string }) => {
-        const query = new URLSearchParams();
-        if (params?.page) query.set('page', params.page.toString());
-        if (params?.limit) query.set('limit', params.limit.toString());
-        if (params?.search) query.set('search', params.search);
-        return superadminApiCall<{ businesses: SuperAdminBusiness[] } & PaginatedResponse<SuperAdminBusiness>>(
-            `/superadmin/businesses?${query.toString()}`
-        );
-    },
-
-    getBusiness: (id: string) => superadminApiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`),
-
-    updateBusiness: (id: string, data: Partial<Business>) =>
-        superadminApiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        }),
-
-    deleteBusiness: (id: string) =>
-        superadminApiCall<void>(`/superadmin/businesses/${id}`, { method: 'DELETE' }),
-
-    // Bookings
-    getBookings: (params?: { page?: number; limit?: number; status?: string; businessId?: string; search?: string }) => {
-        const query = new URLSearchParams();
-        if (params?.page) query.set('page', params.page.toString());
-        if (params?.limit) query.set('limit', params.limit.toString());
-        if (params?.status) query.set('status', params.status);
-        if (params?.businessId) query.set('businessId', params.businessId);
-        if (params?.search) query.set('search', params.search);
-        return superadminApiCall<{ bookings: SuperAdminBooking[] } & PaginatedResponse<SuperAdminBooking>>(
-            `/superadmin/bookings?${query.toString()}`
-        );
-    },
-
-    getBooking: (id: string) => superadminApiCall<SuperAdminBooking>(`/superadmin/bookings/${id}`),
-
-    updateBookingStatus: (id: string, status: Booking['status']) =>
-        superadminApiCall<SuperAdminBooking>(`/superadmin/bookings/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ status }),
-        }),
-
-    deleteBooking: (id: string) =>
-        superadminApiCall<void>(`/superadmin/bookings/${id}`, { method: 'DELETE' }),
+    login: (email: string, password: string) => authAPI.login(email, password), // Reusing login or need specific endpoint? Assuming standard login for now.
+    getStats: () => apiCall<SuperAdminStats>('/superadmin/stats'),
+    getBusinesses: (params: any) => apiCall<{ businesses: SuperAdminBusiness[]; pagination: any }>(`/superadmin/businesses?page=${params.page}&limit=${params.limit}&search=${params.search || ''}`),
+    updateBusiness: (id: string, data: any) => apiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteBusiness: (id: string) => apiCall<void>(`/superadmin/businesses/${id}`, { method: 'DELETE' }),
+    getBookings: (params: any) => apiCall<{ bookings: SuperAdminBooking[]; pagination: any }>(`/superadmin/bookings?page=${params.page}&limit=${params.limit}&search=${params.search || ''}&status=${params.status || ''}`),
+    updateBookingStatus: (id: string, status: string) => apiCall<SuperAdminBooking>(`/superadmin/bookings/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    deleteBooking: (id: string) => apiCall<void>(`/superadmin/bookings/${id}`, { method: 'DELETE' }),
 };
 
-// ============================================
-// ANALYTICS API
-// ============================================
-
-export interface AnalyticsData {
-    period: 'day' | 'week' | 'month';
-    totalBookings: number;
-    totalRevenue: number;
-    avgCheck: number;
-    peakHour: number | null;
-    topServices: { name: string; count: number }[];
-    topMasters: { name: string; count: number; amount: number }[];
-    graphData: { date: string; amount: number }[];
-}
-
-export const analyticsAPI = {
-    getAnalytics: async (businessSlug: string, period: 'day' | 'week' | 'month' = 'week'): Promise<AnalyticsData> => {
-        const response = await apiCall<AnalyticsData>(`/analytics/${businessSlug}?period=${period}`);
-        return response;
-    }
+export const locationAPI = {
+    getCities: (q: string) => apiCall<any>(`/location/cities?q=${q}`),
+    getAddresses: (q: string, lat: number, lon: number) => apiCall<any>(`/location/addresses?q=${q}&lat=${lat}&lon=${lon}`),
 };

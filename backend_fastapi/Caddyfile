@@ -14,8 +14,27 @@
 # I'll assume `v2.cita.kz` as discussed in plan/updates.
 
 cita.kz {
-    # Proxy to backend
-    reverse_proxy backend:8000
+    # Serve frontend static files
+    root * /srv/frontend
+    file_server
+    try_files {path} /index.html
+
+    # Proxy API and Docs to backend
+    handle /api/* {
+        reverse_proxy backend:8000
+    }
+    handle /docs* {
+        reverse_proxy backend:8000
+    }
+    handle /redoc* {
+        reverse_proxy backend:8000
+    }
+    handle /openapi.json {
+        reverse_proxy backend:8000
+    }
+    handle /superadmin* {
+        reverse_proxy backend:8000
+    }
 
     # Basic Auth for Docs and Admin only
     @protected {
