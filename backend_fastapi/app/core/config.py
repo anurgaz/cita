@@ -6,21 +6,25 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000", "http://localhost:5174"]
     
     # DATABASE
-    # Using asyncpg driver. 
-    # Example: postgresql+asyncpg://postgres:password@localhost/dbname
-    DATABASE_URL: str = "postgresql+asyncpg://anuarnurgazyev@localhost:5432/booking_db"
+    POSTGRES_USER: str = "postgres"
+    POSTGRES_PASSWORD: str = "postgres"
+    POSTGRES_DB: str = "cita_db"
+    POSTGRES_SERVER: str = "db"
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@db:5432/cita_db"
 
     # AUTH
     SECRET_KEY: str = "CHANGE_THIS_SECRET_KEY"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8 # 8 days
 
+    # DOMAIN
+    DOMAIN: str = "localhost"
+
     # Legacy Integration Secrets
     TWOGIS_API_KEY: str = "735f4a57-82a6-4eed-bad2-28e8b0f2b89d"
     TELEGRAM_BOT_TOKEN: str = "7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
     RECAPTCHA_SECRET_KEY: str = "6Le4DGIsAAAAAAkan2lV4PNKQtu_An0hYLPAkSuE"
 
-    class Config:
-        env_file = ".env"
+    model_config = {"env_file": ".env", "extra": "ignore"}
 
 settings = Settings()
