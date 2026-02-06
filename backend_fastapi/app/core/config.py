@@ -1,4 +1,8 @@
 from pydantic_settings import BaseSettings
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BASE_DIR / ".env"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Cita Backend V2"
@@ -25,6 +29,6 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = "7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
     RECAPTCHA_SECRET_KEY: str = "6Le4DGIsAAAAAAkan2lV4PNKQtu_An0hYLPAkSuE"
 
-    model_config = {"env_file": ".env", "extra": "ignore"}
+    model_config = {"env_file": str(ENV_FILE), "extra": "ignore"}
 
 settings = Settings()
