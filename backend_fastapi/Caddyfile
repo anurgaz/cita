@@ -17,8 +17,11 @@ cita.kz {
     # Proxy to backend
     reverse_proxy backend:8000
 
-    # Basic Auth
-    basicauth /* {
+    # Basic Auth for Docs and Admin only
+    @protected {
+        path /docs* /redoc* /api/v1/openapi.json /superadmin*
+    }
+    basicauth @protected {
         anurgaz $2b$12$WeLn1hYZRI7fiG0wtmK86.k4Oby2dmV0wT3KXgOmjgNzflqZXoOkK
     }
 }
