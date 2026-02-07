@@ -77,6 +77,9 @@ jobs:
           # Create target directory
           ssh root@159.69.28.60 "mkdir -p ~/cita-backend-v2"
           
+          # Force remove potential stale docker-compose.yml to ensure update
+          ssh root@159.69.28.60 "rm -f ~/cita-backend-v2/docker-compose.yml"
+          
           # Sync files
           rsync -avz --delete \
             --exclude 'venv' \
@@ -85,6 +88,9 @@ jobs:
             --exclude '.env' \
             ./backend_fastapi/ \
             root@159.69.28.60:~/cita-backend-v2/
+
+          # Debug: Show remote docker-compose.yml to verify Caddy is gone
+          ssh root@159.69.28.60 "cat ~/cita-backend-v2/docker-compose.yml"
 
           # Prune to free up space
           ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
