@@ -72,5 +72,5 @@ USER appuser
 # Expose port
 EXPOSE 8000
 
-# Command to run
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Command to run: apply migrations, then start server
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

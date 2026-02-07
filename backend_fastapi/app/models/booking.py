@@ -23,8 +23,10 @@ class Client(Base):
     __tablename__ = "clients"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    name: Mapped[str] = mapped_column(String)
     phone: Mapped[str] = mapped_column(String, index=True)
+    first_name: Mapped[str] = mapped_column(String)
+    last_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id"))
     business: Mapped["Business"] = relationship(back_populates="clients")
