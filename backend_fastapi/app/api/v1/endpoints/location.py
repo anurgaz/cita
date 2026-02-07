@@ -88,7 +88,8 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
             raise HTTPException(status_code=502, detail="City search service unavailable")
         except Exception as e:
             logger.error(f"2GIS City search unexpected error: {e}")
-            raise HTTPException(status_code=500, detail="Internal server error during city search")
+            import traceback
+            raise HTTPException(status_code=500, detail=f"DEBUG FAIL: {str(e)}")
 
     raw_items = data.get("result", {}).get("items", [])
 
