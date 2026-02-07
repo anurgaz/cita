@@ -48,6 +48,9 @@ jobs:
 
       - name: Configure Nginx (Host)
         run: |
+          # Ensure Nginx is installed and directories exist
+          ssh root@159.69.28.60 "apt-get update && apt-get install -y nginx && mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /var/www/cita/dist"
+          
           # Copy config to server
           rsync -avz nginx-config.conf root@159.69.28.60:/etc/nginx/sites-available/cita
           
