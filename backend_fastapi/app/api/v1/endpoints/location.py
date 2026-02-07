@@ -85,8 +85,11 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
             _ensure_twogis_ok(data, "City search")
         except httpx.HTTPError as e:
             logger.error("2GIS City search HTTP error: %s", e)
-            raise HTTPException(status_code=502, detail="City search service unavailable")
+            raise HTTPException(status_code=502, detail=f"2GIS FAIL: {str(e)}")
         except Exception as e:
+            # If we caught the above HTTPException, re-raise it
+            if isinstance(e, HTTPException):
+                raise e
             logger.error(f"2GIS City search unexpected error: {e}")
             import traceback
             raise HTTPException(status_code=500, detail=f"DEBUG FAIL: {str(e)}")
