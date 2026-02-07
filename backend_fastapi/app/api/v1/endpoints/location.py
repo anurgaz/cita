@@ -63,8 +63,18 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
     
     async with httpx.AsyncClient() as client:
         try:
-            logger.info(f"2GIS Request: URL={TWOGIS_GEOCODE_URL} Params={params}")
-            response = await client.get(TWOGIS_GEOCODE_URL, params=params)
+            # Use SUGGEST API to allow partial matches (e.g. "Alm" -> "Almaty")
+            # Geocode API does not support partial matches well.
+            params = {
+                "key": settings.TWOGIS_API_KEY,
+                "q": q,
+                "locale": "ru_KZ",
+                "fields": "items.point,items.adm_div",
+                # "type": "adm_div.city,adm_div.settlement" # NOT SUPPORTED in Suggests API or strictly filters too much
+            }
+            
+            logger.info(f"2GIS City Request: URL={TWOGIS_SUGGEST_URL} Params={params}")
+            response = await client.get(TWOGIS_SUGGEST_URL, params=params)
             response.raise_for_status()
             data = response.json()
             # Log the raw response size/structure for debugging
@@ -97,13 +107,25 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
             # logger.info(f"Skipping {item.get('name')} - Not KZ")
             continue
 
-        # Suggest API items usually have 'type' == 'adm_div'
-        # We can try to filter by subtype if available, but often Suggest just returns relevant admin divisions.
-        # We'll take them if they look like cities.
-        if item.get("type") != "adm_div":
-            # logger.info(f"Skipping {item.get('name')} - Type {item.get('type')} != adm_div")
-            continue
-
+        # Filter: Only accept adm_div types (exclude branches, streets, buildings)
+        # We also ideally want subtype to be city or settlement, or region if it looks like a city?
+        # Let's rely on type=adm_div first.
+        item_type = item.get("type")
+        item_subtype = item.get("subtype")
+        
+        if item_type != "adm_div":
+             # logger.info(f"Skipping {item.get('name')} - Type {item_type} != adm_div")
+             continue
+        
+        # Optional: Filter out 'region' or 'district_area' if we only want cities?
+        # But 'Almaty' comes as subtype='city'. 'Astana' -> 'city'.
+        # 'Kaskelen' -> 'city'. 
+        # 'Karagandy region' -> 'region'. We probably want to skip regions?
+        # Let's exclude regions to avoid "Almaty region" showing up as a city.
+        if item_subtype in ("region", "country"):
+             # logger.info(f"Skipping {item.get('name')} - Subtype {item_subtype}")
+             continue
+             
         # Suggest API might return point in 'point' field
         point = item.get("point")
         if not point:

@@ -46,6 +46,7 @@ interface SuggestItem {
     address_name?: string;
     name?: string;
     type?: string;
+    subtype?: string;
     point?: {
         lat: number;
         lon: number;
@@ -66,17 +67,18 @@ router.get('/cities', async (req, res) => {
         const { q } = citiesSearchSchema.parse(req.query);
 
         // Use Geocode API to get cities with coordinates
+        // Use Suggest API (instead of Geocode) to allow partial matches
         const params = new URLSearchParams({
             key: TWOGIS_API_KEY,
             q,
-            type: 'adm_div.city,adm_div.settlement',
+            // type: 'adm_div.city,adm_div.settlement', // Removed as Suggest API doesn't support this
             fields: 'items.point,items.adm_div',
             locale: 'ru_KZ',
         });
 
-        console.log('[2GIS Cities] Request:', `${TWOGIS_GEOCODE_URL}?q=${q}&type=adm_div.city`);
+        console.log('[2GIS Cities] Request:', `${TWOGIS_SUGGEST_URL}?q=${q}`);
 
-        const response = await fetch(`${TWOGIS_GEOCODE_URL}?${params.toString()}`);
+        const response = await fetch(`${TWOGIS_SUGGEST_URL}?${params.toString()}`);
 
         if (!response.ok) {
             const errorText = await response.text();
@@ -84,7 +86,7 @@ router.get('/cities', async (req, res) => {
             return res.status(502).json({ error: 'City search service unavailable' });
         }
 
-        const data: GeocodeResponse = await response.json();
+        const data: SuggestResponse = await response.json();
         console.log('[2GIS Cities] Response items:', data.result?.items?.length || 0);
 
         // Filter for cities/settlements and map to response format
@@ -94,9 +96,16 @@ router.get('/cities', async (req, res) => {
                 const isKz = (item.adm_div || []).some(div => div.type === 'country' && div.id === '4');
                 if (!isKz) return false;
 
-                // return item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement');
-                // Relaxed check:
-                return item.type === 'adm_div';
+                // Filter by type: adm_div only
+                if (item.type !== 'adm_div') return false;
+
+                // Optional: Filter out regions/countries if they appear as main items
+                // We want cities or settlements.
+                // data.result.items[i].subtype could be 'city', 'settlement', 'region', 'district_area'
+                // We exclude regions and countries from the dropdown
+                if (item.subtype === 'region' || item.subtype === 'country') return false;
+
+                return true;
             })
             .map((item) => ({
                 name: item.name || '',
