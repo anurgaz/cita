@@ -94,7 +94,9 @@ router.get('/cities', async (req, res) => {
                 const isKz = (item.adm_div || []).some(div => div.type === 'country' && div.id === '4');
                 if (!isKz) return false;
 
-                return item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement');
+                // return item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement');
+                // Relaxed check:
+                return item.type === 'adm_div';
             })
             .map((item) => ({
                 name: item.name || '',

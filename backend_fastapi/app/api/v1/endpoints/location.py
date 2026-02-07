@@ -63,14 +63,22 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
     
     async with httpx.AsyncClient() as client:
         try:
-            # logger.info(f"2GIS Request: URL={TWOGIS_GEOCODE_URL} Params={params}")
+            logger.info(f"2GIS Request: URL={TWOGIS_GEOCODE_URL} Params={params}")
             response = await client.get(TWOGIS_GEOCODE_URL, params=params)
             response.raise_for_status()
             data = response.json()
+            # Log the raw response size/structure for debugging
+            logger.info(f"2GIS Response Status: {response.status_code}")
+            items_count = len(data.get("result", {}).get("items", []))
+            logger.info(f"2GIS Raw Items Count: {items_count}")
+            
             _ensure_twogis_ok(data, "City search")
         except httpx.HTTPError as e:
             logger.error("2GIS City search HTTP error: %s", e)
             raise HTTPException(status_code=502, detail="City search service unavailable")
+        except Exception as e:
+            logger.error(f"2GIS City search unexpected error: {e}")
+            raise HTTPException(status_code=500, detail="Internal server error during city search")
 
     raw_items = data.get("result", {}).get("items", [])
 
@@ -86,18 +94,21 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
                 break
         
         if not is_kz:
+            # logger.info(f"Skipping {item.get('name')} - Not KZ")
             continue
 
         # Suggest API items usually have 'type' == 'adm_div'
         # We can try to filter by subtype if available, but often Suggest just returns relevant admin divisions.
         # We'll take them if they look like cities.
         if item.get("type") != "adm_div":
+            # logger.info(f"Skipping {item.get('name')} - Type {item.get('type')} != adm_div")
             continue
 
         # Suggest API might return point in 'point' field
         point = item.get("point")
         if not point:
              # Try to search for geometry/centroid if point is missing, or skip
+             # logger.info(f"Skipping {item.get('name')} - No point")
              continue
              
         lat = point.get("lat")
