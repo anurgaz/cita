@@ -332,9 +332,20 @@ function ServiceForm({ data, onChange, availableMasters, categories, onToggleMas
                 </div>
                 <div>
                     <label className="block text-xs font-medium text-gray-500 mb-1">Категория (опционально)</label>
-                    <div className="relative">
+                    <div className="relative z-50">
+                        {/* Overlay to close - render first so it's behind if z-index matches, but we use explicit z-index */}
+                        {isCategoryDropdownOpen && (
+                            <div
+                                className="fixed inset-0 z-40"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setIsCategoryDropdownOpen(false);
+                                }}
+                            />
+                        )}
+
                         <div
-                            className="w-full px-3 py-2 border rounded-lg focus-within:ring-2 focus-within:ring-[#ff3131] flex items-center justify-between cursor-text bg-white"
+                            className="relative z-50 w-full px-3 py-2 border rounded-lg focus-within:ring-2 focus-within:ring-[#ff3131] flex items-center justify-between cursor-text bg-white"
                             onClick={() => setIsCategoryDropdownOpen(true)}
                         >
                             <span className={data.categoryId ? "text-gray-900" : "text-gray-400"}>
@@ -344,7 +355,7 @@ function ServiceForm({ data, onChange, availableMasters, categories, onToggleMas
                         </div>
 
                         {isCategoryDropdownOpen && (
-                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border rounded-lg shadow-lg z-10 max-h-60 overflow-y-auto p-1">
+                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto p-1">
                                 <div className="p-2 border-b">
                                     <input
                                         type="text"
@@ -387,16 +398,6 @@ function ServiceForm({ data, onChange, availableMasters, categories, onToggleMas
                                     </button>
                                 )}
                             </div>
-                        )}
-                        {/* Overlay to close */}
-                        {isCategoryDropdownOpen && (
-                            <div
-                                className="fixed inset-0 z-0"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsCategoryDropdownOpen(false);
-                                }}
-                            />
                         )}
                     </div>
                 </div>

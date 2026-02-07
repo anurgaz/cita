@@ -54,137 +54,147 @@ async def register(
     """
     Register new user and business.
     """
-    # Verify reCAPTCHA
-    if user_in.recaptcha_token:
-         from app.services.recaptcha import recaptcha_service
-         await recaptcha_service.verify(user_in.recaptcha_token)
+    try:
+        # Verify reCAPTCHA
+        if user_in.recaptcha_token:
+             from app.services.recaptcha import recaptcha_service
+             await recaptcha_service.verify(user_in.recaptcha_token)
 
-    # 1. Check if user exists
-    stmt = select(User).where(User.email == user_in.email)
-    result = await db.execute(stmt)
-    if result.scalars().first():
-        raise HTTPException(
-            status_code=400,
-            detail="User with this email already exists"
+        # 1. Check if user exists
+        stmt = select(User).where(User.email == user_in.email)
+        result = await db.execute(stmt)
+        if result.scalars().first():
+            raise HTTPException(
+                status_code=400,
+                detail="User with this email already exists"
+            )
+        
+        # 2. Build and deduplicate slug
+        base_slug = (user_in.business_slug or "").strip().lower()
+        if not base_slug:
+            base_slug = re.sub(r"\D", "", user_in.phone)
+        base_slug = re.sub(r"[^a-z0-9-]+", "-", base_slug).strip("-")
+        if not base_slug:
+            base_slug = "business"
+
+        slug = base_slug
+        suffix = 2
+        while True:
+            slug_result = await db.execute(select(Business.id).where(Business.slug == slug))
+            if not slug_result.scalar_one_or_none():
+                break
+            slug = f"{base_slug}-{suffix}"
+            suffix += 1
+
+        # 3. Create Business
+        business = Business(
+            slug=slug,
+            name=user_in.business_name,
+            phone=user_in.phone,
+            email=user_in.email,
+            address=user_in.address.strip(),
         )
-    
-    # 2. Build and deduplicate slug
-    base_slug = (user_in.business_slug or "").strip().lower()
-    if not base_slug:
-        base_slug = re.sub(r"\D", "", user_in.phone)
-    base_slug = re.sub(r"[^a-z0-9-]+", "-", base_slug).strip("-")
-    if not base_slug:
-        base_slug = "business"
+        db.add(business)
+        await db.flush()
 
-    slug = base_slug
-    suffix = 2
-    while True:
-        slug_result = await db.execute(select(Business.id).where(Business.slug == slug))
-        if not slug_result.scalar_one_or_none():
-            break
-        slug = f"{base_slug}-{suffix}"
-        suffix += 1
-
-    # 3. Create Business
-    business = Business(
-        slug=slug,
-        name=user_in.business_name,
-        phone=user_in.phone,
-        email=user_in.email,
-        address=user_in.address.strip(),
-    )
-    db.add(business)
-    await db.flush()
-
-    # 4. Create User
-    full_name = f"{user_in.first_name} {user_in.last_name or ''}".strip()
-    user = User(
-        email=user_in.email,
-        password_hash=get_password_hash(user_in.password),
-        full_name=full_name,
-        business_id=business.id,
-        role="ADMIN",
-    )
-    db.add(user)
-    await db.flush()
-
-    # 5. Optional onboarding payload: create masters/services and wire relations by names.
-    master_by_name: dict[str, Master] = {}
-    service_by_name: dict[str, Service] = {}
-
-    for master_in in user_in.masters:
-        clean_name = master_in.name.strip()
-        if not clean_name:
-            continue
-        if clean_name in master_by_name:
-            continue
-        master = Master(name=clean_name, business_id=business.id)
-        db.add(master)
-        master_by_name[clean_name] = master
-
-    await db.flush()
-
-    for service_in in user_in.services:
-        clean_name = service_in.name.strip()
-        if not clean_name:
-            continue
-        if clean_name in service_by_name:
-            continue
-        service = Service(
-            name=clean_name,
-            description=(service_in.description or "").strip() or None,
-            duration=max(1, int(service_in.duration or 30)),
-            price=float(service_in.price or 0),
+        # 4. Create User
+        full_name = f"{user_in.first_name} {user_in.last_name or ''}".strip()
+        user = User(
+            email=user_in.email,
+            password_hash=get_password_hash(user_in.password),
+            full_name=full_name,
             business_id=business.id,
+            role="ADMIN",
         )
-        db.add(service)
-        service_by_name[clean_name] = service
+        db.add(user)
+        await db.flush()
 
-    await db.flush()
+        # 5. Optional onboarding payload: create masters/services and wire relations by names.
+        master_by_name: dict[str, Master] = {}
+        service_by_name: dict[str, Service] = {}
 
-    for service_in in user_in.services:
-        service = service_by_name.get(service_in.name.strip())
-        if not service:
-            continue
-        executors = [name.strip() for name in service_in.executors if name and name.strip()]
-        if not executors:
-            continue
-        linked_masters = [master_by_name[name] for name in executors if name in master_by_name]
-        if linked_masters:
-            service.masters = linked_masters
+        for master_in in user_in.masters:
+            clean_name = master_in.name.strip()
+            if not clean_name:
+                continue
+            if clean_name in master_by_name:
+                continue
+            master = Master(name=clean_name, business_id=business.id)
+            db.add(master)
+            master_by_name[clean_name] = master
 
-    for master_in in user_in.masters:
-        master = master_by_name.get(master_in.name.strip())
-        if not master:
-            continue
-        specialties = [name.strip() for name in master_in.specialties if name and name.strip()]
-        if not specialties:
-            continue
-        linked_services = [service_by_name[name] for name in specialties if name in service_by_name]
-        if linked_services:
-            master.services = linked_services
+        await db.flush()
 
-    await db.commit()
-    await db.refresh(user)
+        for service_in in user_in.services:
+            clean_name = service_in.name.strip()
+            if not clean_name:
+                continue
+            if clean_name in service_by_name:
+                continue
+            service = Service(
+                name=clean_name,
+                description=(service_in.description or "").strip() or None,
+                duration=max(1, int(service_in.duration or 30)),
+                price=float(service_in.price or 0),
+                business_id=business.id,
+            )
+            db.add(service)
+            service_by_name[clean_name] = service
 
-    access_token = create_access_token(subject=user.id)
-    
-    return RegisterResponse(
-        token=access_token,
-        admin=AdminUser(
-            id=user.id,
-            email=user.email,
-            name=user.full_name,
-            business_id=user.business_id,
-            business_slug=slug
-        ),
-        business={
-            "id": business.id,
-            "slug": business.slug,
-            "name": business.name
-        },
-        bookingUrl=f"https://cita.kz/{slug}"
-    )
+        await db.flush()
+
+        for service_in in user_in.services:
+            service = service_by_name.get(service_in.name.strip())
+            if not service:
+                continue
+            executors = [name.strip() for name in service_in.executors if name and name.strip()]
+            if not executors:
+                continue
+            linked_masters = [master_by_name[name] for name in executors if name in master_by_name]
+            if linked_masters:
+                service.masters = linked_masters
+
+        for master_in in user_in.masters:
+            master = master_by_name.get(master_in.name.strip())
+            if not master:
+                continue
+            specialties = [name.strip() for name in master_in.specialties if name and name.strip()]
+            if not specialties:
+                continue
+            linked_services = [service_by_name[name] for name in specialties if name in service_by_name]
+            if linked_services:
+                master.services = linked_services
+
+        await db.commit()
+        await db.refresh(user)
+
+        access_token = create_access_token(subject=user.id)
+        
+        return RegisterResponse(
+            token=access_token,
+            admin=AdminUser(
+                id=user.id,
+                email=user.email,
+                name=user.full_name,
+                business_id=user.business_id,
+                business_slug=slug
+            ),
+            business={
+                "id": business.id,
+                "slug": business.slug,
+                "name": business.name
+            },
+            bookingUrl=f"https://cita.kz/{slug}"
+        )
+    except Exception as e:
+        import traceback
+        print(f"Registration Error: {e}")
+        traceback.print_exc()
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Registration failed: {str(e)}"
+        )
 
 @router.post("/reset-password")
 async def reset_password(data: dict = Body(...), db: AsyncSession = Depends(get_db)):

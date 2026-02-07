@@ -57,7 +57,7 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
         "key": api_key,
         "q": q,
         "type": "adm_div.city,adm_div.settlement",
-        "fields": "items.point",
+        "fields": "items.point,items.adm_div",
         "locale": "ru_KZ",
     }
     
@@ -77,6 +77,17 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
     cities = []
     seen = set()
     for item in raw_items:
+        # Check if item is in Kazakhstan (country_id=4)
+        adm_divs = item.get("adm_div", [])
+        is_kz = False
+        for div in adm_divs:
+            if div.get("type") == "country" and str(div.get("id")) == "4":
+                is_kz = True
+                break
+        
+        if not is_kz:
+            continue
+
         # Suggest API items usually have 'type' == 'adm_div'
         # We can try to filter by subtype if available, but often Suggest just returns relevant admin divisions.
         # We'll take them if they look like cities.
@@ -129,6 +140,7 @@ async def search_addresses(
         "suggest_type": "address",
         "locale": "ru_KZ",
         "sort_point": f"{lon},{lat}", # 2GIS expects lon,lat
+        "fields": "items.point,items.adm_div",
     }
     
     async with httpx.AsyncClient() as client:
@@ -145,6 +157,17 @@ async def search_addresses(
     
     addresses = []
     for item in raw_items:
+        # Check if item is in Kazakhstan (country_id=4)
+        adm_divs = item.get("adm_div", [])
+        is_kz = False
+        for div in adm_divs:
+            if div.get("type") == "country" and str(div.get("id")) == "4":
+                is_kz = True
+                break
+        
+        if not is_kz:
+            continue
+
         if item.get("type") in ["building", "street"]:
             point = item.get("point", {})
             addresses.append(AddressItem(

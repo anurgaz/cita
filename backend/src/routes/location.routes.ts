@@ -17,6 +17,12 @@ const addressSearchSchema = z.object({
     lon: z.string(),
 });
 
+interface AdmDiv {
+    id: string;
+    name: string;
+    type: string;
+}
+
 interface GeocodeCityItem {
     name?: string;
     full_name?: string;
@@ -26,6 +32,7 @@ interface GeocodeCityItem {
         lat: number;
         lon: number;
     };
+    adm_div?: AdmDiv[];
 }
 
 interface GeocodeResponse {
@@ -43,6 +50,7 @@ interface SuggestItem {
         lat: number;
         lon: number;
     };
+    adm_div?: AdmDiv[];
 }
 
 interface SuggestResponse {
@@ -62,7 +70,7 @@ router.get('/cities', async (req, res) => {
             key: TWOGIS_API_KEY,
             q,
             type: 'adm_div.city,adm_div.settlement',
-            fields: 'items.point',
+            fields: 'items.point,items.adm_div',
             locale: 'ru_KZ',
         });
 
@@ -81,7 +89,13 @@ router.get('/cities', async (req, res) => {
 
         // Filter for cities/settlements and map to response format
         const cities = (data.result?.items || [])
-            .filter(item => item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement'))
+            .filter(item => {
+                // Check if item is in Kazakhstan (country_id=4)
+                const isKz = (item.adm_div || []).some(div => div.type === 'country' && div.id === '4');
+                if (!isKz) return false;
+
+                return item.type === 'adm_div' && (item.subtype === 'city' || item.subtype === 'settlement');
+            })
             .map((item) => ({
                 name: item.name || '',
                 fullName: item.full_name || item.name || '',
@@ -115,6 +129,7 @@ router.get('/addresses', async (req, res) => {
             suggest_type: 'address',
             locale: 'ru_KZ',
             sort_point: `${lon},${lat}`, // 2GIS format: lon,lat
+            fields: 'items.point,items.adm_div',
         });
 
         console.log('[2GIS Addresses] Request:', `${TWOGIS_SUGGEST_URL}?q=${q}&suggest_type=address&sort_point=${lon},${lat}`);
@@ -132,7 +147,13 @@ router.get('/addresses', async (req, res) => {
 
         // Use full_name for complete address with city
         const addresses = (data.result?.items || [])
-            .filter(item => item.type === 'building' || item.type === 'street')
+            .filter(item => {
+                // Check if item is in Kazakhstan (country_id=4)
+                const isKz = (item.adm_div || []).some(div => div.type === 'country' && div.id === '4');
+                if (!isKz) return false;
+
+                return item.type === 'building' || item.type === 'street';
+            })
             .map((item) => ({
                 address: item.full_name || item.address_name || item.name || '',
                 lat: item.point?.lat || null,
