@@ -98,66 +98,61 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
 
     cities = []
     seen = set()
+
     for item in raw_items:
-        # Check if item is in Kazakhstan (country_id=4)
         adm_divs = item.get("adm_div", [])
-        is_kz = False
-        for div in adm_divs:
-            if div.get("type") == "country" and str(div.get("id")) == "4":
-                is_kz = True
-                break
-        
+
+        # Check if item is in Kazakhstan (country_id=4)
+        is_kz = any(
+            div.get("type") == "country" and str(div.get("id")) == "4"
+            for div in adm_divs
+        )
         if not is_kz:
-            # logger.info(f"Skipping {item.get('name')} - Not KZ")
             continue
 
-        # Filter: Only accept adm_div types (exclude branches, streets, buildings)
-        # We also ideally want subtype to be city or settlement, or region if it looks like a city?
-        # Let's rely on type=adm_div first.
-        item_type = item.get("type")
-        item_subtype = item.get("subtype")
-        
-        if item_type != "adm_div":
-             # logger.info(f"Skipping {item.get('name')} - Type {item_type} != adm_div")
-             continue
-        
-        # Optional: Filter out 'region' or 'district_area' if we only want cities?
-        # But 'Almaty' comes as subtype='city'. 'Astana' -> 'city'.
-        # 'Kaskelen' -> 'city'. 
-        # 'Karagandy region' -> 'region'. We probably want to skip regions?
-        # Let's exclude regions to avoid "Almaty region" showing up as a city.
-        if item_subtype in ("region", "country"):
-             # logger.info(f"Skipping {item.get('name')} - Subtype {item_subtype}")
-             continue
-             
-        # Suggest API might return point in 'point' field
-        point = item.get("point")
-        if not point:
-             # Try to search for geometry/centroid if point is missing, or skip
-             # logger.info(f"Skipping {item.get('name')} - No point")
-             continue
-             
-        lat = point.get("lat")
-        lon = point.get("lon")
-        if lat is None or lon is None:
+        # Strategy 1: If item itself is a city (type=adm_div, subtype=city)
+        if item.get("type") == "adm_div" and item.get("subtype") in ("city", "settlement"):
+            point = item.get("point")
+            if point:
+                name = item.get("name", "")
+                dedupe_key = name.lower().strip()
+                if name and dedupe_key not in seen:
+                    seen.add(dedupe_key)
+                    cities.append(CityItem(
+                        name=name,
+                        fullName=item.get("full_name") or name,
+                        lat=point.get("lat"),
+                        lon=point.get("lon")
+                    ))
             continue
 
-        full_name = item.get("full_name") or item.get("name") or ""
-        dedupe_key = full_name.lower().strip()
-        
-        # Filter out Countries or large regions if possible? 
-        # For now, accept what 2GIS suggests for "adm_div" matches.
-        
-        if not full_name or dedupe_key in seen:
-            continue
+        # Strategy 2: Extract city from adm_div array of any result
+        for div in adm_divs:
+            if div.get("type") == "city":
+                city_name = div.get("name", "")
+                dedupe_key = city_name.lower().strip()
 
-        seen.add(dedupe_key)
-        cities.append(CityItem(
-            name=item.get("name", ""),
-            fullName=full_name,
-            lat=lat,
-            lon=lon
-        ))
+                if not city_name or dedupe_key in seen:
+                    continue
+
+                seen.add(dedupe_key)
+
+                # Try to get coordinates from the item's point
+                point = item.get("point", {})
+                lat = point.get("lat")
+                lon = point.get("lon")
+
+                # If no point, skip (we need coordinates)
+                if lat is None or lon is None:
+                    continue
+
+                cities.append(CityItem(
+                    name=city_name,
+                    fullName=city_name,
+                    lat=lat,
+                    lon=lon
+                ))
+                break  # Only one city per item
 
     return LocationsResponse(cities=cities)
 
