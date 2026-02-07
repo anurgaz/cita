@@ -43,8 +43,16 @@ jobs:
 
       - name: Deploy Frontend
         run: |
-          ssh root@159.69.28.60 "mkdir -p /root/cita-frontend"
-          rsync -avz --delete ./dist/ root@159.69.28.60:/root/cita-frontend/
+          ssh root@159.69.28.60 "mkdir -p /var/www/cita/dist"
+          rsync -avz --delete ./dist/ root@159.69.28.60:/var/www/cita/dist/
+
+      - name: Configure Nginx (Host)
+        run: |
+          # Copy config to server
+          rsync -avz nginx-config.conf root@159.69.28.60:/etc/nginx/sites-available/cita
+          
+          # Enable site and reload Nginx
+          ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl reload nginx"
 
       - name: Deploy Node.js Backend
         run: |
@@ -78,8 +86,8 @@ jobs:
             ./backend_fastapi/ \
             root@159.69.28.60:~/cita-backend-v2/
 
-          # Prune to free up space and fix snapshot errors
+          # Prune to free up space
           ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
           
-          # Restart services (FastAPI + Caddy [SSL])
+          # Restart services (FastAPI only)
           ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down && docker compose up -d --build"
