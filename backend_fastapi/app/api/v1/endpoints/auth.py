@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.db.session import get_db
 from app.models.auth import User, Business
-from app.models.catalog import Master, Service
+from app.models.catalog import Master, Service, Category
 from app.schemas.auth import LoginRequest, LoginResponse, AdminUser, RegisterResponse # Explicit or use 'as schemas'
 from app.schemas import auth as schemas
 from app.core.security import verify_password, create_access_token, get_password_hash
@@ -109,7 +109,21 @@ async def register(
         db.add(user)
         await db.flush()
 
-        # 5. Optional onboarding payload: create masters/services and wire relations by names.
+        # 5. Create categories FIRST (before services)
+        category_by_name: dict[str, Category] = {}
+        for category_in in user_in.categories:
+            clean_name = category_in.name.strip()
+            if not clean_name:
+                continue
+            if clean_name in category_by_name:
+                continue
+            category = Category(name=clean_name, business_id=business.id)
+            db.add(category)
+            category_by_name[clean_name] = category
+
+        await db.flush()  # Categories get real IDs here
+
+        # 6. Create masters
         master_by_name: dict[str, Master] = {}
         service_by_name: dict[str, Service] = {}
 
@@ -125,18 +139,28 @@ async def register(
 
         await db.flush()
 
+        # 7. Create services with category linking
         for service_in in user_in.services:
             clean_name = service_in.name.strip()
             if not clean_name:
                 continue
             if clean_name in service_by_name:
                 continue
+
+            # Look up category by name
+            category_id = None
+            if service_in.category:
+                category = category_by_name.get(service_in.category.strip())
+                if category:
+                    category_id = category.id
+
             service = Service(
                 name=clean_name,
                 description=(service_in.description or "").strip() or None,
                 duration=max(1, int(service_in.duration or 30)),
                 price=float(service_in.price or 0),
                 business_id=business.id,
+                category_id=category_id,  # Link to category
             )
             db.add(service)
             service_by_name[clean_name] = service

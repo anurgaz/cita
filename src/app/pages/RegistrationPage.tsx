@@ -161,6 +161,7 @@ export function RegistrationPage() {
       duration: Number(data.duration) || 30,
       price: Number(data.price) || 0,
       masterIds: data.masterIds || [],
+      categoryId: data.categoryId || undefined,  // Preserve category link
     };
     setServices(prev => [...prev, newService]);
 
@@ -175,7 +176,12 @@ export function RegistrationPage() {
   };
 
   const handleUpdateService = (id: string, data: any) => {
-    setServices(prev => prev.map(s => s.id === id ? { ...s, ...data, masterIds: data.masterIds } : s));
+    setServices(prev => prev.map(s => s.id === id ? {
+      ...s,
+      ...data,
+      masterIds: data.masterIds,
+      categoryId: data.categoryId,  // Preserve category link
+    } : s));
 
     // Reverse sync difficult in update without knowing diff, but reasonable to just ensure consistency
     // Simple approach: When a service updates its masters, we update those masters to include this service
@@ -301,7 +307,14 @@ export function RegistrationPage() {
     setIsLoading(true);
 
     try {
-      // Prepare services data for API (Map IDs to Names)
+      // Prepare categories data for API
+      const categoriesData = categories
+        .filter((cat: Category) => cat.name.trim())
+        .map((cat: Category) => ({
+          name: cat.name,
+        }));
+
+      // Prepare services data for API (Map IDs to Names, include category name)
       const servicesData = services
         .filter((s) => s.name.trim())
         .map((s) => ({
@@ -310,6 +323,7 @@ export function RegistrationPage() {
           duration: s.duration || 30,
           price: s.price || 0,
           executors: s.masterIds.map(mid => masters.find(m => m.id === mid)?.name || '').filter(Boolean),
+          category: s.categoryId ? categories.find((cat: Category) => cat.id === s.categoryId)?.name || null : null,
         }));
 
       // Prepare masters data for API (Map IDs to Names)
@@ -326,7 +340,7 @@ export function RegistrationPage() {
         recaptchaToken = await executeRecaptcha('register');
       }
 
-      // 1. Register business
+      // 1. Register business (categories first, then services with category names)
       const response = await authAPI.register({
         email: businessEmail,
         password,
@@ -334,6 +348,7 @@ export function RegistrationPage() {
         phone: businessPhone,
         businessName,
         address: businessAddress,
+        categories: categoriesData,
         services: servicesData,
         masters: mastersData,
         recaptchaToken,

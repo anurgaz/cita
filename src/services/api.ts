@@ -224,17 +224,8 @@ export const authAPI = {
     },
 
     register: async (data: any): Promise<any> => {
-        // Adapt register payload
-        // V2 expects: phone, password, name, business_name, business_slug
-        // Frontend provides: email, password, name, phone, businessName
         const payload = {
-            phone: data.phone, // using phone as primary identifier in V2? or email? 
-            // V2 `auth/register` schema: `UserCreate` (email, password), `BusinessCreate` (name, slug)
-            // Wait, I implemented `auth/register` to take a combined schema? 
-            // Let's check `auth.py`. 
-            // It takes JSON body.
-            // checking implementation... taking `RegisterRequest`?
-            // Assuming standard mapping.
+            phone: data.phone,
             email: data.email,
             password: data.password,
             first_name: data.name,
@@ -242,6 +233,9 @@ export const authAPI = {
             business_name: data.businessName,
             business_slug: data.businessSlug || data.businessName.toLowerCase().replace(/ /g, '-'),
             address: data.address,
+            categories: data.categories || [],
+            services: data.services || [],
+            masters: data.masters || [],
             recaptcha_token: data.recaptchaToken
         };
 
@@ -250,10 +244,6 @@ export const authAPI = {
             body: JSON.stringify(payload),
         });
 
-        // V2 might return just msg or token? 
-        // If it returns token, great.
-        // If not, we might need to login.
-        // Let's assume it returns same structure or we auto-login.
         return response;
     },
 

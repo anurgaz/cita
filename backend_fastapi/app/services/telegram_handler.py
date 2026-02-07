@@ -22,45 +22,87 @@ class TelegramHandler:
         """
         Main entry point for handling Telegram updates.
         """
+        logger.info(f"[TG] Received update: {update}")
+        chat_id = None
         try:
             if "message" in update:
+                chat_id = str(update["message"].get("chat", {}).get("id"))
                 await self._handle_message(update["message"])
             elif "callback_query" in update:
+                chat_id = str(update["callback_query"].get("message", {}).get("chat", {}).get("id"))
                 await self._handle_callback_query(update["callback_query"])
+            else:
+                logger.warning(f"[TG] Unknown update type: {list(update.keys())}")
         except Exception as e:
-            logger.error(f"Error handling update: {e}", exc_info=True)
+            logger.error(f"[TG] Error handling update: {e}", exc_info=True)
+            # Notify user about error
+            if chat_id:
+                try:
+                    await bot_service.send_message(chat_id, "❌ Произошла ошибка. Попробуйте позже.")
+                except Exception:
+                    pass
 
     async def _handle_message(self, message: dict):
         chat_id = str(message.get("chat", {}).get("id"))
         text = message.get("text", "")
-        
+        logger.info(f"[TG] Message from {chat_id}: {text}")
+
         if text.startswith("/start"):
-            args = text.split(" ")
-            if len(args) > 1:
-                # Deep link
-                payload = args[1]
+            args = text.split(" ", 1)  # Split only once to preserve payload
+            if len(args) > 1 and args[1].strip():
+                # Deep link with payload
+                payload = args[1].strip()
+                logger.info(f"[TG] Deep link payload: {payload}")
                 await self._handle_deep_link(chat_id, payload)
             else:
-                await bot_service.send_message(chat_id, "Привет! Это бот Cita.kz.")
+                # Plain /start without payload
+                logger.info(f"[TG] Plain /start from {chat_id}")
+                await bot_service.send_message(
+                    chat_id,
+                    "👋 *Привет! Это бот Cita.kz.*\n\n"
+                    "Я помогу вам получать уведомления о записях.\n\n"
+                    "📌 Чтобы подписаться на уведомления:\n"
+                    "• Поставщики: используйте ссылку из личного кабинета\n"
+                    "• Клиенты: используйте ссылку после создания записи"
+                )
+        else:
+            # Unknown command
+            logger.info(f"[TG] Unknown message from {chat_id}: {text}")
 
     async def _handle_deep_link(self, chat_id: str, payload: str):
-        # provider_<phone> or client_<booking_id>
+        """Handle deep link payloads: provider_<phone>, client_<booking_id>, subscribe_<phone>"""
+        logger.info(f"[TG] Processing deep link: {payload}")
+
         if payload.startswith("provider_"):
-            phone = payload.replace("provider_", "")
+            phone = payload.replace("provider_", "", 1)
+            logger.info(f"[TG] Provider link, phone: {phone}")
             await self._link_provider_by_phone(chat_id, phone)
         elif payload.startswith("client_"):
-            booking_id = payload.replace("client_", "")
+            booking_id = payload.replace("client_", "", 1)
+            logger.info(f"[TG] Client link, booking_id: {booking_id}")
             await self._link_client_booking(chat_id, booking_id)
         elif payload.startswith("subscribe_"):
-            phone = payload.replace("subscribe_", "")
+            phone = payload.replace("subscribe_", "", 1)
+            logger.info(f"[TG] Subscribe link, phone: {phone}")
             await self._link_client_phone(chat_id, phone)
+        else:
+            # Unknown payload format - ALWAYS respond
+            logger.warning(f"[TG] Unknown payload format: {payload}")
+            await bot_service.send_message(
+                chat_id,
+                "❓ Неизвестная ссылка.\n\n"
+                "Используйте ссылку из личного кабинета или страницы записи."
+            )
 
     async def _link_provider_by_phone(self, chat_id: str, phone: str):
         """Link provider by phone number (format: 7017221893)"""
+        logger.info(f"[TG] _link_provider_by_phone: chat_id={chat_id}, phone={phone}")
+
         # Normalize phone - ensure it has the right format
         normalized_phone = phone.replace("+", "").replace(" ", "").replace("-", "")
         if len(normalized_phone) == 10:
             normalized_phone = "7" + normalized_phone
+        logger.info(f"[TG] Normalized phone: {normalized_phone}")
 
         # 1. Find business by phone (exact match with format variations)
         last_10 = normalized_phone[-10:]  # Last 10 digits without country code
@@ -75,8 +117,15 @@ class TelegramHandler:
         business = result.scalars().first()
 
         if not business:
-            await bot_service.send_message(chat_id, "❌ Бизнес с таким номером не найден.")
+            logger.warning(f"[TG] Business not found for phone: {normalized_phone}")
+            await bot_service.send_message(
+                chat_id,
+                f"❌ Бизнес с номером {normalized_phone} не найден.\n\n"
+                "Убедитесь, что вы зарегистрировались на сайте cita.kz"
+            )
             return
+
+        logger.info(f"[TG] Found business: {business.id} - {business.name}")
 
         # 2. Update business telegram_chat_id
         business.telegram_chat_id = chat_id
@@ -114,6 +163,8 @@ class TelegramHandler:
 
     async def _link_client_booking(self, chat_id: str, booking_id: str):
          """Link client to their booking and subscribe for notifications"""
+         logger.info(f"[TG] _link_client_booking: chat_id={chat_id}, booking_id={booking_id}")
+
          stmt = select(Booking).options(
              selectinload(Booking.business),
              selectinload(Booking.service),
@@ -123,8 +174,15 @@ class TelegramHandler:
          booking = result.scalars().first()
 
          if not booking:
-             await bot_service.send_message(chat_id, "Запись не найдена.")
+             logger.warning(f"[TG] Booking not found: {booking_id}")
+             await bot_service.send_message(
+                 chat_id,
+                 "❌ Запись не найдена.\n\n"
+                 "Возможно, ссылка устарела или запись была удалена."
+             )
              return
+
+         logger.info(f"[TG] Found booking: {booking.id}, status={booking.status}")
 
          phone = booking.phone
 
