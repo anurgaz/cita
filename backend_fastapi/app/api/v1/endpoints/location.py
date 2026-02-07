@@ -66,7 +66,7 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
             # Use SUGGEST API to allow partial matches (e.g. "Alm" -> "Almaty")
             # Geocode API does not support partial matches well.
             params = {
-                "key": settings.TWOGIS_API_KEY,
+                "key": api_key,
                 "q": q,
                 "locale": "ru_KZ",
                 "fields": "items.point,items.adm_div",

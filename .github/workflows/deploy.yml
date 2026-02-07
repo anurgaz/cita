@@ -5,13 +5,12 @@ on:
     branches: [ main ]
     paths:
       - 'backend_fastapi/**'
-      - 'backend/**'
       - 'src/**'
       - 'public/**'
       - 'index.html'
       - 'vite.config.ts'
       - 'package.json'
-      - 'docker-compose.yml'
+      - 'nginx-config.conf'
       - '.github/workflows/deploy.yml'
 
 jobs:
@@ -57,32 +56,11 @@ jobs:
           # Enable site and reload Nginx
           ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl reload nginx"
 
-      - name: Deploy Node.js Backend
-        run: |
-          ssh root@159.69.28.60 "mkdir -p ~/cita-backend-node/backend"
-          
-          # Sync docker-compose.yml to root of node backend dir
-          rsync -avz docker-compose.yml root@159.69.28.60:~/cita-backend-node/
-          
-          # Sync backend source code
-          rsync -avz --delete \
-            --exclude 'node_modules' \
-            --exclude 'dist' \
-            --exclude '.env' \
-            ./backend/ \
-            root@159.69.28.60:~/cita-backend-node/backend/
-
-          # Restart Node Backend
-          ssh root@159.69.28.60 "cd ~/cita-backend-node && docker compose down && docker compose up -d --build backend"
-
       - name: Deploy FastAPI Backend
         run: |
           # Create target directory
           ssh root@159.69.28.60 "mkdir -p ~/cita-backend-v2"
-          
-          # Force remove potential stale docker-compose.yml to ensure update
-          ssh root@159.69.28.60 "rm -f ~/cita-backend-v2/docker-compose.yml"
-          
+
           # Sync files
           rsync -avz --delete \
             --exclude 'venv' \
@@ -92,11 +70,8 @@ jobs:
             ./backend_fastapi/ \
             root@159.69.28.60:~/cita-backend-v2/
 
-          # Debug: Show remote docker-compose.yml to verify Caddy is gone
-          ssh root@159.69.28.60 "cat ~/cita-backend-v2/docker-compose.yml"
-
           # Prune to free up space
           ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
-          
-          # Restart services (FastAPI only), removing orphans (old Caddy)
+
+          # Restart FastAPI services
           ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down --remove-orphans && docker compose up -d --build"
