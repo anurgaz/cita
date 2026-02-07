@@ -21,12 +21,13 @@ class RescheduleStatus(str, enum.Enum):
 
 class Client(Base):
     __tablename__ = "clients"
-    
+
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String)
     phone: Mapped[str] = mapped_column(String, index=True)
-    
-    # Simple relation or just store phone in booking
+
+    business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id"))
+    business: Mapped["Business"] = relationship(back_populates="clients")
 
 class Booking(Base):
     __tablename__ = "bookings"
