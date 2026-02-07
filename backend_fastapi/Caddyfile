@@ -1,7 +1,0 @@
-cita.kz {
-    reverse_proxy backend:8000
-}
-
-www.cita.kz {
-    redir https://cita.kz{uri}
-}
