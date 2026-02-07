@@ -14,12 +14,7 @@
 # I'll assume `v2.cita.kz` as discussed in plan/updates.
 
 cita.kz {
-    # Serve frontend static files
-    root * /srv/frontend
-    file_server
-    try_files {path} /index.html
-
-    # Proxy API and Docs to backend
+    # 1. API and Docs Handlers (High priority path matches)
     handle /api/* {
         reverse_proxy backend:8000
     }
@@ -34,6 +29,13 @@ cita.kz {
     }
     handle /superadmin* {
         reverse_proxy backend:8000
+    }
+
+    # 2. Frontend Handler (Catch-all for SPA)
+    handle {
+        root * /srv/frontend
+        try_files {path} /index.html
+        file_server
     }
 
     # Basic Auth for Docs and Admin only
