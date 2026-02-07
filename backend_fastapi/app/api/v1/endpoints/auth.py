@@ -143,6 +143,10 @@ async def register(
 
         await db.flush()
 
+        # Refresh masters to load their IDs in async context
+        for master in master_by_name.values():
+            await db.refresh(master)
+
         # 7. Create services with category linking
         for service_in in user_in.services:
             clean_name = service_in.name.strip()
@@ -170,6 +174,10 @@ async def register(
             service_by_name[clean_name] = service
 
         await db.flush()
+
+        # Refresh services to load their IDs in async context
+        for service in service_by_name.values():
+            await db.refresh(service)
 
         for service_in in user_in.services:
             service = service_by_name.get(service_in.name.strip())
