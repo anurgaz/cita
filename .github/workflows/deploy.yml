@@ -1,10 +1,17 @@
-name: Deploy Backend
+name: Deploy Full Stack
 
 on:
   push:
     branches: [ main ]
     paths:
       - 'backend_fastapi/**'
+      - 'backend/**'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'package.json'
+      - 'docker-compose.yml'
       - '.github/workflows/deploy.yml'
 
 jobs:
@@ -12,6 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Dependencies & Build Frontend
+        run: |
+          npm ci
+          npm run build
 
       - name: Install SSH Key
         uses: shimataro/ssh-key-action@v2
@@ -23,13 +41,35 @@ jobs:
       - name: Adding Known Hosts
         run: ssh-keyscan -H 159.69.28.60 >> ~/.ssh/known_hosts
 
-      - name: Deploy to Server
+      - name: Deploy Frontend
+        run: |
+          ssh root@159.69.28.60 "mkdir -p /root/cita-frontend"
+          rsync -avz --delete ./dist/ root@159.69.28.60:/root/cita-frontend/
+
+      - name: Deploy Node.js Backend
+        run: |
+          ssh root@159.69.28.60 "mkdir -p ~/cita-backend-node/backend"
+          
+          # Sync docker-compose.yml to root of node backend dir
+          rsync -avz docker-compose.yml root@159.69.28.60:~/cita-backend-node/
+          
+          # Sync backend source code
+          rsync -avz --delete \
+            --exclude 'node_modules' \
+            --exclude 'dist' \
+            --exclude '.env' \
+            ./backend/ \
+            root@159.69.28.60:~/cita-backend-node/backend/
+
+          # Restart Node Backend
+          ssh root@159.69.28.60 "cd ~/cita-backend-node && docker compose down && docker compose up -d --build backend"
+
+      - name: Deploy FastAPI Backend
         run: |
           # Create target directory
           ssh root@159.69.28.60 "mkdir -p ~/cita-backend-v2"
           
           # Sync files
-          # We only sync the backend_fastapi directory contents to the target dir
           rsync -avz --delete \
             --exclude 'venv' \
             --exclude '__pycache__' \
@@ -38,5 +78,5 @@ jobs:
             ./backend_fastapi/ \
             root@159.69.28.60:~/cita-backend-v2/
 
-          # Restart services
+          # Restart services (FastAPI + Caddy)
           ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down && docker compose up -d --build"
