@@ -688,6 +688,7 @@ export function RegistrationPage() {
 
         {/* Schedule Tab */}
         {activeTab === "schedule" && (
+          <>
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-800">Рабочие часы</h2>
@@ -789,6 +790,33 @@ export function RegistrationPage() {
               ))}
             </div>
           </div>
+
+          {/* Telegram Promo */}
+          <div className="bg-[#0088cc]/10 border border-[#0088cc]/20 rounded-2xl p-6 mt-6">
+            <div className="flex items-start gap-4">
+              <div className="bg-[#0088cc] p-3 rounded-xl">
+                <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.48-.94-2.4-1.54-1.06-.7-.37-1.09.23-1.7.15-.15 2.81-2.57 2.86-2.79.01-.05.01-.24-.09-.34-.1-.1-.25-.07-.38-.04-.53.13-5.38 3.52-5.59 3.69-.3.23-.58.34-.84.34-.27-.01-.79-.15-1.17-.28-.47-.16-.84-.25-.81-.53.02-.15.22-.3.6-.46 2.37-1.03 3.96-1.71 4.76-2.04 2.27-.93 2.75-1.1 3.05-1.1.07 0 .22.02.32.1.09.07.12.16.13.25-.01.07-.01.13-.02.2z" />
+                </svg>
+              </div>
+              <div className="flex-1">
+                <h3 className="font-bold text-gray-800 mb-1">Telegram уведомления</h3>
+                <p className="text-gray-600 text-sm mb-3">
+                  После регистрации подключите Telegram бот <span className="font-medium">@citakz_bot</span> чтобы получать мгновенные уведомления о новых записях
+                </p>
+                <a
+                  href="https://t.me/citakz_bot"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-[#0088cc] hover:underline text-sm font-medium"
+                >
+                  Открыть @citakz_bot
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              </div>
+            </div>
+          </div>
+          </>
         )}
       </div>
 
