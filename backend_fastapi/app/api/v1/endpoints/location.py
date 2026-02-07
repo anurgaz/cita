@@ -56,12 +56,14 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
     params = {
         "key": api_key,
         "q": q,
+        "type": "adm_div.city,adm_div.settlement",
         "fields": "items.point",
         "locale": "ru_KZ",
     }
     
     async with httpx.AsyncClient() as client:
         try:
+            # logger.info(f"2GIS Request: URL={TWOGIS_GEOCODE_URL} Params={params}")
             response = await client.get(TWOGIS_GEOCODE_URL, params=params)
             response.raise_for_status()
             data = response.json()
@@ -75,13 +77,18 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
     cities = []
     seen = set()
     for item in raw_items:
-        # Filter for adm_div city/settlement
-        subtype = item.get("subtype")
-        is_city = item.get("type") == "adm_div" and subtype in ["city", "settlement"]
-        if not is_city:
+        # Suggest API items usually have 'type' == 'adm_div'
+        # We can try to filter by subtype if available, but often Suggest just returns relevant admin divisions.
+        # We'll take them if they look like cities.
+        if item.get("type") != "adm_div":
             continue
 
-        point = item.get("point") or item.get("geometry", {}).get("centroid", {})
+        # Suggest API might return point in 'point' field
+        point = item.get("point")
+        if not point:
+             # Try to search for geometry/centroid if point is missing, or skip
+             continue
+             
         lat = point.get("lat")
         lon = point.get("lon")
         if lat is None or lon is None:
@@ -89,6 +96,10 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
 
         full_name = item.get("full_name") or item.get("name") or ""
         dedupe_key = full_name.lower().strip()
+        
+        # Filter out Countries or large regions if possible? 
+        # For now, accept what 2GIS suggests for "adm_div" matches.
+        
         if not full_name or dedupe_key in seen:
             continue
 
@@ -99,31 +110,6 @@ async def search_cities(q: str = Query(..., min_length=1, max_length=100)):
             lat=lat,
             lon=lon
         ))
-
-    # Fallback for provider-side schema differences: still return best matches
-    # when strict city/settlement filtering yields no data.
-    if not cities:
-        for item in raw_items:
-            point = item.get("point") or item.get("geometry", {}).get("centroid", {})
-            lat = point.get("lat")
-            lon = point.get("lon")
-            if lat is None or lon is None:
-                continue
-
-            full_name = item.get("full_name") or item.get("name") or ""
-            dedupe_key = full_name.lower().strip()
-            if not full_name or dedupe_key in seen:
-                continue
-
-            seen.add(dedupe_key)
-            cities.append(CityItem(
-                name=item.get("name", ""),
-                fullName=full_name,
-                lat=lat,
-                lon=lon
-            ))
-            if len(cities) >= 10:
-                break
 
     return LocationsResponse(cities=cities)
 
