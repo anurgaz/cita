@@ -24,6 +24,11 @@ import { formatPhoneInput, isValidPhone } from "@/utils/phone";
 import { CityAutocomplete, type City } from "../components/common/CityAutocomplete";
 import { AddressAutocomplete } from "../components/common/AddressAutocomplete";
 
+interface Category {
+  id: string;
+  name: string;
+}
+
 interface Service {
   id: string;
   name: string;
@@ -31,6 +36,7 @@ interface Service {
   duration: number;
   price: number;
   masterIds: string[];
+  categoryId?: string;
   executors?: string[]; // compatibility
 }
 
@@ -73,6 +79,9 @@ export function RegistrationPage() {
 
   // Masters
   const [masters, setMasters] = useState<Master[]>([]);
+
+  // Categories
+  const [categories, setCategories] = useState<Category[]>([]);
 
   // Working hours
   const [workingHours, setWorkingHours] = useState<WorkingHours[]>([
@@ -224,6 +233,27 @@ export function RegistrationPage() {
     setMasters(prev => prev.filter(m => m.id !== id));
     // Cleanup in services
     setServices(prev => prev.map(s => ({ ...s, masterIds: s.masterIds.filter(mid => mid !== id) })));
+  };
+
+  // Category Handlers
+  const handleCreateCategory = (name: string) => {
+    const newCategory: Category = {
+      id: Date.now().toString(),
+      name,
+    };
+    setCategories(prev => [...prev, newCategory]);
+  };
+
+  const handleUpdateCategory = (id: string, name: string) => {
+    setCategories(prev => prev.map(c => c.id === id ? { ...c, name } : c));
+  };
+
+  const handleDeleteCategory = (id: string) => {
+    setCategories(prev => prev.filter(c => c.id !== id));
+    // Clear categoryId from services that had this category
+    setServices(prev => prev.map(s =>
+      s.categoryId === id ? { ...s, categoryId: undefined } : s
+    ));
   };
 
   const formatPhoneForUrl = (phone: string) => {
@@ -642,12 +672,16 @@ export function RegistrationPage() {
             <CatalogTab
               services={services}
               masters={masters}
+              categories={categories}
               onUpdateService={handleUpdateService}
               onCreateService={handleCreateService}
               onDeleteService={handleDeleteService}
               onUpdateMaster={handleUpdateMaster}
               onCreateMaster={handleCreateMaster}
               onDeleteMaster={handleDeleteMaster}
+              onCreateCategory={handleCreateCategory}
+              onUpdateCategory={handleUpdateCategory}
+              onDeleteCategory={handleDeleteCategory}
             />
           </div>
         )}
