@@ -142,19 +142,26 @@ async def create_booking(
     # 5. TODO: Check overlap again to be safe? 
     # Skipping for speed, assume frontend checked slots via GET /slots
 
+    # Normalize phone for telegram link
+    normalized_phone = booking_in.phone.replace("+", "").replace(" ", "").replace("-", "")
+    if len(normalized_phone) == 10:
+        normalized_phone = "7" + normalized_phone
+
     # 6. Create Booking
     new_booking = Booking(
         business_id=business.id,
         service_id=service.id,
         master_id=booking_in.master_id,
         client_id=client.id,
+        first_name=booking_in.first_name,
+        phone=normalized_phone,
         start_at=start_dt,
         end_at=end_dt,
-        status="confirmed", # Or pending if strictly required
+        status="pending",  # Wait for provider confirmation
         price_snapshot=service.price,
         notes=booking_in.notes
     )
-    
+
     db.add(new_booking)
     await db.commit()
     await db.refresh(new_booking)
@@ -169,7 +176,16 @@ async def create_booking(
     reloaded_booking = res_reload.scalars().first()
 
     if reloaded_booking:
-         from app.services.notification import notification_service
-         await notification_service.notify_provider_new_booking(db, reloaded_booking)
-    
-    return reloaded_booking
+        from app.services.notification import notification_service
+        await notification_service.notify_provider_new_booking(db, reloaded_booking)
+
+    # Build response with telegram URL for client
+    telegram_url = f"https://t.me/citakz_bot?start=client_{new_booking.id}"
+
+    return schemas.BookingResponse(
+        id=new_booking.id,
+        status=new_booking.status,
+        start_at=new_booking.start_at,
+        end_at=new_booking.end_at,
+        telegram_url=telegram_url
+    )

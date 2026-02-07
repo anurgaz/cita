@@ -73,3 +73,4 @@ class BookingResponse(BaseModel):
     status: str
     start_at: datetime.datetime
     end_at: datetime.datetime
+    telegram_url: Optional[str] = None  # URL for client to subscribe to notifications

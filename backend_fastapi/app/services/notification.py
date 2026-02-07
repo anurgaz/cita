@@ -78,18 +78,29 @@ class NotificationService:
             "cancelled": "❌ Запись ОТМЕНЕНА",
             "completed": "🏁 Запись ЗАВЕРШЕНА"
         }
-        
+
         if booking.status not in status_map:
             return
 
-        text = (
-            f"{status_map[booking.status]}\n\n"
-            f"🏢 *{booking.business.name}*\n"
-            f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
-            f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
-            f"💇 *Услуга:* {booking.service.name}\n\n"
-            f"Ждем вас!" if booking.status == "confirmed" else ""
-        )
+        if booking.status == "confirmed":
+            address = booking.business.address or "Адрес уточняйте у мастера"
+            text = (
+                f"{status_map[booking.status]}\n\n"
+                f"🏢 *{booking.business.name}*\n"
+                f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
+                f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
+                f"💇 *Услуга:* {booking.service.name}\n"
+                f"📍 *Адрес:* {address}\n\n"
+                f"Ждем вас!"
+            )
+        else:
+            text = (
+                f"{status_map[booking.status]}\n\n"
+                f"🏢 *{booking.business.name}*\n"
+                f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
+                f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
+                f"💇 *Услуга:* {booking.service.name}"
+            )
         
         await bot_service.send_message(sub.telegram_chat_id, text)
 

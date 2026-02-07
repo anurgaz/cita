@@ -44,10 +44,10 @@ class TelegramHandler:
                 await bot_service.send_message(chat_id, "Привет! Это бот Cita.kz.")
 
     async def _handle_deep_link(self, chat_id: str, payload: str):
-        # provider_<business_id> or client_<booking_id>
+        # provider_<phone> or client_<booking_id>
         if payload.startswith("provider_"):
-            business_id = payload.replace("provider_", "")
-            await self._link_provider(chat_id, business_id)
+            phone = payload.replace("provider_", "")
+            await self._link_provider_by_phone(chat_id, phone)
         elif payload.startswith("client_"):
             booking_id = payload.replace("client_", "")
             await self._link_client_booking(chat_id, booking_id)
@@ -55,63 +55,79 @@ class TelegramHandler:
             phone = payload.replace("subscribe_", "")
             await self._link_client_phone(chat_id, phone)
 
-    async def _link_provider(self, chat_id: str, business_id: str):
-        # 1. Verify business exists
-        stmt = select(Business).where(Business.id == business_id)
+    async def _link_provider_by_phone(self, chat_id: str, phone: str):
+        """Link provider by phone number (format: 7017221893)"""
+        # Normalize phone - ensure it has the right format
+        normalized_phone = phone.replace("+", "").replace(" ", "").replace("-", "")
+        if len(normalized_phone) == 10:
+            normalized_phone = "7" + normalized_phone
+
+        # 1. Find business by phone (exact match with format variations)
+        last_10 = normalized_phone[-10:]  # Last 10 digits without country code
+        stmt = select(Business).where(
+            (Business.phone == normalized_phone) |
+            (Business.phone == "+" + normalized_phone) |
+            (Business.phone == last_10) |
+            (Business.phone == "7" + last_10) |
+            (Business.phone == "+7" + last_10)
+        )
         result = await self.db.execute(stmt)
         business = result.scalars().first()
-        
+
         if not business:
-            await bot_service.send_message(chat_id, "Бизнес не найден.")
+            await bot_service.send_message(chat_id, "❌ Бизнес с таким номером не найден.")
             return
 
         # 2. Update business telegram_chat_id
         business.telegram_chat_id = chat_id
-        self.db.add(business) # Should persist
-        
-        # 3. Create Subscription record (for consistency)
-        # Using upsert logic manually
+        self.db.add(business)
+
+        # 3. Create Subscription record
         sub_stmt = select(Subscription).where(
             Subscription.telegram_chat_id == chat_id,
             Subscription.context_type == SubscriptionContextType.PROVIDER_BUSINESS,
-            Subscription.context_ref == business_id
+            Subscription.context_ref == business.id
         )
         sub_res = await self.db.execute(sub_stmt)
         subscription = sub_res.scalars().first()
-        
+
         if not subscription:
             subscription = Subscription(
                 telegram_chat_id=chat_id,
                 context_type=SubscriptionContextType.PROVIDER_BUSINESS,
-                context_ref=business_id,
+                context_ref=business.id,
                 channel=SubscriptionChannel.TELEGRAM,
                 is_active=True
             )
             self.db.add(subscription)
         else:
             subscription.is_active = True
-        
+
         await self.db.commit()
-        
+
         await bot_service.send_message(
-            chat_id, 
-            f"Уведомления для бизнеса *{business.name}* подключены!\n\nПанель: https://cita.kz/my/{business.slug}"
+            chat_id,
+            f"✅ Уведомления для *{business.name}* подключены!\n\n"
+            f"📱 Ваш кабинет: https://cita.kz/my/{normalized_phone}\n"
+            f"🔗 Ссылка для клиентов: https://cita.kz/{normalized_phone}"
         )
 
     async def _link_client_booking(self, chat_id: str, booking_id: str):
-         # Logic for client subscription (usually by phone, but via booking link)
-         # Find booking, get phone, subscribe phone.
-         stmt = select(Booking).options(selectinload(Booking.business), selectinload(Booking.service), selectinload(Booking.master)).where(Booking.id == booking_id)
+         """Link client to their booking and subscribe for notifications"""
+         stmt = select(Booking).options(
+             selectinload(Booking.business),
+             selectinload(Booking.service),
+             selectinload(Booking.master)
+         ).where(Booking.id == booking_id)
          result = await self.db.execute(stmt)
          booking = result.scalars().first()
-         
+
          if not booking:
              await bot_service.send_message(chat_id, "Запись не найдена.")
              return
-             
+
          phone = booking.phone
-         # Normalize phone? assuming stored normalized.
-         
+
          # Create subscription for PHONE
          sub_stmt = select(Subscription).where(
             Subscription.telegram_chat_id == chat_id,
@@ -120,7 +136,7 @@ class TelegramHandler:
          )
          sub_res = await self.db.execute(sub_stmt)
          sub = sub_res.scalars().first()
-         
+
          if not sub:
              sub = Subscription(
                 telegram_chat_id=chat_id,
@@ -132,16 +148,50 @@ class TelegramHandler:
              self.db.add(sub)
          else:
              sub.is_active = True
-             
+
          await self.db.commit()
-         
-         msg = (
-             f"Вы подписались на уведомления!\n\n"
-             f"🏢 *{booking.business.name}*\n"
-             f"👤 Мастер: {booking.master.name}\n"
-             f"📅 {booking.start_at.strftime('%d.%m.%Y %H:%M')}\n"
-             f"📱 Номер: {phone}"
-         )
+
+         # Build status-aware message
+         service_name = booking.service.name if booking.service else "Услуга"
+         master_name = booking.master.name if booking.master else "Мастер"
+         date_str = booking.start_at.strftime('%d.%m.%Y')
+         time_str = booking.start_at.strftime('%H:%M')
+
+         if booking.status == "pending":
+             msg = (
+                 f"✅ *Вы подписались на уведомления!*\n\n"
+                 f"🏢 *{booking.business.name}*\n"
+                 f"💇 {service_name}\n"
+                 f"👤 Мастер: {master_name}\n"
+                 f"📅 {date_str} в {time_str}\n\n"
+                 f"⏳ *Ожидайте подтверждение записи*\n"
+                 f"Мы пришлем уведомление, когда мастер подтвердит запись."
+             )
+         elif booking.status == "confirmed":
+             address = booking.business.address or "Адрес уточняйте у мастера"
+             msg = (
+                 f"✅ *Ваша запись подтверждена!*\n\n"
+                 f"🏢 *{booking.business.name}*\n"
+                 f"💇 {service_name}\n"
+                 f"👤 Мастер: {master_name}\n"
+                 f"📅 {date_str} в {time_str}\n"
+                 f"📍 Адрес: {address}\n\n"
+                 f"Вы будете получать уведомления об изменениях."
+             )
+         elif booking.status == "cancelled":
+             msg = (
+                 f"❌ *Запись отменена*\n\n"
+                 f"К сожалению, эта запись была отменена.\n"
+                 f"Вы можете записаться снова на сайте."
+             )
+         else:
+             msg = (
+                 f"✅ *Вы подписались на уведомления!*\n\n"
+                 f"🏢 *{booking.business.name}*\n"
+                 f"📅 {date_str} в {time_str}\n"
+                 f"Статус: {booking.status}"
+             )
+
          await bot_service.send_message(chat_id, msg)
 
     async def _link_client_phone(self, chat_id: str, phone: str):
@@ -201,29 +251,37 @@ class TelegramHandler:
 
     async def _handle_confirm_reject(self, chat_id: str, message: dict, data: str, cb_id: str):
         action, booking_id = data.split("_", 1)
-        
-        stmt = select(Booking).options(selectinload(Booking.service), selectinload(Booking.master)).where(Booking.id == booking_id)
+
+        stmt = select(Booking).options(
+            selectinload(Booking.service),
+            selectinload(Booking.master),
+            selectinload(Booking.business)
+        ).where(Booking.id == booking_id)
         result = await self.db.execute(stmt)
         booking = result.scalars().first()
-        
+
         if not booking:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
-            
+
         new_status = "confirmed" if action == "confirm" else "cancelled"
-        
+
         # Update DB
         booking.status = new_status
         self.db.add(booking)
         await self.db.commit()
-        
+
         status_text = "ПОДТВЕРЖДЕНА" if new_status == "confirmed" else "ОТКЛОНЕНА"
         icon = "✅" if new_status == "confirmed" else "❌"
-        
+
         updated_text = f"{icon} Запись *{status_text}*\n\n" + message.get("text", "").split("\n", 1)[1] # Keep details
-        
+
         await bot_service.edit_message(chat_id, message["message_id"], updated_text)
         await bot_service.answer_callback_query(cb_id, f"Запись {status_text.lower()}")
+
+        # Notify client about status change
+        from app.services.notification import notification_service
+        await notification_service.notify_client_booking_status(self.db, booking)
 
     # ================= RESCHEDULE LOGIC =================
 
@@ -309,7 +367,7 @@ class TelegramHandler:
             proposed_time=proposed_time,
             proposed_by="PROVIDER_BOT",
             status=RescheduleStatus.PENDING,
-            expires_at=datetime.utcnow() # TODO real expiry
+            expires_at=datetime.utcnow() + timedelta(hours=24)  # 24h to respond
         )
         self.db.add(proposal)
         await self.db.commit()

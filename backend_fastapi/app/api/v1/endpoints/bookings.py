@@ -27,7 +27,7 @@ async def read_bookings(
     query = select(Booking).options(
         selectinload(Booking.service),
         selectinload(Booking.master)
-    ).where(Booking.business_id == current_user.business_id).order_by(desc(Booking.date), desc(Booking.time)).offset(skip).limit(limit)
+    ).where(Booking.business_id == current_user.business_id).order_by(desc(Booking.start_at)).offset(skip).limit(limit)
     
     result = await db.execute(query)
     return result.scalars().all()
