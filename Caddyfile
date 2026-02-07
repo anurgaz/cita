@@ -1,0 +1,41 @@
+{
+    # Global options
+}
+
+cita.kz {
+    # Proxy API and Docs to backend - PRIORITY
+    handle /api/* {
+        reverse_proxy backend:8000
+    }
+    handle /docs* {
+        reverse_proxy backend:8000
+    }
+    handle /redoc* {
+        reverse_proxy backend:8000
+    }
+    handle /openapi.json {
+        reverse_proxy backend:8000
+    }
+    handle /superadmin* {
+        reverse_proxy backend:8000
+    }
+
+    # Frontend - FALLBACK
+    handle {
+        root * /srv/frontend
+        file_server
+        try_files {path} /index.html
+    }
+
+    # Basic Auth for Docs and Admin only
+    @protected {
+        path /docs* /redoc* /api/v1/openapi.json /superadmin*
+    }
+    basicauth @protected {
+        anurgaz $2b$12$WeLn1hYZRI7fiG0wtmK86.k4Oby2dmV0wT3KXgOmjgNzflqZXoOkK
+    }
+}
+
+www.cita.kz {
+    redir https://cita.kz{uri}
+}
