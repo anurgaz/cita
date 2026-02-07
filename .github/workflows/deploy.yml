@@ -89,5 +89,5 @@ jobs:
           # Prune to free up space
           ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
           
-          # Restart services (FastAPI only)
-          ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down && docker compose up -d --build"
+          # Restart services (FastAPI only), removing orphans (old Caddy)
+          ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down --remove-orphans && docker compose up -d --build"
