@@ -9,3 +9,9 @@ build/
 .parcel-cache/
 .turbo/
 backend_fastapi/venv/
+
+gh_deploy_key
+gh_deploy_key.pub
+
+gh_deploy_key
+gh_deploy_key.pub

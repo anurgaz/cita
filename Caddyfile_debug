@@ -1,0 +1,43 @@
+{
+    # Global options
+}
+
+cita.kz {
+    # DEBUG: Return static text for API to verify matching
+    handle /api/* {
+        reverse_proxy backend:8000
+        # respond "API MATCHED" 200
+    }
+
+    handle /docs* {
+        reverse_proxy backend:8000
+    }
+    handle /redoc* {
+        reverse_proxy backend:8000
+    }
+    handle /openapi.json {
+        reverse_proxy backend:8000
+    }
+    handle /superadmin* {
+        reverse_proxy backend:8000
+    }
+
+    # Frontend - FALLBACK
+    handle {
+        root * /srv/frontend
+        file_server
+        try_files {path} /index.html
+    }
+
+    # Basic Auth for Docs and Admin only
+    @protected {
+        path /docs* /redoc* /api/v1/openapi.json /superadmin*
+    }
+    # basicauth @protected {
+    #     anurgaz ...
+    # }
+}
+
+www.cita.kz {
+    redir https://cita.kz{uri}
+}

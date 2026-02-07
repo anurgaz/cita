@@ -25,23 +25,13 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-cita_db}
     ports:
-      - "8000:8000" # Optional, if we want to bypass caddy for debugging, or caddy connects via internal network
-
-  caddy:
-    image: caddy:latest
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
+      - "80:8000"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
-      - /root/cita-frontend:/srv/frontend
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - backend
+      # Ensure we map the frontend static files
+      - /root/cita-frontend:/app/static
+  # Caddy service removed as we are serving frontend via FastAPI directly
 
 volumes:
   postgres_data:
-  caddy_data:
-  caddy_config:
+
+

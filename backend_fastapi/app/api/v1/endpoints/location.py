@@ -45,7 +45,7 @@ def _ensure_twogis_ok(data: dict, operation: str) -> None:
 
     description = meta.get("error") or meta.get("message") or "unknown error"
     logger.error("2GIS %s error: code=%s, detail=%s", operation, code, description)
-    raise HTTPException(status_code=502, detail=f"{operation} service unavailable")
+    raise HTTPException(status_code=502, detail=f"2GIS API Error: {code} - {description}")
 
 @router.get("/cities", response_model=LocationsResponse)
 async def search_cities(q: str = Query(..., min_length=1, max_length=100)):

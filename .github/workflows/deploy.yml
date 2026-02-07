@@ -78,5 +78,8 @@ jobs:
             ./backend_fastapi/ \
             root@159.69.28.60:~/cita-backend-v2/
 
-          # Restart services (FastAPI + Caddy)
+          # Prune to free up space and fix snapshot errors
+          ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
+          
+          # Restart services (FastAPI serving Frontend)
           ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down && docker compose up -d --build"
