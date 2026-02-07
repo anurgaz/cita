@@ -48,13 +48,16 @@ jobs:
       - name: Configure Nginx (Host)
         run: |
           # Ensure Nginx is installed and directories exist
-          ssh root@159.69.28.60 "apt-get update && apt-get install -y nginx && mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /var/www/cita/dist"
-          
+          ssh root@159.69.28.60 "apt-get update && apt-get install -y nginx certbot python3-certbot-nginx && mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /var/www/cita/dist"
+
           # Copy config to server
           rsync -avz nginx-config.conf root@159.69.28.60:/etc/nginx/sites-available/cita
-          
+
           # Enable site and reload Nginx
           ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl reload nginx"
+
+          # Re-apply SSL certificates (certbot will update nginx config)
+          ssh root@159.69.28.60 "certbot --nginx -d cita.kz -d www.cita.kz --non-interactive --agree-tos -m admin@cita.kz --reinstall || true"
 
       - name: Deploy FastAPI Backend
         run: |
