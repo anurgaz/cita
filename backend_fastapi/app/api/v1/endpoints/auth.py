@@ -123,6 +123,10 @@ async def register(
 
         await db.flush()  # Categories get real IDs here
 
+        # Refresh categories to load their IDs in async context
+        for category in category_by_name.values():
+            await db.refresh(category)
+
         # 6. Create masters
         master_by_name: dict[str, Master] = {}
         service_by_name: dict[str, Service] = {}
