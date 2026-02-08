@@ -29,15 +29,20 @@ class NotificationService:
             return
 
         # Format message
-        # Emojis: 🆕
+        master_name = booking.master.name if booking.master else "Не указан"
+        price = int(booking.price_snapshot) if booking.price_snapshot else (booking.service.price if booking.service else 0)
+
         text = (
-            f"🆕 *Новая запись!*\n\n"
+            f"🆕 *Новая заявка на запись!*\n\n"
             f"👤 *Клиент:* {booking.first_name}\n"
             f"📱 *Телефон:* {booking.phone}\n"
             f"💇 *Услуга:* {booking.service.name}\n"
+            f"👨‍💼 *Мастер:* {master_name}\n"
             f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
             f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
-            f"📝 *Комментарий:* {booking.notes or 'Нет'}"
+            f"💰 *Цена:* {price} ₸\n"
+            f"{f'📝 *Комментарий:* {booking.notes}' if booking.notes else ''}\n\n"
+            f"Подтвердите или отклоните запись:"
         )
         
         # Inline buttons
@@ -82,14 +87,17 @@ class NotificationService:
         if booking.status not in status_map:
             return
 
+        master_name = booking.master.name if booking.master else "Мастер"
+
         if booking.status == "confirmed":
             address = booking.business.address or "Адрес уточняйте у мастера"
             text = (
                 f"{status_map[booking.status]}\n\n"
                 f"🏢 *{booking.business.name}*\n"
+                f"💇 *Услуга:* {booking.service.name}\n"
+                f"👨‍💼 *Мастер:* {master_name}\n"
                 f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
                 f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
-                f"💇 *Услуга:* {booking.service.name}\n"
                 f"📍 *Адрес:* {address}\n\n"
                 f"Ждем вас!"
             )
@@ -97,9 +105,11 @@ class NotificationService:
             text = (
                 f"{status_map[booking.status]}\n\n"
                 f"🏢 *{booking.business.name}*\n"
+                f"💇 *Услуга:* {booking.service.name}\n"
+                f"👨‍💼 *Мастер:* {master_name}\n"
                 f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
-                f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n"
-                f"💇 *Услуга:* {booking.service.name}"
+                f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}\n\n"
+                f"Свяжитесь с салоном для записи на другое время."
             )
         
         await bot_service.send_message(sub.telegram_chat_id, text)
@@ -159,14 +169,24 @@ class NotificationService:
         if not sub:
             return
             
-        status_text = "✅ Клиент ПОДТВЕРДИЛ перенос" if is_accepted else "❌ Клиент ОТКЛОНИЛ перенос"
-        
-        text = (
-            f"{status_text}\n\n"
-            f"👤 *Клиент:* {booking.first_name}\n"
-            f"📅 *Новое время:* {proposal.proposed_date.strftime('%d.%m')} {proposal.proposed_time}" if is_accepted else status_text
-        )
-        
+        service_name = booking.service.name if booking.service else "Услуга"
+
+        if is_accepted:
+            text = (
+                f"✅ *Клиент подтвердил перенос!*\n\n"
+                f"👤 *Клиент:* {booking.first_name}\n"
+                f"💇 *Услуга:* {service_name}\n"
+                f"📅 *Новое время:* {proposal.proposed_date.strftime('%d.%m.%Y')} {proposal.proposed_time}"
+            )
+        else:
+            text = (
+                f"❌ *Клиент отклонил перенос*\n\n"
+                f"👤 *Клиент:* {booking.first_name}\n"
+                f"💇 *Услуга:* {service_name}\n"
+                f"📅 *Предложенное время:* {proposal.proposed_date.strftime('%d.%m.%Y')} {proposal.proposed_time}\n"
+                f"📅 *Осталось:* {proposal.old_date.strftime('%d.%m.%Y')} {proposal.old_time}"
+            )
+
         await bot_service.send_message(sub.telegram_chat_id, text)
 
 notification_service = NotificationService()

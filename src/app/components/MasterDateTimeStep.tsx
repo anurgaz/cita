@@ -61,7 +61,7 @@ export function MasterDateTimeStep({
   const [selectedTime, setSelectedTime] = useState<string>(
     initialData?.time || '',
   );
-  const [busySlots, setBusySlots] = useState<string[]>([]);
+  const [busyIntervals, setBusyIntervals] = useState<[string, string][]>([]);
   const [workHours, setWorkHours] = useState<{ start: string; end: string } | null>(null);
 
   // Timeline interaction state
@@ -85,12 +85,12 @@ export function MasterDateTimeStep({
           setWorkHours(null);
         }
 
-        // Flatten busy intervals to simple time strings
-        const flatBusy = response.busyIntervals ? response.busyIntervals.flat() : [];
-        setBusySlots(flatBusy);
+        // Keep busy intervals as pairs [start, end]
+        const intervals = response.busyIntervals ? response.busyIntervals as [string, string][] : [];
+        setBusyIntervals(intervals);
       } catch (error) {
         console.error('Error fetching slots:', error);
-        setBusySlots([]);
+        setBusyIntervals([]);
         setWorkHours(null);
       }
     };
@@ -186,18 +186,24 @@ export function MasterDateTimeStep({
       }
     }
 
-    // Guard against potentially undefined busySlots
-    if (!busySlots || !Array.isArray(busySlots)) return false;
+    // Check collision with busy intervals (each is [start, end])
+    if (!busyIntervals || !Array.isArray(busyIntervals)) return false;
 
-    for (const busyTime of busySlots) {
-      if (!busyTime || typeof busyTime !== 'string') continue;
+    for (const interval of busyIntervals) {
+      if (!interval || !Array.isArray(interval) || interval.length < 2) continue;
 
-      const [busyH, busyM] = busyTime.split(':').map(Number);
-      if (isNaN(busyH) || isNaN(busyM)) continue;
+      const [busyStart, busyEnd] = interval;
+      if (!busyStart || !busyEnd) continue;
 
-      const busyTotal = busyH * 60 + busyM;
+      const [busyStartH, busyStartM] = busyStart.split(':').map(Number);
+      const [busyEndH, busyEndM] = busyEnd.split(':').map(Number);
+      if (isNaN(busyStartH) || isNaN(busyStartM) || isNaN(busyEndH) || isNaN(busyEndM)) continue;
 
-      if (startTotal < busyTotal + 15 && endTotal > busyTotal) {
+      const busyStartTotal = busyStartH * 60 + busyStartM;
+      const busyEndTotal = busyEndH * 60 + busyEndM;
+
+      // Check if proposed time overlaps with busy interval
+      if (startTotal < busyEndTotal && endTotal > busyStartTotal) {
         return true;
       }
     }
@@ -325,15 +331,18 @@ export function MasterDateTimeStep({
                   );
                 })}
 
-                {/* Busy Slots Rendering */}
-                {busySlots.map((slot) => {
-                  const top = timeToOffset(slot);
-                  const height = 15 * PIXELS_PER_MINUTE;
+                {/* Busy Intervals Rendering */}
+                {busyIntervals.map((interval, idx) => {
+                  if (!interval || interval.length < 2) return null;
+                  const [start, end] = interval;
+                  const top = timeToOffset(start);
+                  const bottom = timeToOffset(end);
+                  const height = bottom - top;
                   return (
                     <div
-                      key={slot}
+                      key={`${start}-${end}-${idx}`}
                       className="absolute left-16 right-4 bg-gray-100 border-l-4 border-gray-300 opacity-70 flex items-center justify-center transition-all"
-                      style={{ top: top + 1, height: height - 2 }}
+                      style={{ top: top + 1, height: Math.max(height - 2, 10) }}
                     >
                       <Lock className="w-4 h-4 text-gray-400" />
                     </div>

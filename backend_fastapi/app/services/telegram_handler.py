@@ -279,10 +279,12 @@ class TelegramHandler:
              sub.is_active = True
              
          await self.db.commit()
-         
+
          await bot_service.send_message(
-             chat_id, 
-             f"✅ Вы подписались на уведомления для номера: {phone}"
+             chat_id,
+             f"✅ *Спасибо, вы подписались на уведомления!*\n\n"
+             f"Если поставщик что-то изменит в вашей записи, вы сразу об этом узнаете.\n\n"
+             f"Чтобы отписаться: /unsubscribe"
          )
 
     async def _handle_callback_query(self, callback: dict):
@@ -324,20 +326,38 @@ class TelegramHandler:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
 
+        # Check if already processed
+        if booking.status not in ["pending"]:
+            await bot_service.answer_callback_query(cb_id, "Запись уже обработана")
+            return
+
         new_status = "confirmed" if action == "confirm" else "cancelled"
 
         # Update DB
         booking.status = new_status
         self.db.add(booking)
         await self.db.commit()
+        await self.db.refresh(booking)
 
         status_text = "ПОДТВЕРЖДЕНА" if new_status == "confirmed" else "ОТКЛОНЕНА"
         icon = "✅" if new_status == "confirmed" else "❌"
 
-        updated_text = f"{icon} Запись *{status_text}*\n\n" + message.get("text", "").split("\n", 1)[1] # Keep details
+        # Build updated message with booking details
+        master_name = booking.master.name if booking.master else "Не указан"
+        updated_text = (
+            f"{icon} *Запись {status_text}*\n\n"
+            f"👤 *Клиент:* {booking.first_name}\n"
+            f"📱 *Телефон:* {booking.phone}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"👨‍💼 *Мастер:* {master_name}\n"
+            f"📅 *Дата:* {booking.start_at.strftime('%d.%m.%Y')}\n"
+            f"⏰ *Время:* {booking.start_at.strftime('%H:%M')}"
+        )
 
         await bot_service.edit_message(chat_id, message["message_id"], updated_text)
         await bot_service.answer_callback_query(cb_id, f"Запись {status_text.lower()}")
+
+        logger.info(f"[TG] Booking {booking_id} {new_status} by chat {chat_id}")
 
         # Notify client about status change
         from app.services.notification import notification_service
@@ -347,36 +367,126 @@ class TelegramHandler:
 
     async def _handle_reschedule_init(self, chat_id: str, message: dict, data: str, cb_id: str):
         booking_id = data.split("_")[1]
-        
-        # 1. Fetch booking
-        stmt = select(Booking).where(Booking.id == booking_id)
+
+        # 1. Fetch booking with relations
+        stmt = select(Booking).options(
+            selectinload(Booking.service),
+            selectinload(Booking.master),
+            selectinload(Booking.business)
+        ).where(Booking.id == booking_id)
         result = await self.db.execute(stmt)
         booking = result.scalars().first()
+
         if not booking:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
-            
-        await bot_service.answer_callback_query(cb_id, "Загружаю свободное время...")
-        
-        # Logic: 
-        # For simplicity MVP, we just offer next 9:00 - 20:00 hours for the SAME DAY.
-        # In real app, we check availability using correct service logic.
-        
-        # Generate hours 9..20
-        hours = range(9, 21)
-        
-        # Build 4x3 keyboard
+
+        if booking.status not in ["pending", "confirmed"]:
+            await bot_service.answer_callback_query(cb_id, "Нельзя перенести эту запись")
+            return
+
+        await bot_service.answer_callback_query(cb_id, "⏳ Загружаю свободное время...")
+
+        # 2. Get schedule for this day
+        booking_date = booking.start_at.date()
+        day_of_week = booking_date.weekday()  # Python: 0=Mon, 6=Sun
+
+        # Try master-specific schedule first
+        schedule_stmt = select(Schedule).where(
+            Schedule.business_id == booking.business_id,
+            Schedule.day_of_week == day_of_week,
+            Schedule.master_id == booking.master_id,
+            Schedule.is_active == True
+        )
+        sched_res = await self.db.execute(schedule_stmt)
+        schedule = sched_res.scalars().first()
+
+        # Fall back to business default
+        if not schedule:
+            schedule_stmt = select(Schedule).where(
+                Schedule.business_id == booking.business_id,
+                Schedule.day_of_week == day_of_week,
+                Schedule.master_id.is_(None),
+                Schedule.is_active == True
+            )
+            sched_res = await self.db.execute(schedule_stmt)
+            schedule = sched_res.scalars().first()
+
+        start_hour = 9
+        end_hour = 21
+        if schedule:
+            start_hour = int(schedule.start_time.split(':')[0])
+            end_hour = int(schedule.end_time.split(':')[0])
+
+        # 3. Get existing bookings for this master on this day (excluding current)
+        from datetime import datetime as dt
+        start_of_day = dt.combine(booking_date, dt.min.time())
+        end_of_day = dt.combine(booking_date, dt.max.time())
+
+        bookings_stmt = select(Booking).options(selectinload(Booking.service)).where(
+            Booking.master_id == booking.master_id,
+            Booking.start_at >= start_of_day,
+            Booking.start_at < end_of_day,
+            Booking.status.not_in(["cancelled", "rejected"]),
+            Booking.id != booking.id
+        )
+        bookings_res = await self.db.execute(bookings_stmt)
+        existing_bookings = list(bookings_res.scalars().all())
+
+        service_duration = booking.service.duration if booking.service else 30
+
+        def time_to_minutes(t: str) -> int:
+            h, m = map(int, t.split(':'))
+            return h * 60 + m
+
+        def has_conflict(slot_minutes: int) -> bool:
+            slot_end = slot_minutes + service_duration
+            for b in existing_bookings:
+                b_start = b.start_at.hour * 60 + b.start_at.minute
+                b_end = b.end_at.hour * 60 + b.end_at.minute
+                if slot_minutes < b_end and slot_end > b_start:
+                    return True
+            return False
+
+        def fits_in_schedule(slot_minutes: int) -> bool:
+            return slot_minutes >= start_hour * 60 and (slot_minutes + service_duration) <= end_hour * 60
+
+        # 4. Find available hours
+        valid_minutes = [0, 15, 30, 45]
+        available_hours = []
+
+        for h in range(start_hour, end_hour):
+            has_valid = any(
+                fits_in_schedule(h * 60 + m) and not has_conflict(h * 60 + m)
+                for m in valid_minutes
+            )
+            if has_valid:
+                available_hours.append(h)
+
+        if not available_hours:
+            text = "⚠️ Нет доступного времени для переноса на эту дату"
+            await bot_service.edit_message(chat_id, message["message_id"], text)
+            return
+
+        # 5. Build keyboard
         keyboard = []
         row = []
-        for h in hours:
+        for h in available_hours:
             row.append({"text": f"{h}:00", "callback_data": f"rh_{booking_id}_{h}"})
-            if len(row) == 4:
+            if len(row) == 3:
                 keyboard.append(row)
                 row = []
         if row:
             keyboard.append(row)
-            
-        text = f"🕐 *Выберите час для переноса*\n(Дата: {booking.start_at.strftime('%d.%m.%Y')})"
+
+        master_name = booking.master.name if booking.master else "Мастер"
+        text = (
+            f"🕐 *Выберите час*\n\n"
+            f"👤 *Клиент:* {booking.first_name}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"📅 *Текущее время:* {booking.start_at.strftime('%d.%m.%Y')} {booking.start_at.strftime('%H:%M')}\n\n"
+            f"Выберите новый час:"
+        )
         await bot_service.edit_message(chat_id, message["message_id"], text, keyboard)
 
     async def _handle_reschedule_hour_select(self, chat_id: str, message: dict, data: str, cb_id: str):
@@ -384,17 +494,94 @@ class TelegramHandler:
         parts = data.split("_")
         booking_id = parts[1]
         hour = int(parts[2])
-        
-        await bot_service.answer_callback_query(cb_id, "Выбираем минуты...")
-        
-        # Show minutes: 00, 15, 30, 45
-        minutes = [0, 15, 30, 45]
+
+        await bot_service.answer_callback_query(cb_id, "⏳ Проверяю минуты...")
+
+        # Fetch booking with service
+        stmt = select(Booking).options(
+            selectinload(Booking.service),
+            selectinload(Booking.master),
+            selectinload(Booking.business)
+        ).where(Booking.id == booking_id)
+        result = await self.db.execute(stmt)
+        booking = result.scalars().first()
+
+        if not booking:
+            return
+
+        # Get schedule for end hour
+        booking_date = booking.start_at.date()
+        day_of_week = booking_date.weekday()
+
+        schedule_stmt = select(Schedule).where(
+            Schedule.business_id == booking.business_id,
+            Schedule.day_of_week == day_of_week,
+            Schedule.is_active == True
+        ).where(
+            (Schedule.master_id == booking.master_id) | (Schedule.master_id.is_(None))
+        )
+        sched_res = await self.db.execute(schedule_stmt)
+        schedule = sched_res.scalars().first()
+
+        end_hour = 21
+        if schedule:
+            end_hour = int(schedule.end_time.split(':')[0])
+
+        service_duration = booking.service.duration if booking.service else 30
+
+        # Get existing bookings
+        from datetime import datetime as dt
+        start_of_day = dt.combine(booking_date, dt.min.time())
+        end_of_day = dt.combine(booking_date, dt.max.time())
+
+        bookings_stmt = select(Booking).options(selectinload(Booking.service)).where(
+            Booking.master_id == booking.master_id,
+            Booking.start_at >= start_of_day,
+            Booking.start_at < end_of_day,
+            Booking.status.not_in(["cancelled", "rejected"]),
+            Booking.id != booking.id
+        )
+        bookings_res = await self.db.execute(bookings_stmt)
+        existing_bookings = list(bookings_res.scalars().all())
+
+        def has_conflict(slot_minutes: int) -> bool:
+            slot_end = slot_minutes + service_duration
+            for b in existing_bookings:
+                b_start = b.start_at.hour * 60 + b.start_at.minute
+                b_end = b.end_at.hour * 60 + b.end_at.minute
+                if slot_minutes < b_end and slot_end > b_start:
+                    return True
+            return False
+
+        def fits_in_schedule(slot_minutes: int) -> bool:
+            return (slot_minutes + service_duration) <= end_hour * 60
+
+        # Find available minutes
+        valid_minutes = [0, 15, 30, 45]
+        available_minutes = [
+            m for m in valid_minutes
+            if fits_in_schedule(hour * 60 + m) and not has_conflict(hour * 60 + m)
+        ]
+
+        if not available_minutes:
+            await bot_service.edit_message(
+                chat_id, message["message_id"],
+                "⚠️ Нет доступных минут в этом часе"
+            )
+            return
+
         keyboard = [
-            [{"text": f"{hour}:{m:02d}", "callback_data": f"rm_{booking_id}_{hour}_{m}"} for m in minutes],
+            [{"text": f"{hour}:{m:02d}", "callback_data": f"rm_{booking_id}_{hour}_{m}"} for m in available_minutes],
             [{"text": "⬅️ Назад", "callback_data": f"reschedule_{booking_id}"}]
         ]
-        
-        text = f"🕐 *Выберите время*\nЧас: {hour}:00"
+
+        text = (
+            f"🕐 *Выберите время*\n\n"
+            f"👤 *Клиент:* {booking.first_name}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"📅 *Текущее время:* {booking.start_at.strftime('%d.%m.%Y')} {booking.start_at.strftime('%H:%M')}\n\n"
+            f"Выберите минуты для {hour}:00:"
+        )
         await bot_service.edit_message(chat_id, message["message_id"], text, keyboard)
 
     async def _handle_reschedule_create_proposal(self, chat_id: str, message: dict, data: str, cb_id: str):
@@ -403,21 +590,29 @@ class TelegramHandler:
         booking_id = parts[1]
         hour = int(parts[2])
         minute = int(parts[3])
-        
-        stmt = select(Booking).options(selectinload(Booking.business), selectinload(Booking.service)).where(Booking.id == booking_id)
+
+        await bot_service.answer_callback_query(cb_id, "⏳ Обрабатываю...")
+
+        stmt = select(Booking).options(
+            selectinload(Booking.business),
+            selectinload(Booking.service),
+            selectinload(Booking.master)
+        ).where(Booking.id == booking_id)
         res = await self.db.execute(stmt)
         booking = res.scalars().first()
-        
+
         if not booking:
-             await bot_service.answer_callback_query(cb_id, "Ошибка booking")
-             return
+            await bot_service.send_message(chat_id, "❌ Запись не найдена")
+            return
+
+        if booking.status not in ["pending", "confirmed"]:
+            await bot_service.send_message(chat_id, "⛔️ Нельзя перенести эту запись")
+            return
 
         proposed_time = f"{hour:02d}:{minute:02d}"
-        # We need proposed_date datetime. Assuming SAME DAY for MVP simplicity as requested.
-        # Or better, construct datetime.
         original_date = booking.start_at.date()
         proposed_dt = datetime.combine(original_date, datetime.strptime(proposed_time, "%H:%M").time())
-        
+
         # Create Proposal
         proposal = RescheduleProposal(
             booking_id=booking.id,
@@ -427,55 +622,102 @@ class TelegramHandler:
             proposed_time=proposed_time,
             proposed_by="PROVIDER_BOT",
             status=RescheduleStatus.PENDING,
-            expires_at=datetime.utcnow() + timedelta(hours=24)  # 24h to respond
+            expires_at=datetime.utcnow() + timedelta(hours=24)
         )
         self.db.add(proposal)
         await self.db.commit()
         await self.db.refresh(proposal)
-        
+
         # Notify Client
         from app.services.notification import notification_service
-        # Trick: attach booking to proposal OR reload
         proposal.booking = booking
         await notification_service.notify_client_reschedule_proposal(self.db, proposal)
-        
-        # Update Prov Msg
-        await bot_service.edit_message(chat_id, message["message_id"], f"✅ Предложение отправлено клиенту:\n{proposed_time}")
+
+        # Update Provider message
+        master_name = booking.master.name if booking.master else "Мастер"
+        confirm_text = (
+            f"🔄 *Предложение отправлено!*\n\n"
+            f"👤 *Клиент:* {booking.first_name}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"👨‍💼 *Мастер:* {master_name}\n"
+            f"📅 *Текущее время:* {booking.start_at.strftime('%d.%m.%Y')} {booking.start_at.strftime('%H:%M')}\n"
+            f"✅ *Предложенное время:* {booking.start_at.strftime('%d.%m.%Y')} {proposed_time}\n\n"
+            f"Ожидаем ответ клиента."
+        )
+        await bot_service.edit_message(chat_id, message["message_id"], confirm_text)
+
+        logger.info(f"[TG] Reschedule proposal {proposal.id} created for booking {booking_id}, time: {proposed_time}")
 
     async def _handle_reschedule_accept(self, chat_id: str, message: dict, data: str, cb_id: str):
         # ra_{proposal_id}
         proposal_id = data.split("_")[1]
-        
+
         stmt = select(RescheduleProposal).options(
-            selectinload(RescheduleProposal.booking).options(selectinload(Booking.business), selectinload(Booking.client))
+            selectinload(RescheduleProposal.booking).options(
+                selectinload(Booking.business),
+                selectinload(Booking.service),
+                selectinload(Booking.master)
+            )
         ).where(RescheduleProposal.id == proposal_id)
         res = await self.db.execute(stmt)
         proposal = res.scalars().first()
-        
-        if not proposal or proposal.status != RescheduleStatus.PENDING:
-             await bot_service.answer_callback_query(cb_id, "Предложение неактуально")
-             return
-             
+
+        if not proposal:
+            await bot_service.answer_callback_query(cb_id, "Предложение не найдено")
+            return
+
+        if proposal.status != RescheduleStatus.PENDING:
+            status_msg = {
+                RescheduleStatus.ACCEPTED: "Уже подтверждено",
+                RescheduleStatus.DECLINED: "Уже отклонено",
+                RescheduleStatus.EXPIRED: "Предложение истекло"
+            }.get(proposal.status, "Предложение неактуально")
+            await bot_service.answer_callback_query(cb_id, status_msg)
+            return
+
+        # Check expiration
+        if proposal.expires_at < datetime.utcnow():
+            proposal.status = RescheduleStatus.EXPIRED
+            self.db.add(proposal)
+            await self.db.commit()
+            await bot_service.answer_callback_query(cb_id, "Предложение истекло")
+            await bot_service.edit_message(
+                chat_id, message["message_id"],
+                "⏰ *Предложение о переносе истекло*\n\nСвяжитесь с салоном для записи на другое время."
+            )
+            return
+
         # Update Proposal
         proposal.status = RescheduleStatus.ACCEPTED
-        
+
         # Update Booking
         booking = proposal.booking
-        # Calculate new end
         duration = (booking.end_at - booking.start_at).total_seconds() / 60
         new_start = proposal.proposed_date
-        
+
         booking.start_at = new_start
         booking.end_at = new_start + timedelta(minutes=duration)
-        
         booking.status = "confirmed"
-        
+
         self.db.add(booking)
         self.db.add(proposal)
         await self.db.commit()
-        
-        await bot_service.edit_message(chat_id, message["message_id"], "✅ Вы подтвердили перенос!")
-        
+
+        # Build confirmation message for client
+        address = booking.business.address or "Адрес уточняйте у мастера"
+        accept_text = (
+            f"✅ *Перенос подтверждён!*\n\n"
+            f"🏢 *Поставщик:* {booking.business.name}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"📅 *Новое время:* {proposal.proposed_date.strftime('%d.%m.%Y')} {proposal.proposed_time}\n"
+            f"📍 *Адрес:* {address}\n\n"
+            f"Ждем вас!"
+        )
+        await bot_service.edit_message(chat_id, message["message_id"], accept_text)
+        await bot_service.answer_callback_query(cb_id, "Перенос подтверждён")
+
+        logger.info(f"[TG] Reschedule proposal {proposal_id} ACCEPTED by client chat {chat_id}")
+
         # Notify Provider
         from app.services.notification import notification_service
         await notification_service.notify_provider_reschedule_result(self.db, proposal, True)
@@ -483,17 +725,45 @@ class TelegramHandler:
     async def _handle_reschedule_decline(self, chat_id: str, message: dict, data: str, cb_id: str):
         # rd_{proposal_id}
         proposal_id = data.split("_")[1]
-        stmt = select(RescheduleProposal).options(selectinload(RescheduleProposal.booking)).where(RescheduleProposal.id == proposal_id)
+
+        stmt = select(RescheduleProposal).options(
+            selectinload(RescheduleProposal.booking).options(
+                selectinload(Booking.business),
+                selectinload(Booking.service)
+            )
+        ).where(RescheduleProposal.id == proposal_id)
         res = await self.db.execute(stmt)
         proposal = res.scalars().first()
-        
-        if not proposal: return
+
+        if not proposal:
+            await bot_service.answer_callback_query(cb_id, "Предложение не найдено")
+            return
+
+        if proposal.status != RescheduleStatus.PENDING:
+            status_msg = {
+                RescheduleStatus.ACCEPTED: "Уже подтверждено",
+                RescheduleStatus.DECLINED: "Уже отклонено",
+                RescheduleStatus.EXPIRED: "Предложение истекло"
+            }.get(proposal.status, "Предложение неактуально")
+            await bot_service.answer_callback_query(cb_id, status_msg)
+            return
 
         proposal.status = RescheduleStatus.DECLINED
         self.db.add(proposal)
         await self.db.commit()
-        
-        await bot_service.edit_message(chat_id, message["message_id"], "❌ Вы отклонили перенос.")
+
+        booking = proposal.booking
+        decline_text = (
+            f"❌ *Перенос отклонён*\n\n"
+            f"🏢 *Поставщик:* {booking.business.name}\n"
+            f"💇 *Услуга:* {booking.service.name}\n"
+            f"📅 *Ваше время:* {proposal.old_date.strftime('%d.%m.%Y')} {proposal.old_time}\n\n"
+            f"Запись остаётся без изменений."
+        )
+        await bot_service.edit_message(chat_id, message["message_id"], decline_text)
+        await bot_service.answer_callback_query(cb_id, "Перенос отклонён")
+
+        logger.info(f"[TG] Reschedule proposal {proposal_id} DECLINED by client chat {chat_id}")
         
         # Notify Provider
         from app.services.notification import notification_service
