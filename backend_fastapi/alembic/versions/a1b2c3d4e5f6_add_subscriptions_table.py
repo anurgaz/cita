@@ -19,25 +19,35 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Create enum types first
-    op.execute("CREATE TYPE subscriptioncontexttype AS ENUM ('CLIENT_PHONE', 'PROVIDER_BUSINESS', 'CLIENT_BOOKING')")
-    op.execute("CREATE TYPE subscriptionchannel AS ENUM ('TELEGRAM', 'WHATSAPP', 'SMS')")
+    # Create enum types (ignore if exists)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE subscriptioncontexttype AS ENUM ('CLIENT_PHONE', 'PROVIDER_BUSINESS', 'CLIENT_BOOKING');
+        EXCEPTION WHEN duplicate_object THEN null;
+        END $$;
+    """)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE subscriptionchannel AS ENUM ('TELEGRAM', 'WHATSAPP', 'SMS');
+        EXCEPTION WHEN duplicate_object THEN null;
+        END $$;
+    """)
 
-    # Create subscriptions table
-    op.create_table(
-        'subscriptions',
-        sa.Column('id', sa.String(), nullable=False),
-        sa.Column('telegram_chat_id', sa.String(), nullable=False),
-        sa.Column('context_type', sa.Enum('CLIENT_PHONE', 'PROVIDER_BUSINESS', 'CLIENT_BOOKING', name='subscriptioncontexttype', create_type=False), nullable=False),
-        sa.Column('context_ref', sa.String(), nullable=False),
-        sa.Column('channel', sa.Enum('TELEGRAM', 'WHATSAPP', 'SMS', name='subscriptionchannel', create_type=False), nullable=False, server_default='TELEGRAM'),
-        sa.Column('is_active', sa.Boolean(), nullable=False, server_default='true'),
-        sa.PrimaryKeyConstraint('id')
-    )
+    # Create subscriptions table (using raw SQL for IF NOT EXISTS)
+    op.execute("""
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            id VARCHAR PRIMARY KEY,
+            telegram_chat_id VARCHAR NOT NULL,
+            context_type subscriptioncontexttype NOT NULL,
+            context_ref VARCHAR NOT NULL,
+            channel subscriptionchannel NOT NULL DEFAULT 'TELEGRAM',
+            is_active BOOLEAN NOT NULL DEFAULT true
+        );
+    """)
 
-    # Create indexes
-    op.create_index('ix_subscriptions_telegram_chat_id', 'subscriptions', ['telegram_chat_id'])
-    op.create_index('ix_subscriptions_context_ref', 'subscriptions', ['context_ref'])
+    # Create indexes (ignore if exists)
+    op.execute("CREATE INDEX IF NOT EXISTS ix_subscriptions_telegram_chat_id ON subscriptions (telegram_chat_id);")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_subscriptions_context_ref ON subscriptions (context_ref);")
 
 
 def downgrade() -> None:
