@@ -786,7 +786,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                             : 'Подключите Telegram, чтобы получать уведомления о новых записях с кнопками подтверждения.'}
                                     </p>
                                     <a
-                                        href={`https://t.me/citakz_bot?start=provider_${businessForm.phone.replace(/\D/g, '')}`}
+                                        href={`https://t.me/citakz_bot?start=provider_${business?.id || ''}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-[#0088cc] text-white rounded-lg hover:bg-[#006699] transition-colors text-sm font-medium"

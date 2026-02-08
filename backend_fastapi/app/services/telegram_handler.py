@@ -94,42 +94,17 @@ class TelegramHandler:
                 "Используйте ссылку из личного кабинета или страницы записи."
             )
 
-    async def _link_provider_by_phone(self, chat_id: str, phone_or_slug: str):
-        """Link provider by phone number or slug"""
-        logger.info(f"[TG] _link_provider_by_phone: chat_id={chat_id}, phone_or_slug={phone_or_slug}")
+    async def _link_provider_by_phone(self, chat_id: str, business_id: str):
+        """Link provider by business ID (UUID)"""
+        logger.info(f"[TG] _link_provider_by_phone: chat_id={chat_id}, business_id={business_id}")
 
-        # Normalize - remove non-digits if it looks like a phone
-        normalized = phone_or_slug.replace("+", "").replace(" ", "").replace("-", "")
-
-        # Check if it's a phone number (all digits)
-        is_phone = normalized.isdigit() and len(normalized) >= 10
-
-        if is_phone:
-            if len(normalized) == 10:
-                normalized = "7" + normalized
-            logger.info(f"[TG] Looks like phone: {normalized}")
-
-            # Search by phone
-            last_10 = normalized[-10:]
-            stmt = select(Business).where(
-                (Business.phone == normalized) |
-                (Business.phone == "+" + normalized) |
-                (Business.phone == last_10) |
-                (Business.phone == "7" + last_10) |
-                (Business.phone == "+7" + last_10) |
-                (Business.slug == normalized) |
-                (Business.slug == last_10)
-            )
-        else:
-            logger.info(f"[TG] Looks like slug: {phone_or_slug}")
-            # Search by slug only
-            stmt = select(Business).where(Business.slug == phone_or_slug)
-
+        # Search by business ID
+        stmt = select(Business).where(Business.id == business_id)
         result = await self.db.execute(stmt)
         business = result.scalars().first()
 
         if not business:
-            logger.warning(f"[TG] Business not found for: {phone_or_slug}")
+            logger.warning(f"[TG] Business not found for ID: {business_id}")
             await bot_service.send_message(
                 chat_id,
                 f"❌ Бизнес не найден.\n\n"
