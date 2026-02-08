@@ -108,3 +108,50 @@ async def test_handler(business_id: str, db: AsyncSession = Depends(get_db)):
         result["traceback"] = traceback.format_exc()
 
     return result
+
+@router.post("/fix-schedule/{business_id}")
+async def fix_schedule(business_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Create default schedules for a business that doesn't have them.
+    """
+    from app.models.catalog import Schedule
+
+    # Check business exists
+    stmt = select(Business).where(Business.id == business_id)
+    res = await db.execute(stmt)
+    business = res.scalars().first()
+
+    if not business:
+        return {"error": "Business not found"}
+
+    # Check if schedules already exist
+    schedule_stmt = select(Schedule).where(
+        Schedule.business_id == business_id,
+        Schedule.master_id.is_(None)
+    )
+    schedule_res = await db.execute(schedule_stmt)
+    existing = schedule_res.scalars().all()
+
+    if existing:
+        return {"message": f"Schedules already exist ({len(existing)} entries)", "schedules": len(existing)}
+
+    # Create default schedules for 7 days
+    created = []
+    for day in range(7):
+        is_active = day < 5  # Mon-Fri active
+        schedule = Schedule(
+            business_id=business_id,
+            master_id=None,
+            day_of_week=day,
+            start_time="09:00",
+            end_time="18:00",
+            break_start_time="13:00",
+            break_end_time="14:00",
+            is_active=is_active
+        )
+        db.add(schedule)
+        created.append({"day": day, "active": is_active})
+
+    await db.commit()
+
+    return {"message": "Created default schedules", "schedules": created}

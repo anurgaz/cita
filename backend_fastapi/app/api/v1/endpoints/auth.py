@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.db.session import get_db
 from app.models.auth import User, Business
-from app.models.catalog import Master, Service, Category, master_services
+from app.models.catalog import Master, Service, Category, Schedule, master_services
 from app.schemas.auth import LoginRequest, LoginResponse, AdminUser, RegisterResponse # Explicit or use 'as schemas'
 from app.schemas import auth as schemas
 from app.core.security import verify_password, create_access_token, get_password_hash
@@ -104,6 +104,24 @@ async def register(
             address=user_in.address.strip(),
         )
         db.add(business)
+        await db.flush()
+
+        # 3.5 Create default schedules for the business (7 days)
+        # Python weekday: 0=Monday, 6=Sunday
+        for day in range(7):
+            # Default: Mon-Fri 09:00-18:00, Sat-Sun off
+            is_active = day < 5  # 0-4 (Mon-Fri) active, 5-6 (Sat-Sun) inactive
+            schedule = Schedule(
+                business_id=business.id,
+                master_id=None,  # Business-level schedule
+                day_of_week=day,
+                start_time="09:00",
+                end_time="18:00",
+                break_start_time="13:00",
+                break_end_time="14:00",
+                is_active=is_active
+            )
+            db.add(schedule)
         await db.flush()
 
         # 4. Create User
