@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import List, Optional, Any
 from datetime import date, datetime, timedelta
 
 from app.db.session import get_db
-from app.models import Business, Service, Master, Client, Booking
+from app.models import Business, Service, Master, Client, Booking, Schedule
 from app.schemas import public as schemas
 from app.services.availability import AvailabilityService
 
@@ -207,3 +207,120 @@ async def create_booking(
         end_at=new_booking.end_at,
         telegram_url=telegram_url
     )
+
+
+@router.get("/{slug}/schedule")
+async def get_business_schedule(
+    slug: str,
+    master_id: Optional[str] = None,
+    db: AsyncSession = Depends(get_db)
+) -> Any:
+    """
+    Get business schedule (or master-specific schedule).
+    Returns 7 days of schedule data.
+    """
+    # 1. Get business
+    stmt = select(Business.id).where(Business.slug == slug)
+    result = await db.execute(stmt)
+    business_id = result.scalars().first()
+
+    if not business_id:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # 2. Query schedule
+    if master_id:
+        # Try master schedule first
+        stmt = select(Schedule).where(
+            Schedule.business_id == business_id,
+            Schedule.master_id == master_id
+        ).order_by(Schedule.day_of_week)
+        result = await db.execute(stmt)
+        schedules = list(result.scalars().all())
+
+        # If no master schedule, fall back to business schedule
+        if not schedules:
+            stmt = select(Schedule).where(
+                Schedule.business_id == business_id,
+                Schedule.master_id.is_(None)
+            ).order_by(Schedule.day_of_week)
+            result = await db.execute(stmt)
+            schedules = list(result.scalars().all())
+    else:
+        # Business default schedule
+        stmt = select(Schedule).where(
+            Schedule.business_id == business_id,
+            Schedule.master_id.is_(None)
+        ).order_by(Schedule.day_of_week)
+        result = await db.execute(stmt)
+        schedules = list(result.scalars().all())
+
+    # 3. Format response (match Node.js format)
+    return [
+        {
+            "id": s.id,
+            "dayOfWeek": s.day_of_week,
+            "startTime": s.start_time,
+            "endTime": s.end_time,
+            "breakStartTime": s.break_start_time,
+            "breakEndTime": s.break_end_time,
+            "isActive": s.is_active
+        }
+        for s in schedules
+    ]
+
+
+@router.get("/{slug}/services")
+async def get_business_services(
+    slug: str,
+    db: AsyncSession = Depends(get_db)
+) -> Any:
+    """
+    Get services for a business (public endpoint).
+    """
+    stmt = select(Business).where(Business.slug == slug).options(
+        selectinload(Business.services)
+    )
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "description": s.description,
+            "duration": s.duration,
+            "price": s.price,
+            "categoryId": s.category_id
+        }
+        for s in business.services
+    ]
+
+
+@router.get("/{slug}/masters")
+async def get_business_masters(
+    slug: str,
+    db: AsyncSession = Depends(get_db)
+) -> Any:
+    """
+    Get masters for a business (public endpoint).
+    """
+    stmt = select(Business).where(Business.slug == slug).options(
+        selectinload(Business.masters).selectinload(Master.services)
+    )
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    return [
+        {
+            "id": m.id,
+            "name": m.name,
+            "services": [{"id": s.id, "name": s.name} for s in m.services]
+        }
+        for m in business.masters
+    ]

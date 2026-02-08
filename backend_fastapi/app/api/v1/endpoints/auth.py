@@ -286,5 +286,61 @@ async def register(
 
 @router.post("/reset-password")
 async def reset_password(data: dict = Body(...), db: AsyncSession = Depends(get_db)):
-    # Mock implementation
-    return {"message": "If this phone is registered, you will receive code."}
+    """
+    Reset password and send new one via Telegram.
+    """
+    import secrets
+    import string
+
+    phone = data.get("phone", "")
+    if not phone:
+        return {"message": "If this phone is registered, you will receive a new password via Telegram."}
+
+    # Normalize phone to slug format
+    digits = re.sub(r"\D", "", phone)
+    if len(digits) == 11 and digits[0] in '78':
+        digits = digits[1:]
+    elif len(digits) > 11:
+        digits = digits[-10:]
+
+    # Find business by slug (phone number)
+    stmt = select(Business).where(Business.slug == digits)
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        # For security, don't reveal if phone exists
+        return {"message": "If this phone is registered, you will receive a new password via Telegram."}
+
+    # Check if business has Telegram connected
+    if not business.telegram_chat_id:
+        return {"message": "Telegram не подключен. Подключите Telegram в личном кабинете или обратитесь в поддержку."}
+
+    # Find user for this business
+    user_stmt = select(User).where(User.business_id == business.id)
+    user_result = await db.execute(user_stmt)
+    user = user_result.scalars().first()
+
+    if not user:
+        return {"message": "If this phone is registered, you will receive a new password via Telegram."}
+
+    # Generate random password (8 chars, alphanumeric, no ambiguous chars)
+    chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+    new_password = ''.join(secrets.choice(chars) for _ in range(8))
+
+    # Hash and update password
+    user.password_hash = get_password_hash(new_password)
+    db.add(user)
+    await db.commit()
+
+    # Send via Telegram
+    from app.services.telegram_bot import bot_service
+    message = (
+        f"🔐 *Сброс пароля Cita*\n\n"
+        f"Ваш новый пароль: `{new_password}`\n\n"
+        f"Бизнес: {business.name}\n\n"
+        f"Рекомендуем сменить пароль после входа в систему."
+    )
+    await bot_service.send_message(business.telegram_chat_id, message)
+
+    return {"message": "Новый пароль отправлен в Telegram."}

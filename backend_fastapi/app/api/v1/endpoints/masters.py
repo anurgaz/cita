@@ -87,7 +87,7 @@ async def update_master(
     await db.refresh(master, attribute_names=["services"])
     return master
 
-@router.delete("/{id}", response_model=MasterSchema)
+@router.delete("/{id}")
 async def delete_master(
     *,
     db: AsyncSession = Depends(get_db),
@@ -101,4 +101,4 @@ async def delete_master(
         
     await db.delete(master)
     await db.commit()
-    return master
+    return {"id": master.id, "message": "Master deleted"}

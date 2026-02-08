@@ -86,5 +86,36 @@ async def update_booking_status(
     # Notify client
     from app.services.notification import notification_service
     await notification_service.notify_client_booking_status(db, booking)
-    
+
     return booking
+
+@router.delete("/{id}")
+async def delete_booking(
+    *,
+    db: AsyncSession = Depends(get_db),
+    id: str,
+    current_user: User = Depends(deps.get_current_user)
+) -> Any:
+    """
+    Delete a booking.
+    """
+    query = select(Booking).options(
+        selectinload(Booking.service),
+        selectinload(Booking.master),
+        selectinload(Booking.business)
+    ).where(Booking.id == id, Booking.business_id == current_user.business_id)
+
+    result = await db.execute(query)
+    booking = result.scalars().first()
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    # Notify client about deletion before deleting
+    if booking.status not in ["cancelled"]:
+        booking.status = "cancelled"
+        from app.services.notification import notification_service
+        await notification_service.notify_client_booking_status(db, booking)
+
+    await db.delete(booking)
+    await db.commit()
+    return {"id": id, "message": "Booking deleted"}

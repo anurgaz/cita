@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = "7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
     RECAPTCHA_SECRET_KEY: str = "6Le4DGIsAAAAAAkan2lV4PNKQtu_An0hYLPAkSuE"
 
+    # Superadmin
+    SUPERADMIN_EMAIL: str = "admin"
+    SUPERADMIN_PASSWORD: str = "admin123"
+    SUPERADMIN_JWT_SECRET: str = "SUPERADMIN_CHANGE_THIS_SECRET"
+
     model_config = {"env_file": str(ENV_FILE), "extra": "ignore"}
 
 settings = Settings()

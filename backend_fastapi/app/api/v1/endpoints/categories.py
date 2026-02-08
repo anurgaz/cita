@@ -72,7 +72,7 @@ async def update_category(
     await db.refresh(category)
     return category
 
-@router.delete("/{id}", response_model=CategorySchema)
+@router.delete("/{id}")
 async def delete_category(
     *,
     db: AsyncSession = Depends(get_db),
@@ -89,4 +89,4 @@ async def delete_category(
         
     await db.delete(category)
     await db.commit()
-    return category
+    return {"id": category.id, "message": "Category deleted"}

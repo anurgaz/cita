@@ -74,7 +74,7 @@ async def update_service(
     await db.refresh(service)
     return service
 
-@router.delete("/{id}", response_model=ServiceSchema)
+@router.delete("/{id}")
 async def delete_service(
     *,
     db: AsyncSession = Depends(get_db),
@@ -91,4 +91,4 @@ async def delete_service(
         
     await db.delete(service)
     await db.commit()
-    return service
+    return {"id": service.id, "message": "Service deleted"}
