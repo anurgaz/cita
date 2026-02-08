@@ -41,9 +41,15 @@ def upgrade() -> None:
             context_type subscriptioncontexttype NOT NULL,
             context_ref VARCHAR NOT NULL,
             channel subscriptionchannel NOT NULL DEFAULT 'TELEGRAM',
-            is_active BOOLEAN NOT NULL DEFAULT true
+            is_active BOOLEAN NOT NULL DEFAULT true,
+            "createdAt" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+            "updatedAt" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
         );
     """)
+
+    # Add missing columns if table already exists without them
+    op.execute('ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS "createdAt" TIMESTAMP WITH TIME ZONE DEFAULT NOW();')
+    op.execute('ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP WITH TIME ZONE DEFAULT NOW();')
 
     # Create indexes (ignore if exists)
     op.execute("CREATE INDEX IF NOT EXISTS ix_subscriptions_telegram_chat_id ON subscriptions (telegram_chat_id);")
