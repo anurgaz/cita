@@ -262,14 +262,6 @@ export function RegistrationPage() {
     ));
   };
 
-  const formatPhoneForUrl = (phone: string) => {
-    // Format: 7017221893 (keep the 7, remove +)
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length === 11 && digits.startsWith("7")) return digits;
-    if (digits.length === 10) return "7" + digits;
-    return digits;
-  };
-
   const handleSave = async () => {
     // Validate required fields
     if (!businessName.trim()) {
@@ -419,8 +411,8 @@ export function RegistrationPage() {
         console.error('Failed to set master schedules', err);
       }
 
-      const phoneSlug = formatPhoneForUrl(businessPhone);
-      setBookingSlug(phoneSlug);
+      // Use slug from API response (backend normalizes phone correctly)
+      setBookingSlug(response.business.slug);
       setBusinessId(response.business.id);
 
       // Open Telegram bot with provider subscription link (using business ID)
