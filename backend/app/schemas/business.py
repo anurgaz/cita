@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 
 class BusinessBase(BaseModel):
@@ -7,21 +7,26 @@ class BusinessBase(BaseModel):
     phone: str
     email: str
     address: str
-    telegram_chat_id: Optional[str] = None
 
 class BusinessCreate(BusinessBase):
     slug: str
 
-class BusinessUpdate(BusinessBase):
+class BusinessUpdate(BaseModel):
     slug: Optional[str] = None
     name: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None
+    description: Optional[str] = None
 
-class Business(BusinessBase):
+class Business(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
     id: str
     slug: str
-    
-    class Config:
-        from_attributes = True
+    name: str
+    description: Optional[str] = None
+    phone: str
+    email: str
+    address: str
+    telegramChatId: Optional[str] = Field(None, validation_alias="telegram_chat_id")

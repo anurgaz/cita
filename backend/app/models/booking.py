@@ -51,6 +51,7 @@ class Booking(Base):
     
     status: Mapped[BookingStatus] = mapped_column(Enum(BookingStatus), default=BookingStatus.pending)
     price_snapshot: Mapped[float] = mapped_column(Float, default=0.0) # To freeze price at booking time
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id"))
     business: Mapped["Business"] = relationship(back_populates="bookings")

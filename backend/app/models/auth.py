@@ -1,6 +1,7 @@
-from sqlalchemy import String, ForeignKey
+from sqlalchemy import String, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import List, Optional
+from datetime import datetime
 import uuid
 from .base import Base
 
@@ -15,6 +16,7 @@ class Business(Base):
     email: Mapped[str] = mapped_column(String)
     address: Mapped[str] = mapped_column(String)
     telegram_chat_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     # Relations
     users: Mapped[List["User"]] = relationship(back_populates="business", cascade="all, delete-orphan")

@@ -274,6 +274,9 @@ async def register(
             },
             bookingUrl=f"https://cita.kz/{slug}"
         )
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         import traceback
         print(f"Registration Error: {e}")

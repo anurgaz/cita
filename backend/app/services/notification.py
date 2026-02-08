@@ -15,6 +15,8 @@ class NotificationService:
         """
         Notify the provider (business owner) about a new booking.
         """
+        logger.info(f"[Notification] Notifying provider for booking {booking.id}, business_id={booking.business_id}")
+
         # Find subscription for the business
         stmt = select(Subscription).where(
             Subscription.context_type == SubscriptionContextType.PROVIDER_BUSINESS,
@@ -24,9 +26,12 @@ class NotificationService:
         )
         result = await db.execute(stmt)
         sub = result.scalars().first()
-        
+
         if not sub:
+            logger.warning(f"[Notification] No active Telegram subscription found for business {booking.business_id}")
             return
+
+        logger.info(f"[Notification] Found subscription, chat_id={sub.telegram_chat_id}")
 
         # Format message
         master_name = booking.master.name if booking.master else "Не указан"
@@ -55,8 +60,15 @@ class NotificationService:
                 {"text": "🔄 Перенести", "callback_data": f"reschedule_{booking.id}"}
             ]
         ]
-        
-        await bot_service.send_message(sub.telegram_chat_id, text, keyboard)
+
+        try:
+            result = await bot_service.send_message(sub.telegram_chat_id, text, keyboard)
+            if result:
+                logger.info(f"[Notification] Message sent successfully to {sub.telegram_chat_id}")
+            else:
+                logger.error(f"[Notification] Failed to send message to {sub.telegram_chat_id}")
+        except Exception as e:
+            logger.error(f"[Notification] Exception sending message: {e}", exc_info=True)
 
     @staticmethod
     async def notify_client_booking_status(db: AsyncSession, booking: Booking):

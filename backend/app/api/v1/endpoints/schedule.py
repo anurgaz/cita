@@ -61,19 +61,6 @@ async def read_schedule(
         ) for s in schedules
     ]
 
-@router.put("/{id}", response_model=ScheduleSchema)
-async def update_schedule_item(
-    *,
-    db: AsyncSession = Depends(get_db),
-    id: str,
-    schedule_in: Any = None, # Simplified
-    current_user: User = Depends(deps.get_current_user)
-) -> Any:
-    # This endpoint seems to update single item?
-    # Frontend might use batch update actually?
-    # `scheduleAPI` in `api.ts` has `update(id, data)`.
-    pass
-
 # Frontend `scheduleAPI` has:
 # getAll(masterId?)
 # createMasterSchedule(masterId) - creates defaults?

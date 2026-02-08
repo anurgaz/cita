@@ -109,6 +109,93 @@ async def test_handler(business_id: str, db: AsyncSession = Depends(get_db)):
 
     return result
 
+@router.post("/set-webhook")
+async def set_telegram_webhook():
+    """
+    Set the Telegram webhook URL.
+    Call this once after deployment to register the webhook with Telegram.
+    """
+    import httpx
+
+    webhook_url = "https://api.cita.kz/api/v1/telegram/webhook"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            # First, get current webhook info
+            info_resp = await client.get(f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/getWebhookInfo")
+            current_info = info_resp.json()
+
+            # Set the new webhook
+            resp = await client.post(
+                f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/setWebhook",
+                json={"url": webhook_url}
+            )
+            result = resp.json()
+
+            return {
+                "current_webhook": current_info,
+                "set_result": result,
+                "new_url": webhook_url
+            }
+        except Exception as e:
+            return {"error": str(e)}
+
+
+@router.get("/webhook-info")
+async def get_webhook_info():
+    """
+    Get current Telegram webhook info.
+    """
+    import httpx
+
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.get(f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/getWebhookInfo")
+            return resp.json()
+        except Exception as e:
+            return {"error": str(e)}
+
+
+@router.get("/subscriptions/{business_id}")
+async def get_business_subscriptions(business_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Check if a business has Telegram subscriptions.
+    """
+    from app.models.notification import Subscription, SubscriptionContextType
+
+    # Check business exists and has telegram_chat_id
+    stmt = select(Business).where(Business.id == business_id)
+    res = await db.execute(stmt)
+    business = res.scalars().first()
+
+    if not business:
+        return {"error": "Business not found", "business_id": business_id}
+
+    # Find subscriptions
+    sub_stmt = select(Subscription).where(
+        Subscription.context_type == SubscriptionContextType.PROVIDER_BUSINESS,
+        Subscription.context_ref == business_id
+    )
+    sub_res = await db.execute(sub_stmt)
+    subs = list(sub_res.scalars().all())
+
+    return {
+        "business_id": business_id,
+        "business_name": business.name,
+        "business_telegram_chat_id": business.telegram_chat_id,
+        "subscriptions": [
+            {
+                "id": s.id,
+                "telegram_chat_id": s.telegram_chat_id,
+                "is_active": s.is_active,
+                "channel": str(s.channel)
+            }
+            for s in subs
+        ],
+        "has_active_subscription": any(s.is_active for s in subs)
+    }
+
+
 @router.post("/fix-schedule/{business_id}")
 async def fix_schedule(business_id: str, db: AsyncSession = Depends(get_db)):
     """
