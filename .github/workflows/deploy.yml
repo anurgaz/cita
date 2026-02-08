@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'backend_fastapi/**'
+      - 'backend/**'
       - 'src/**'
       - 'public/**'
       - 'index.html'
@@ -70,7 +70,7 @@ jobs:
             --exclude '__pycache__' \
             --exclude '.git' \
             --exclude '.env' \
-            ./backend_fastapi/ \
+            ./backend/ \
             root@159.69.28.60:~/cita-backend-v2/
 
           # Prune to free up space
