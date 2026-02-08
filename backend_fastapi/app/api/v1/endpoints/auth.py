@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.db.session import get_db
 from app.models.auth import User, Business
-from app.models.catalog import Master, Service, Category
+from app.models.catalog import Master, Service, Category, master_services
 from app.schemas.auth import LoginRequest, LoginResponse, AdminUser, RegisterResponse # Explicit or use 'as schemas'
 from app.schemas import auth as schemas
 from app.core.security import verify_password, create_access_token, get_password_hash
@@ -179,27 +179,35 @@ async def register(
         for service in service_by_name.values():
             await db.refresh(service)
 
+        # 8. Create master-service associations directly (avoid ORM relationship lazy loading)
+        associations = set()  # (master_id, service_id) pairs
+
         for service_in in user_in.services:
             service = service_by_name.get(service_in.name.strip())
             if not service:
                 continue
             executors = [name.strip() for name in service_in.executors if name and name.strip()]
-            if not executors:
-                continue
-            linked_masters = [master_by_name[name] for name in executors if name in master_by_name]
-            if linked_masters:
-                service.masters = linked_masters
+            for executor_name in executors:
+                master = master_by_name.get(executor_name)
+                if master:
+                    associations.add((master.id, service.id))
 
         for master_in in user_in.masters:
             master = master_by_name.get(master_in.name.strip())
             if not master:
                 continue
             specialties = [name.strip() for name in master_in.specialties if name and name.strip()]
-            if not specialties:
-                continue
-            linked_services = [service_by_name[name] for name in specialties if name in service_by_name]
-            if linked_services:
-                master.services = linked_services
+            for specialty_name in specialties:
+                service = service_by_name.get(specialty_name)
+                if service:
+                    associations.add((master.id, service.id))
+
+        # Insert all associations directly into the table
+        if associations:
+            await db.execute(
+                master_services.insert(),
+                [{"master_id": m_id, "service_id": s_id} for m_id, s_id in associations]
+            )
 
         await db.commit()
         await db.refresh(user)
