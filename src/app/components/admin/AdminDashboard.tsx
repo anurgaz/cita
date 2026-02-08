@@ -22,6 +22,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
   onConfigClick?: () => void;
   businessId?: string;
+  businessSlug?: string;
 }
 
 // Extended booking for display with parsed date
@@ -40,6 +41,7 @@ export function AdminDashboard({
   onLogout,
   onConfigClick,
   businessId,
+  businessSlug,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<Tab>('calendar');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -326,7 +328,7 @@ export function AdminDashboard({
                 <span className="font-medium">Конфиги</span>
               </button>
               <a
-                href={`https://t.me/citakz_bot?start=provider_${businessId || ''}`}
+                href={`https://t.me/citakz_bot?start=provider_${businessSlug || ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"

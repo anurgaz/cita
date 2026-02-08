@@ -94,33 +94,45 @@ class TelegramHandler:
                 "Используйте ссылку из личного кабинета или страницы записи."
             )
 
-    async def _link_provider_by_phone(self, chat_id: str, phone: str):
-        """Link provider by phone number (format: 7017221893)"""
-        logger.info(f"[TG] _link_provider_by_phone: chat_id={chat_id}, phone={phone}")
+    async def _link_provider_by_phone(self, chat_id: str, phone_or_slug: str):
+        """Link provider by phone number or slug"""
+        logger.info(f"[TG] _link_provider_by_phone: chat_id={chat_id}, phone_or_slug={phone_or_slug}")
 
-        # Normalize phone - ensure it has the right format
-        normalized_phone = phone.replace("+", "").replace(" ", "").replace("-", "")
-        if len(normalized_phone) == 10:
-            normalized_phone = "7" + normalized_phone
-        logger.info(f"[TG] Normalized phone: {normalized_phone}")
+        # Normalize - remove non-digits if it looks like a phone
+        normalized = phone_or_slug.replace("+", "").replace(" ", "").replace("-", "")
 
-        # 1. Find business by phone (exact match with format variations)
-        last_10 = normalized_phone[-10:]  # Last 10 digits without country code
-        stmt = select(Business).where(
-            (Business.phone == normalized_phone) |
-            (Business.phone == "+" + normalized_phone) |
-            (Business.phone == last_10) |
-            (Business.phone == "7" + last_10) |
-            (Business.phone == "+7" + last_10)
-        )
+        # Check if it's a phone number (all digits)
+        is_phone = normalized.isdigit() and len(normalized) >= 10
+
+        if is_phone:
+            if len(normalized) == 10:
+                normalized = "7" + normalized
+            logger.info(f"[TG] Looks like phone: {normalized}")
+
+            # Search by phone
+            last_10 = normalized[-10:]
+            stmt = select(Business).where(
+                (Business.phone == normalized) |
+                (Business.phone == "+" + normalized) |
+                (Business.phone == last_10) |
+                (Business.phone == "7" + last_10) |
+                (Business.phone == "+7" + last_10) |
+                (Business.slug == normalized) |
+                (Business.slug == last_10)
+            )
+        else:
+            logger.info(f"[TG] Looks like slug: {phone_or_slug}")
+            # Search by slug only
+            stmt = select(Business).where(Business.slug == phone_or_slug)
+
         result = await self.db.execute(stmt)
         business = result.scalars().first()
 
         if not business:
-            logger.warning(f"[TG] Business not found for phone: {normalized_phone}")
+            logger.warning(f"[TG] Business not found for: {phone_or_slug}")
             await bot_service.send_message(
                 chat_id,
-                f"❌ Бизнес с номером {normalized_phone} не найден.\n\n"
+                f"❌ Бизнес не найден.\n\n"
                 "Убедитесь, что вы зарегистрировались на сайте cita.kz"
             )
             return
@@ -157,8 +169,8 @@ class TelegramHandler:
         await bot_service.send_message(
             chat_id,
             f"✅ Уведомления для *{business.name}* подключены!\n\n"
-            f"📱 Ваш кабинет: https://cita.kz/my/{normalized_phone}\n"
-            f"🔗 Ссылка для клиентов: https://cita.kz/{normalized_phone}"
+            f"📱 Ваш кабинет: https://cita.kz/my/{business.slug}\n"
+            f"🔗 Ссылка для клиентов: https://cita.kz/{business.slug}"
         )
 
     async def _link_client_booking(self, chat_id: str, booking_id: str):

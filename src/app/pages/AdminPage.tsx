@@ -62,7 +62,7 @@ export function AdminPage() {
 
     if (currentView === 'dashboard' && isAuthenticated) {
         const user = authAPI.getStoredUser();
-        return <AdminDashboard onLogout={handleLogout} onConfigClick={() => setCurrentView('settings')} businessId={user?.businessId} />;
+        return <AdminDashboard onLogout={handleLogout} onConfigClick={() => setCurrentView('settings')} businessId={user?.businessId} businessSlug={user?.businessSlug} />;
     }
 
     return <LoginPage onLogin={handleLogin} />;
