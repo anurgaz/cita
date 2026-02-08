@@ -112,9 +112,9 @@ async def test_handler(business_id: str, db: AsyncSession = Depends(get_db)):
 @router.post("/fix-schedule/{business_id}")
 async def fix_schedule(business_id: str, db: AsyncSession = Depends(get_db)):
     """
-    Create default schedules for a business that doesn't have them.
+    Create default schedules for a business and all its masters.
     """
-    from app.models.catalog import Schedule
+    from app.models.catalog import Schedule, Master
 
     # Check business exists
     stmt = select(Business).where(Business.id == business_id)
@@ -124,34 +124,66 @@ async def fix_schedule(business_id: str, db: AsyncSession = Depends(get_db)):
     if not business:
         return {"error": "Business not found"}
 
-    # Check if schedules already exist
+    created = {"business": [], "masters": {}}
+
+    # 1. Create business-level schedules if missing
     schedule_stmt = select(Schedule).where(
         Schedule.business_id == business_id,
         Schedule.master_id.is_(None)
     )
     schedule_res = await db.execute(schedule_stmt)
-    existing = schedule_res.scalars().all()
+    existing_business = schedule_res.scalars().all()
 
-    if existing:
-        return {"message": f"Schedules already exist ({len(existing)} entries)", "schedules": len(existing)}
+    if not existing_business:
+        for day in range(7):
+            is_active = day < 5  # Mon-Fri active
+            schedule = Schedule(
+                business_id=business_id,
+                master_id=None,
+                day_of_week=day,
+                start_time="09:00",
+                end_time="18:00",
+                break_start_time="13:00",
+                break_end_time="14:00",
+                is_active=is_active
+            )
+            db.add(schedule)
+            created["business"].append(day)
 
-    # Create default schedules for 7 days
-    created = []
-    for day in range(7):
-        is_active = day < 5  # Mon-Fri active
-        schedule = Schedule(
-            business_id=business_id,
-            master_id=None,
-            day_of_week=day,
-            start_time="09:00",
-            end_time="18:00",
-            break_start_time="13:00",
-            break_end_time="14:00",
-            is_active=is_active
+    # 2. Get all masters for this business
+    masters_stmt = select(Master).where(Master.business_id == business_id)
+    masters_res = await db.execute(masters_stmt)
+    masters = masters_res.scalars().all()
+
+    # 3. Create schedules for each master if missing
+    for master in masters:
+        master_schedule_stmt = select(Schedule).where(
+            Schedule.business_id == business_id,
+            Schedule.master_id == master.id
         )
-        db.add(schedule)
-        created.append({"day": day, "active": is_active})
+        master_schedule_res = await db.execute(master_schedule_stmt)
+        existing_master = master_schedule_res.scalars().all()
+
+        if not existing_master:
+            for day in range(7):
+                is_active = day < 5
+                schedule = Schedule(
+                    business_id=business_id,
+                    master_id=master.id,
+                    day_of_week=day,
+                    start_time="09:00",
+                    end_time="18:00",
+                    break_start_time="13:00",
+                    break_end_time="14:00",
+                    is_active=is_active
+                )
+                db.add(schedule)
+            created["masters"][master.name] = 7
 
     await db.commit()
 
-    return {"message": "Created default schedules", "schedules": created}
+    return {
+        "message": "Created schedules",
+        "business_schedules": len(created["business"]),
+        "master_schedules": created["masters"]
+    }
