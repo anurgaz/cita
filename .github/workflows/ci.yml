@@ -47,7 +47,13 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
+          pip install --upgrade pip
+          pip install -e .
+          pip install pytest pytest-asyncio aiosqlite httpx
+
+      - name: Run tests
+        run: |
+          pytest tests/ -v --tb=short
 
       - name: Run linter
         run: |
