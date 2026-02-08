@@ -70,9 +70,18 @@ async def register(
             )
         
         # 2. Build and deduplicate slug
+        # Normalize phone to exactly 10 digits (remove +7, 7, 8 prefix)
+        def normalize_phone_for_slug(phone: str) -> str:
+            digits = re.sub(r"\D", "", phone)  # Remove all non-digits
+            if len(digits) == 11 and digits[0] in '78':
+                digits = digits[1:]  # Remove country code (7 or 8)
+            elif len(digits) > 11:
+                digits = digits[-10:]  # Take last 10 digits
+            return digits
+
         base_slug = (user_in.business_slug or "").strip().lower()
         if not base_slug:
-            base_slug = re.sub(r"\D", "", user_in.phone)
+            base_slug = normalize_phone_for_slug(user_in.phone)
         base_slug = re.sub(r"[^a-z0-9-]+", "-", base_slug).strip("-")
         if not base_slug:
             base_slug = "business"

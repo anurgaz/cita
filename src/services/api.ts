@@ -231,7 +231,7 @@ export const authAPI = {
             first_name: data.name,
             last_name: "",
             business_name: data.businessName,
-            business_slug: data.businessSlug || data.businessName.toLowerCase().replace(/ /g, '-'),
+            business_slug: data.businessSlug || "",  // Empty = backend uses normalized phone as slug
             address: data.address,
             categories: data.categories || [],
             services: data.services || [],
