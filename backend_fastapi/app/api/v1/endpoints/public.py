@@ -42,41 +42,59 @@ class SlotsResponse(schemas.BaseModel):
 
 @router.get("/{slug}/slots", response_model=SlotsResponse)
 async def get_busy_slots(
-    slug: str, 
-    date: date, 
+    slug: str,
+    date: date,
     master_id: str = Query(...), # Require master_id for now
     db: AsyncSession = Depends(get_db)
 ):
     """
     Get working hours and busy intervals for a master on a specific date.
     """
-    # 1. Fetch Business to check existence
-    stmt = select(Business.id).where(Business.slug == slug)
-    result_b = await db.execute(stmt)
-    business_id = result_b.scalars().first()
-    
-    if not business_id:
-        raise HTTPException(status_code=404, detail="Business not found")
+    import logging
+    logger = logging.getLogger(__name__)
 
-    # 2. Get Schedule
-    schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
-    
-    if not schedule:
-        # If no schedule, assume day off
-        return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
+    try:
+        # 1. Fetch Business to check existence
+        stmt = select(Business.id).where(Business.slug == slug)
+        result_b = await db.execute(stmt)
+        business_id = result_b.scalars().first()
 
-    # 3. Get Busy Intervals
-    busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+        if not business_id:
+            raise HTTPException(status_code=404, detail="Business not found")
 
-    # Format for response
-    # busy comes as [("12:00", "13:00"), ...]
-    busy_list = [[s, e] for s, e in busy]
+        logger.info(f"[Slots] business_id={business_id}, master_id={master_id}, date={date}")
 
-    return SlotsResponse(
-        work_start=schedule.start_time,
-        work_end=schedule.end_time,
-        busy_intervals=busy_list
-    )
+        # 2. Get Schedule
+        schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
+
+        logger.info(f"[Slots] schedule={schedule}")
+
+        if not schedule:
+            # If no schedule, assume day off
+            return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
+
+        logger.info(f"[Slots] start_time={schedule.start_time}, end_time={schedule.end_time}")
+
+        # 3. Get Busy Intervals
+        busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+
+        logger.info(f"[Slots] busy={busy}")
+
+        # Format for response
+        # busy comes as [("12:00", "13:00"), ...]
+        busy_list = [[s, e] for s, e in busy]
+
+        return SlotsResponse(
+            work_start=schedule.start_time,
+            work_end=schedule.end_time,
+            busy_intervals=busy_list
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        logger.error(f"[Slots] Error: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Slots error: {str(e)}")
 
 @router.post("/{slug}/booking", response_model=schemas.BookingResponse)
 async def create_booking(
