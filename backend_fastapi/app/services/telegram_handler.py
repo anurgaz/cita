@@ -44,30 +44,136 @@ class TelegramHandler:
 
     async def _handle_message(self, message: dict):
         chat_id = str(message.get("chat", {}).get("id"))
-        text = message.get("text", "")
+        text = message.get("text", "").strip()
         logger.info(f"[TG] Message from {chat_id}: {text}")
 
         if text.startswith("/start"):
-            args = text.split(" ", 1)  # Split only once to preserve payload
+            args = text.split(" ", 1)
             if len(args) > 1 and args[1].strip():
-                # Deep link with payload
                 payload = args[1].strip()
                 logger.info(f"[TG] Deep link payload: {payload}")
                 await self._handle_deep_link(chat_id, payload)
             else:
-                # Plain /start without payload
                 logger.info(f"[TG] Plain /start from {chat_id}")
                 await bot_service.send_message(
                     chat_id,
-                    "👋 *Привет! Это бот Cita.kz.*\n\n"
-                    "Я помогу вам получать уведомления о записях.\n\n"
-                    "📌 Чтобы подписаться на уведомления:\n"
-                    "• Поставщики: используйте ссылку из личного кабинета\n"
-                    "• Клиенты: используйте ссылку после создания записи"
+                    "👋 *Добро пожаловать в Cita.kz!*\n\n"
+                    "Единый бот для уведомлений о записях.\n\n"
+                    "*Для клиентов:*\n"
+                    "После записи на cita.kz нажмите «Подписаться в Telegram» — и все уведомления будут приходить сюда.\n\n"
+                    "*Для владельцев бизнеса:*\n"
+                    "Нажмите «Уведомления в Telegram» в панели управления — и вы будете получать заявки с кнопками подтверждения.\n\n"
+                    "Сайт: [cita.kz](https://cita.kz)"
                 )
+
+        elif text == "/help":
+            await bot_service.send_message(
+                chat_id,
+                "*Справка Cita.kz Bot*\n\n"
+                "*Команды:*\n"
+                "/start - Начало работы\n"
+                "/unsubscribe - Отписаться от уведомлений\n"
+                "/status - Проверить статус подписки\n"
+                "/help - Показать эту справку\n\n"
+                "*Для клиентов:*\n"
+                "1. Создайте запись на cita.kz\n"
+                "2. Нажмите «Подписаться в Telegram»\n"
+                "3. Получайте уведомления о статусе!\n\n"
+                "*Для владельцев бизнеса:*\n"
+                "1. Откройте панель управления на cita.kz\n"
+                "2. Нажмите «Уведомления в Telegram»\n"
+                "3. Получайте заявки с кнопками!"
+            )
+
+        elif text == "/unsubscribe":
+            await self._handle_unsubscribe(chat_id)
+
+        elif text == "/status":
+            await self._handle_status(chat_id)
+
         else:
             # Unknown command
             logger.info(f"[TG] Unknown message from {chat_id}: {text}")
+            await bot_service.send_message(
+                chat_id,
+                "Используйте /start для начала работы или /help для справки."
+            )
+
+    async def _handle_unsubscribe(self, chat_id: str):
+        """Deactivate all subscriptions for this chat"""
+        stmt = select(Subscription).where(
+            Subscription.telegram_chat_id == chat_id,
+            Subscription.is_active == True
+        )
+        result = await self.db.execute(stmt)
+        subs = list(result.scalars().all())
+
+        count = len(subs)
+        for sub in subs:
+            sub.is_active = False
+            self.db.add(sub)
+
+        await self.db.commit()
+
+        if count > 0:
+            await bot_service.send_message(
+                chat_id,
+                f"Вы отписались от {count} уведомлений.\n\n"
+                "Чтобы подписаться снова, используйте /start"
+            )
+        else:
+            await bot_service.send_message(
+                chat_id,
+                "У вас нет активных подписок.\n\n"
+                "Используйте /start для начала."
+            )
+        logger.info(f"[TG] Unsubscribed: chatId={chat_id}, count={count}")
+
+    async def _handle_status(self, chat_id: str):
+        """Show subscription status"""
+        stmt = select(Subscription).where(
+            Subscription.telegram_chat_id == chat_id,
+            Subscription.is_active == True
+        )
+        result = await self.db.execute(stmt)
+        subs = list(result.scalars().all())
+
+        if not subs:
+            await bot_service.send_message(
+                chat_id,
+                "Вы не подписаны на уведомления.\n\n"
+                "Используйте /start чтобы начать."
+            )
+            return
+
+        client_phones = []
+        provider_businesses = []
+
+        for sub in subs:
+            if sub.context_type == SubscriptionContextType.CLIENT_PHONE:
+                client_phones.append(sub.context_ref)
+            elif sub.context_type == SubscriptionContextType.PROVIDER_BUSINESS:
+                # Get business name
+                biz_stmt = select(Business).where(Business.id == sub.context_ref)
+                biz_res = await self.db.execute(biz_stmt)
+                biz = biz_res.scalars().first()
+                if biz:
+                    provider_businesses.append(biz.name)
+
+        msg = "*Ваши подписки:*\n\n"
+
+        if client_phones:
+            msg += "*Клиент (уведомления о записях):*\n"
+            for phone in client_phones:
+                msg += f"- {phone}\n"
+            msg += "\n"
+
+        if provider_businesses:
+            msg += "*Бизнес (уведомления о заявках):*\n"
+            for name in provider_businesses:
+                msg += f"- {name}\n"
+
+        await bot_service.send_message(chat_id, msg)
 
     async def _handle_deep_link(self, chat_id: str, payload: str):
         """Handle deep link payloads: provider_<phone>, client_<booking_id>, subscribe_<phone>"""
@@ -326,6 +432,11 @@ class TelegramHandler:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
 
+        # Verify provider identity
+        if booking.business.telegram_chat_id != chat_id:
+            await bot_service.answer_callback_query(cb_id, "Нет доступа")
+            return
+
         # Check if already processed
         if booking.status not in ["pending"]:
             await bot_service.answer_callback_query(cb_id, "Запись уже обработана")
@@ -381,8 +492,23 @@ class TelegramHandler:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
 
+        # Verify provider identity
+        if booking.business.telegram_chat_id != chat_id:
+            await bot_service.answer_callback_query(cb_id, "Нет доступа")
+            return
+
         if booking.status not in ["pending", "confirmed"]:
             await bot_service.answer_callback_query(cb_id, "Нельзя перенести эту запись")
+            return
+
+        # Check no pending proposal exists
+        pending_stmt = select(RescheduleProposal).where(
+            RescheduleProposal.booking_id == booking_id,
+            RescheduleProposal.status == RescheduleStatus.PENDING
+        )
+        pending_res = await self.db.execute(pending_stmt)
+        if pending_res.scalars().first():
+            await bot_service.answer_callback_query(cb_id, "Предложение уже отправлено")
             return
 
         await bot_service.answer_callback_query(cb_id, "⏳ Загружаю свободное время...")
@@ -648,6 +774,16 @@ class TelegramHandler:
 
         logger.info(f"[TG] Reschedule proposal {proposal.id} created for booking {booking_id}, time: {proposed_time}")
 
+    async def _resolve_client_chat_ids(self, phone: str) -> list:
+        """Get all chat IDs subscribed to this phone number"""
+        stmt = select(Subscription.telegram_chat_id).where(
+            Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
+            Subscription.context_ref == phone,
+            Subscription.is_active == True
+        )
+        result = await self.db.execute(stmt)
+        return [row[0] for row in result.all()]
+
     async def _handle_reschedule_accept(self, chat_id: str, message: dict, data: str, cb_id: str):
         # ra_{proposal_id}
         proposal_id = data.split("_")[1]
@@ -664,6 +800,12 @@ class TelegramHandler:
 
         if not proposal:
             await bot_service.answer_callback_query(cb_id, "Предложение не найдено")
+            return
+
+        # Verify client identity
+        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone)
+        if chat_id not in client_chat_ids:
+            await bot_service.answer_callback_query(cb_id, "Нет доступа")
             return
 
         if proposal.status != RescheduleStatus.PENDING:
@@ -737,6 +879,12 @@ class TelegramHandler:
 
         if not proposal:
             await bot_service.answer_callback_query(cb_id, "Предложение не найдено")
+            return
+
+        # Verify client identity
+        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone)
+        if chat_id not in client_chat_ids:
+            await bot_service.answer_callback_query(cb_id, "Нет доступа")
             return
 
         if proposal.status != RescheduleStatus.PENDING:
