@@ -177,17 +177,12 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
 // Auth API
 export const authAPI = {
     login: async (email: string, password: string): Promise<LoginResponse> => {
-        // FastAPI OAuth2 expects form data
-        const formData = new URLSearchParams();
-        formData.append('username', email); // backend expects username (email)
-        formData.append('password', password);
-
         const response = await fetch(`${API_BASE_URL}/auth/login`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Type': 'application/json',
             },
-            body: formData,
+            body: JSON.stringify({ email, password }),
         });
 
         if (!response.ok) {
