@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { Trash2, Edit2, User, Plus } from 'lucide-react';
+import { Trash2, Edit2, User, Plus, ChevronDown, ChevronRight } from 'lucide-react';
+
+interface Category {
+    id: string;
+    name: string;
+}
 
 interface Service {
     id: string;
     name: string;
+    categoryId?: string;
 }
 
 interface Master {
@@ -17,11 +23,12 @@ interface Master {
 interface MasterListProps {
     masters: Master[];
     availableServices: Service[];
+    categories?: Category[];
     onSave: (master: any) => Promise<void> | void;
     onDelete: (id: string) => Promise<void> | void;
 }
 
-export function MasterList({ masters, availableServices, onSave, onDelete }: MasterListProps) {
+export function MasterList({ masters, availableServices, categories = [], onSave, onDelete }: MasterListProps) {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [isCreating, setIsCreating] = useState(false);
 
@@ -109,6 +116,7 @@ export function MasterList({ masters, availableServices, onSave, onDelete }: Mas
                         data={formData}
                         onChange={setFormData}
                         availableServices={availableServices}
+                        categories={categories}
                         onToggleService={toggleService}
                         onSave={handleSave}
                         onCancel={cancelEdit}
@@ -131,6 +139,7 @@ export function MasterList({ masters, availableServices, onSave, onDelete }: Mas
                                 data={formData}
                                 onChange={setFormData}
                                 availableServices={availableServices}
+                                categories={categories}
                                 onToggleService={toggleService}
                                 onSave={handleSave}
                                 onCancel={cancelEdit}
@@ -192,7 +201,62 @@ export function MasterList({ masters, availableServices, onSave, onDelete }: Mas
     );
 }
 
-function MasterForm({ data, onChange, availableServices, onToggleService, onSave, onCancel }: any) {
+function MasterForm({ data, onChange, availableServices, categories = [], onToggleService, onSave, onCancel }: any) {
+    const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(['uncategorized']));
+
+    // Group services by category
+    const uncategorizedServices = availableServices.filter((s: Service) => !s.categoryId);
+    const categorizedGroups = categories.map((cat: Category) => ({
+        category: cat,
+        services: availableServices.filter((s: Service) => s.categoryId === cat.id)
+    })).filter((group: any) => group.services.length > 0);
+
+    const toggleCategory = (catId: string) => {
+        const newExpanded = new Set(expandedCategories);
+        if (newExpanded.has(catId)) {
+            newExpanded.delete(catId);
+        } else {
+            newExpanded.add(catId);
+        }
+        setExpandedCategories(newExpanded);
+    };
+
+    const toggleAllInCategory = (services: Service[]) => {
+        const serviceIds = services.map(s => s.id);
+        const currentIds = data.serviceIds || [];
+        const allSelected = serviceIds.every(id => currentIds.includes(id));
+
+        if (allSelected) {
+            // Deselect all in this category
+            onChange({ ...data, serviceIds: currentIds.filter((id: string) => !serviceIds.includes(id)) });
+        } else {
+            // Select all in this category
+            const newIds = [...new Set([...currentIds, ...serviceIds])];
+            onChange({ ...data, serviceIds: newIds });
+        }
+    };
+
+    const renderServiceButton = (s: Service) => {
+        const isSelected = data.serviceIds?.includes(s.id);
+        return (
+            <button
+                key={s.id}
+                onClick={() => onToggleService(s.id)}
+                className={`px-3 py-1.5 rounded-lg text-sm border transition-all ${isSelected
+                    ? 'bg-[#ff3131] text-white border-[#ff3131]'
+                    : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
+                }`}
+            >
+                {s.name}
+            </button>
+        );
+    };
+
+    const getCategorySelectionCount = (services: Service[]) => {
+        const serviceIds = services.map(s => s.id);
+        return serviceIds.filter(id => data.serviceIds?.includes(id)).length;
+    };
+
     return (
         <div className="space-y-4">
             <div>
@@ -209,26 +273,88 @@ function MasterForm({ data, onChange, availableServices, onToggleService, onSave
 
             <div>
                 <label className="block text-xs font-medium text-gray-500 mb-2">Какие услуги оказывает?</label>
-                <div className="flex flex-wrap gap-2">
-                    {availableServices.map((s: Service) => {
-                        const isSelected = data.serviceIds?.includes(s.id);
-                        return (
-                            <button
-                                key={s.id}
-                                onClick={() => onToggleService(s.id)}
-                                className={`px-3 py-1.5 rounded-lg text-sm border transition-all ${isSelected
-                                    ? 'bg-[#ff3131] text-white border-[#ff3131]'
-                                    : 'bg-white text-gray-600 border-gray-200 hover:border-[#ff3131]'
-                                    }`}
-                            >
-                                {s.name}
-                            </button>
-                        );
-                    })}
-                    {availableServices.length === 0 && (
-                        <span className="text-sm text-gray-400 italic">Сначала добавьте услуги</span>
-                    )}
-                </div>
+
+                {availableServices.length === 0 ? (
+                    <span className="text-sm text-gray-400 italic">Сначала добавьте услуги</span>
+                ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {/* Uncategorized services (shown at top level like categories) */}
+                        {uncategorizedServices.length > 0 && (
+                            <div className="border border-gray-100 rounded-lg overflow-hidden">
+                                <button
+                                    onClick={() => toggleCategory('uncategorized')}
+                                    className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        {expandedCategories.has('uncategorized') ? (
+                                            <ChevronDown className="w-4 h-4 text-gray-400" />
+                                        ) : (
+                                            <ChevronRight className="w-4 h-4 text-gray-400" />
+                                        )}
+                                        <span className="font-medium text-gray-700 text-sm">Без категории</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-400">
+                                            {getCategorySelectionCount(uncategorizedServices)}/{uncategorizedServices.length}
+                                        </span>
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                toggleAllInCategory(uncategorizedServices);
+                                            }}
+                                            className="text-xs px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-600"
+                                        >
+                                            {getCategorySelectionCount(uncategorizedServices) === uncategorizedServices.length ? 'Снять все' : 'Выбрать все'}
+                                        </button>
+                                    </div>
+                                </button>
+                                {expandedCategories.has('uncategorized') && (
+                                    <div className="p-3 flex flex-wrap gap-2 bg-white border-t border-gray-100">
+                                        {uncategorizedServices.map(renderServiceButton)}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Categorized services */}
+                        {categorizedGroups.map(({ category, services }: { category: Category; services: Service[] }) => (
+                            <div key={category.id} className="border border-gray-100 rounded-lg overflow-hidden">
+                                <button
+                                    onClick={() => toggleCategory(category.id)}
+                                    className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        {expandedCategories.has(category.id) ? (
+                                            <ChevronDown className="w-4 h-4 text-gray-400" />
+                                        ) : (
+                                            <ChevronRight className="w-4 h-4 text-gray-400" />
+                                        )}
+                                        <span className="font-medium text-gray-700 text-sm">{category.name}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-400">
+                                            {getCategorySelectionCount(services)}/{services.length}
+                                        </span>
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                toggleAllInCategory(services);
+                                            }}
+                                            className="text-xs px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-600"
+                                        >
+                                            {getCategorySelectionCount(services) === services.length ? 'Снять все' : 'Выбрать все'}
+                                        </button>
+                                    </div>
+                                </button>
+                                {expandedCategories.has(category.id) && (
+                                    <div className="p-3 flex flex-wrap gap-2 bg-white border-t border-gray-100">
+                                        {services.map(renderServiceButton)}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="flex justify-end gap-3 border-t pt-3 mt-2">

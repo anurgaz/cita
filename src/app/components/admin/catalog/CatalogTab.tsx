@@ -71,6 +71,7 @@ export function CatalogTab({
                 <MasterList
                     masters={masters}
                     availableServices={services}
+                    categories={categories}
                     onSave={handleSaveMaster}
                     onDelete={onDeleteMaster}
                 />
