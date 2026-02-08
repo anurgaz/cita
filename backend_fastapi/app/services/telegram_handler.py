@@ -141,12 +141,27 @@ class TelegramHandler:
 
         await self.db.commit()
 
+        # Send welcome message
         await bot_service.send_message(
             chat_id,
             f"✅ Уведомления для *{business.name}* подключены!\n\n"
             f"📱 Ваш кабинет: https://cita.kz/my/{business.slug}\n"
             f"🔗 Ссылка для клиентов: https://cita.kz/{business.slug}"
         )
+
+        # Generate and send QR code
+        try:
+            from app.services.qr_service import generate_qr_code
+            booking_url = f"https://cita.kz/{business.slug}"
+            qr_image = generate_qr_code(booking_url)
+            await bot_service.send_photo(
+                chat_id,
+                qr_image,
+                caption=f"📲 *QR-код для записи клиентов*\n\nПокажите этот код клиентам — они смогут отсканировать и записаться к вам!",
+                filename=f"qr_{business.slug}.png"
+            )
+        except Exception as e:
+            logger.error(f"[TG] Failed to send QR code: {e}")
 
     async def _link_client_booking(self, chat_id: str, booking_id: str):
          """Link client to their booking and subscribe for notifications"""

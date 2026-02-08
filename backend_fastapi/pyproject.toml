@@ -22,6 +22,8 @@ dependencies = [
     "greenlet>=3.0.0",
     "pytest>=8.0.0",
     "email-validator>=2.0.0",
+    "qrcode[pil]>=7.4.0",
+    "pillow>=10.0.0",
 ]
 
 [build-system]

@@ -1,7 +1,8 @@
 import httpx
 from app.core.config import settings
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, BinaryIO
 from app.models.notification import Subscription
+from io import BytesIO
 import logging
 
 logger = logging.getLogger(__name__)
@@ -62,11 +63,35 @@ class TelegramBotService:
         payload = {"callback_query_id": callback_query_id}
         if text:
             payload["text"] = text
-            
+
         async with httpx.AsyncClient() as client:
             try:
                 await client.post(f"{TELEGRAM_API_URL}/answerCallbackQuery", json=payload)
             except Exception as e:
                 logger.error(f"Failed to answer callback {callback_query_id}: {e}")
+
+    @staticmethod
+    async def send_photo(chat_id: str, photo: BytesIO, caption: Optional[str] = None, filename: str = "qrcode.png"):
+        """
+        Send a photo to a Telegram chat.
+        """
+        async with httpx.AsyncClient() as client:
+            try:
+                files = {"photo": (filename, photo, "image/png")}
+                data = {"chat_id": chat_id}
+                if caption:
+                    data["caption"] = caption
+                    data["parse_mode"] = "Markdown"
+
+                response = await client.post(
+                    f"{TELEGRAM_API_URL}/sendPhoto",
+                    files=files,
+                    data=data
+                )
+                response.raise_for_status()
+                return response.json()
+            except Exception as e:
+                logger.error(f"Failed to send photo to {chat_id}: {e}")
+                return None
 
 bot_service = TelegramBotService()
