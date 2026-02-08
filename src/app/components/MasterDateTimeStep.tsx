@@ -2,8 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Lock, User } from 'lucide-react';
 import { MultiViewCalendar } from '@/app/components/MultiViewCalendar';
 import { useParams } from 'react-router-dom';
-import { publicAPI, type Schedule } from '@/services/api';
-
+import { publicAPI } from '@/services/api';
 
 interface Service {
   id: string;
@@ -63,25 +62,36 @@ export function MasterDateTimeStep({
     initialData?.time || '',
   );
   const [busySlots, setBusySlots] = useState<string[]>([]);
-  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [workHours, setWorkHours] = useState<{ start: string; end: string } | null>(null);
 
   // Timeline interaction state
   const [hoverTime, setHoverTime] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const masterScrollRef = useRef<HTMLDivElement>(null);
 
-  // Fetch busy slots when date or master changes
+  // Fetch slots (work hours + busy intervals) when date or master changes
   useEffect(() => {
     const fetchSlots = async () => {
       if (!slug) return;
       try {
         const dateStr = selectedDate.toISOString().split('T')[0];
         const masterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
-        const slots = await publicAPI.getBusySlots(slug, dateStr, masterId);
-        setBusySlots(slots || []);
+        const response = await publicAPI.getSlots(slug, dateStr, masterId);
+
+        // Set work hours from response
+        if (response.workStart && response.workEnd) {
+          setWorkHours({ start: response.workStart, end: response.workEnd });
+        } else {
+          setWorkHours(null);
+        }
+
+        // Flatten busy intervals to simple time strings
+        const flatBusy = response.busyIntervals ? response.busyIntervals.flat() : [];
+        setBusySlots(flatBusy);
       } catch (error) {
         console.error('Error fetching slots:', error);
         setBusySlots([]);
+        setWorkHours(null);
       }
     };
 
@@ -89,48 +99,23 @@ export function MasterDateTimeStep({
     setSelectedTime(''); // Reset time on date/master change
   }, [selectedDate, selectedMasterId, slug]);
 
-  // Fetch schedule when master or slug changes
-  useEffect(() => {
-    const fetchSchedule = async () => {
-      if (!slug) return;
-      try {
-        const effectiveMasterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
-        const data = await publicAPI.getScheduleBySlug(slug, effectiveMasterId);
-        setSchedules(data || []);
-      } catch (error) {
-        console.error('Error fetching schedule:', error);
-        setSchedules([]);
-      }
-    };
-    fetchSchedule();
-  }, [slug, selectedMasterId]);
-
-  // Calculate working hours and break time for the selected day from schedule
+  // Calculate working hours from fetched data
   const { START_HOUR, END_HOUR, isWorkingDay, breakInterval } = useMemo(() => {
-    // JS: 0=Sunday, 1=Monday, ..., 6=Saturday
-    // Python/Backend: 0=Monday, 1=Tuesday, ..., 6=Sunday
-    const jsDayOfWeek = selectedDate.getDay();
-    const dayOfWeek = jsDayOfWeek === 0 ? 6 : jsDayOfWeek - 1; // Convert to Python convention
-    const daySchedule = schedules.find(s => s.dayOfWeek === dayOfWeek && s.isActive);
-
-    if (!daySchedule) {
-      // No schedule for this day - default to closed or fallback
+    // If no work hours or both are 00:00, it's a closed day
+    if (!workHours || (workHours.start === '00:00' && workHours.end === '00:00')) {
       return { START_HOUR: 9, END_HOUR: 21, isWorkingDay: false, breakInterval: null };
     }
 
-    const [startH] = daySchedule.startTime.split(':').map(Number);
-    const [endH] = daySchedule.endTime.split(':').map(Number);
+    const [startH] = workHours.start.split(':').map(Number);
+    const [endH] = workHours.end.split(':').map(Number);
 
-    let breakData = null;
-    if (daySchedule.breakStartTime && daySchedule.breakEndTime) {
-      breakData = {
-        start: daySchedule.breakStartTime,
-        end: daySchedule.breakEndTime
-      };
-    }
+    // Break interval is now part of busyIntervals from API
+    // We can't easily distinguish break from bookings, so set to null
+    // The break is already blocked in busySlots
+    const breakData = null;
 
     return { START_HOUR: startH, END_HOUR: endH, isWorkingDay: true, breakInterval: breakData };
-  }, [selectedDate, schedules]);
+  }, [workHours]);
 
   const handleMasterChange = (masterId: string) => {
     setSelectedMasterId(masterId);

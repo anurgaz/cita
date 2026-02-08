@@ -278,10 +278,15 @@ export const publicAPI = {
         ).then(res => {
             // V2 returns { busyIntervals: [["12:00", "12:30"]] } (camelCased from busy_intervals)
             // We flatten to string[] if that's what frontend wants, OR return as is if frontend logic updated.
-            // Legacy `api.ts` seemingly returned `any` then consumer processed it. 
+            // Legacy `api.ts` seemingly returned `any` then consumer processed it.
             // Let's return the intervals.
             return res.busyIntervals ? res.busyIntervals.flat() : [];
         }),
+
+    getSlots: (slug: string, date: string, masterId?: string) =>
+        apiCall<{ workStart: string; workEnd: string; busyIntervals: string[][] }>(
+            `/public/${slug}/slots?date=${date}&master_id=${masterId || ''}`
+        ),
 
     createBooking: (slug: string, data: any) =>
         apiCall<Booking>(`/public/${slug}/booking`, {
