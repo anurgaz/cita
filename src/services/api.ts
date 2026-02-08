@@ -197,7 +197,7 @@ export const authAPI = {
 
         // Fetch User context
         try {
-            const business = await apiCall<Business>('/business/me');
+            const business = await apiCall<Business>('/business');
             // Adapt to AdminUser interface for frontend compat
             const adminUser: AdminUser = {
                 id: business.id, // or user id if we had it separately, using bus id for now
@@ -341,8 +341,8 @@ export const analyticsAPI = {
 };
 
 export const businessAPI = {
-    get: () => apiCall<Business>('/business/me'),
-    update: (data: any) => apiCall<Business>('/business/me', { method: 'PUT', body: JSON.stringify(data) }),
+    get: () => apiCall<Business>('/business'),
+    update: (data: any) => apiCall<Business>('/business', { method: 'PUT', body: JSON.stringify(data) }),
 };
 
 export interface RescheduleProposal {
