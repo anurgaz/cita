@@ -107,7 +107,10 @@ export function MasterDateTimeStep({
 
   // Calculate working hours and break time for the selected day from schedule
   const { START_HOUR, END_HOUR, isWorkingDay, breakInterval } = useMemo(() => {
-    const dayOfWeek = selectedDate.getDay(); // 0=Sunday, 1=Monday, etc.
+    // JS: 0=Sunday, 1=Monday, ..., 6=Saturday
+    // Python/Backend: 0=Monday, 1=Tuesday, ..., 6=Sunday
+    const jsDayOfWeek = selectedDate.getDay();
+    const dayOfWeek = jsDayOfWeek === 0 ? 6 : jsDayOfWeek - 1; // Convert to Python convention
     const daySchedule = schedules.find(s => s.dayOfWeek === dayOfWeek && s.isActive);
 
     if (!daySchedule) {
