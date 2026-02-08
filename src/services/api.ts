@@ -190,8 +190,8 @@ export const authAPI = {
             throw new Error(error.detail || 'Login failed');
         }
 
-        const tokenData = await response.json(); // { access_token, token_type }
-        const token = tokenData.access_token;
+        const tokenData = await response.json(); // { token, admin }
+        const token = tokenData.token;
 
         localStorage.setItem('auth_token', token);
 
