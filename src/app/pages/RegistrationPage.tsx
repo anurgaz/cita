@@ -351,12 +351,12 @@ export function RegistrationPage() {
       // 3. Update General Schedule
       try {
         const schedules = await scheduleAPI.getAll();
-        // Map workingHours (Mon=0 index? No, array index 0 is Mon)
-        // Schedule API: dayOfWeek 1=Mon, ..., 6=Sat, 0=Sun
-        const dayMap: Record<number, number> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 }; // API day -> Array index
+        // workingHours array: index 0 = Monday, index 6 = Sunday
+        // Backend dayOfWeek: 0 = Monday, 6 = Sunday (Python weekday convention)
+        // So dayOfWeek directly maps to array index
 
         await Promise.all(schedules.map(schedule => {
-          const arrayIndex = dayMap[schedule.dayOfWeek];
+          const arrayIndex = schedule.dayOfWeek; // Direct mapping: 0=Mon, 6=Sun
           const wh = workingHours[arrayIndex];
           if (!wh) return Promise.resolve();
 
@@ -389,10 +389,9 @@ export function RegistrationPage() {
             const newSchedules = await scheduleAPI.createMasterSchedule(realMaster.id);
             const scheduleConfig = masterSchedules[localMasterId];
 
-            // Update them
-            const dayMap: Record<number, number> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 };
+            // Update them - dayOfWeek directly maps to array index (0=Mon, 6=Sun)
             await Promise.all(newSchedules.map(schedule => {
-              const arrayIndex = dayMap[schedule.dayOfWeek];
+              const arrayIndex = schedule.dayOfWeek;
               const wh = scheduleConfig[arrayIndex];
               if (!wh) return Promise.resolve();
 

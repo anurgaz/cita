@@ -34,16 +34,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     const [masterSchedules, setMasterSchedules] = useState<Schedule[]>([]);
     const [loadingMasterSchedule, setLoadingMasterSchedule] = useState(false);
 
-    // Days of week - Monday first, Sunday last (Russian standard)
-    const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+    // Days of week - Monday first, Sunday last (Python weekday convention: 0=Mon, 6=Sun)
+    const dayOrder = [0, 1, 2, 3, 4, 5, 6]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
     const dayNames: Record<number, string> = {
-        0: 'Воскресенье',
-        1: 'Понедельник',
-        2: 'Вторник',
-        3: 'Среда',
-        4: 'Четверг',
-        5: 'Пятница',
-        6: 'Суббота',
+        0: 'Понедельник',
+        1: 'Вторник',
+        2: 'Среда',
+        3: 'Четверг',
+        4: 'Пятница',
+        5: 'Суббота',
+        6: 'Воскресенье',
     };
 
     useEffect(() => {
