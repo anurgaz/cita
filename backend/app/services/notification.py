@@ -94,11 +94,19 @@ class NotificationService:
         # 2. If not found, try by phone variants
         if not sub:
             phone = booking.phone
-            phone_variants = [phone]
+            # Normalize: strip non-digits, handle 8 vs 7 prefix
+            digits = ''.join(c for c in phone if c.isdigit())
+            if digits.startswith('8') and len(digits) == 11:
+                digits = '7' + digits[1:]
+
+            phone_variants = set()
+            phone_variants.add(phone)  # Original
+            phone_variants.add(digits)  # Just digits (e.g., 77012345678)
+            phone_variants.add('+' + digits)  # With + (e.g., +77012345678)
             if phone.startswith('+'):
-                phone_variants.append(phone[1:])
-            else:
-                phone_variants.append('+' + phone)
+                phone_variants.add(phone[1:])  # Without + if original had it
+
+            logger.info(f"[Notification] Searching for phone variants: {phone_variants}")
 
             from sqlalchemy import or_
             phone_stmt = select(Subscription).where(
@@ -178,11 +186,19 @@ class NotificationService:
         # 2. If not found, try by phone variants
         if not sub:
             phone = booking.phone
-            phone_variants = [phone]
+            # Normalize: strip non-digits, handle 8 vs 7 prefix
+            digits = ''.join(c for c in phone if c.isdigit())
+            if digits.startswith('8') and len(digits) == 11:
+                digits = '7' + digits[1:]
+
+            phone_variants = set()
+            phone_variants.add(phone)  # Original
+            phone_variants.add(digits)  # Just digits (e.g., 77012345678)
+            phone_variants.add('+' + digits)  # With + (e.g., +77012345678)
             if phone.startswith('+'):
-                phone_variants.append(phone[1:])
-            else:
-                phone_variants.append('+' + phone)
+                phone_variants.add(phone[1:])  # Without + if original had it
+
+            logger.info(f"[Notification] Searching for phone variants: {phone_variants}")
 
             from sqlalchemy import or_
             phone_stmt = select(Subscription).where(

@@ -386,7 +386,16 @@ class TelegramHandler:
     async def _link_client_phone(self, chat_id: str, phone: str):
          # Create subscription for PHONE directly
          # Note: Insecure if phone is not verified, but needed for 'redirect-first' flow.
-         
+         logger.info(f"[TG] _link_client_phone: chat_id={chat_id}, phone={phone}")
+
+         # Create phone variants for searching (with and without +)
+         phone_variants = [phone]
+         if phone.startswith('+'):
+             phone_variants.append(phone[1:])
+         else:
+             phone_variants.append('+' + phone)
+
+         # Create CLIENT_PHONE subscription
          sub_stmt = select(Subscription).where(
             Subscription.telegram_chat_id == chat_id,
             Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
@@ -394,7 +403,7 @@ class TelegramHandler:
          )
          sub_res = await self.db.execute(sub_stmt)
          sub = sub_res.scalars().first()
-         
+
          if not sub:
              sub = Subscription(
                 telegram_chat_id=chat_id,
@@ -404,10 +413,44 @@ class TelegramHandler:
                 is_active=True
             )
              self.db.add(sub)
+             logger.info(f"[TG] Created CLIENT_PHONE subscription for {phone}")
          else:
              sub.is_active = True
-             
+
+         # ALSO find all active bookings for this phone and create CLIENT_BOOKING subscriptions
+         from sqlalchemy import or_
+         booking_stmt = select(Booking).where(
+             or_(*[Booking.phone == p for p in phone_variants]),
+             Booking.status.in_(["pending", "confirmed"])
+         )
+         booking_res = await self.db.execute(booking_stmt)
+         bookings = booking_res.scalars().all()
+
+         bookings_linked = 0
+         for booking in bookings:
+             # Check if CLIENT_BOOKING subscription already exists
+             existing_stmt = select(Subscription).where(
+                 Subscription.telegram_chat_id == chat_id,
+                 Subscription.context_type == SubscriptionContextType.CLIENT_BOOKING,
+                 Subscription.context_ref == booking.id
+             )
+             existing_res = await self.db.execute(existing_stmt)
+             existing = existing_res.scalars().first()
+
+             if not existing:
+                 booking_sub = Subscription(
+                     telegram_chat_id=chat_id,
+                     context_type=SubscriptionContextType.CLIENT_BOOKING,
+                     context_ref=booking.id,
+                     channel=SubscriptionChannel.TELEGRAM,
+                     is_active=True
+                 )
+                 self.db.add(booking_sub)
+                 bookings_linked += 1
+                 logger.info(f"[TG] Created CLIENT_BOOKING subscription for booking {booking.id}")
+
          await self.db.commit()
+         logger.info(f"[TG] Phone subscription complete: {bookings_linked} bookings linked")
 
          await bot_service.send_message(
              chat_id,
