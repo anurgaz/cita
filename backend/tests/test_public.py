@@ -100,15 +100,17 @@ class TestGetSlots:
         assert "work_start" in data or "workStart" in data
 
     @pytest.mark.asyncio
-    async def test_get_slots_missing_master(self, client: AsyncClient, test_business):
-        """Test getting slots without master_id."""
+    async def test_get_slots_without_master(self, client: AsyncClient, test_business, test_schedule):
+        """Test getting slots without master_id (uses business schedule)."""
         tomorrow = (date.today() + timedelta(days=1)).isoformat()
         response = await client.get(
             f"/api/v1/public/{test_business.slug}/slots",
             params={"date": tomorrow}
         )
-        # Should fail without master_id
-        assert response.status_code == 422
+        # Should return business schedule when no master_id provided
+        assert response.status_code == 200
+        data = response.json()
+        assert "work_start" in data or "workStart" in data
 
 
 class TestCreateBooking:
