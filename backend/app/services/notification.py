@@ -77,28 +77,44 @@ class NotificationService:
         """
         logger.info(f"[Notification] Notifying client about status change, booking={booking.id}, phone={booking.phone}")
 
-        # Normalize phone for lookup (try with and without +)
-        phone = booking.phone
-        phone_variants = [phone]
-        if phone.startswith('+'):
-            phone_variants.append(phone[1:])
-        else:
-            phone_variants.append('+' + phone)
+        sub = None
 
-        from sqlalchemy import or_
-        stmt = select(Subscription).where(
-            Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
-            or_(*[Subscription.context_ref == p for p in phone_variants]),
+        # 1. First try to find by CLIENT_BOOKING (most reliable)
+        booking_stmt = select(Subscription).where(
+            Subscription.context_type == SubscriptionContextType.CLIENT_BOOKING,
+            Subscription.context_ref == booking.id,
             Subscription.is_active == True
         )
-        result = await db.execute(stmt)
+        result = await db.execute(booking_stmt)
         sub = result.scalars().first()
 
-        if not sub:
-            logger.warning(f"[Notification] No subscription found for client phone variants: {phone_variants}")
-            return
+        if sub:
+            logger.info(f"[Notification] Found CLIENT_BOOKING subscription, chat_id={sub.telegram_chat_id}")
 
-        logger.info(f"[Notification] Found subscription, chat_id={sub.telegram_chat_id}")
+        # 2. If not found, try by phone variants
+        if not sub:
+            phone = booking.phone
+            phone_variants = [phone]
+            if phone.startswith('+'):
+                phone_variants.append(phone[1:])
+            else:
+                phone_variants.append('+' + phone)
+
+            from sqlalchemy import or_
+            phone_stmt = select(Subscription).where(
+                Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
+                or_(*[Subscription.context_ref == p for p in phone_variants]),
+                Subscription.is_active == True
+            )
+            result = await db.execute(phone_stmt)
+            sub = result.scalars().first()
+
+            if sub:
+                logger.info(f"[Notification] Found CLIENT_PHONE subscription, chat_id={sub.telegram_chat_id}")
+
+        if not sub:
+            logger.warning(f"[Notification] No subscription found for booking {booking.id}")
+            return
 
         status_map = {
             "confirmed": "✅ Запись ПОДТВЕРЖДЕНА",
@@ -143,31 +159,46 @@ class NotificationService:
         Returns True if notification was sent, False otherwise.
         """
         booking = proposal.booking
-        logger.info(f"[Notification] Notifying client about reschedule proposal {proposal.id}, phone={booking.phone}")
+        logger.info(f"[Notification] Notifying client about reschedule proposal {proposal.id}, booking_id={booking.id}, phone={booking.phone}")
 
-        # Normalize phone for lookup (try with and without +)
-        phone = booking.phone
-        phone_variants = [phone]
-        if phone.startswith('+'):
-            phone_variants.append(phone[1:])
-        else:
-            phone_variants.append('+' + phone)
+        sub = None
 
-        # Try to find subscription with any phone variant
-        from sqlalchemy import or_
-        stmt = select(Subscription).where(
-            Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
-            or_(*[Subscription.context_ref == p for p in phone_variants]),
+        # 1. First try to find by CLIENT_BOOKING (most reliable)
+        booking_stmt = select(Subscription).where(
+            Subscription.context_type == SubscriptionContextType.CLIENT_BOOKING,
+            Subscription.context_ref == booking.id,
             Subscription.is_active == True
         )
-        result = await db.execute(stmt)
+        result = await db.execute(booking_stmt)
         sub = result.scalars().first()
 
-        if not sub:
-            logger.warning(f"[Notification] No active subscription found for client phone variants: {phone_variants}")
-            return False
+        if sub:
+            logger.info(f"[Notification] Found CLIENT_BOOKING subscription, chat_id={sub.telegram_chat_id}")
 
-        logger.info(f"[Notification] Found subscription for client, chat_id={sub.telegram_chat_id}")
+        # 2. If not found, try by phone variants
+        if not sub:
+            phone = booking.phone
+            phone_variants = [phone]
+            if phone.startswith('+'):
+                phone_variants.append(phone[1:])
+            else:
+                phone_variants.append('+' + phone)
+
+            from sqlalchemy import or_
+            phone_stmt = select(Subscription).where(
+                Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
+                or_(*[Subscription.context_ref == p for p in phone_variants]),
+                Subscription.is_active == True
+            )
+            result = await db.execute(phone_stmt)
+            sub = result.scalars().first()
+
+            if sub:
+                logger.info(f"[Notification] Found CLIENT_PHONE subscription, chat_id={sub.telegram_chat_id}")
+
+        if not sub:
+            logger.warning(f"[Notification] No subscription found for booking {booking.id}")
+            return False
 
         service_name = booking.service.name if booking.service else "Услуга"
         text = (

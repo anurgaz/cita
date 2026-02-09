@@ -293,8 +293,9 @@ class TelegramHandler:
          logger.info(f"[TG] Found booking: {booking.id}, status={booking.status}")
 
          phone = booking.phone
+         logger.info(f"[TG] Creating subscriptions for booking {booking_id}, phone={phone}")
 
-         # Create subscription for PHONE
+         # Create subscription for PHONE (for phone-based lookups)
          sub_stmt = select(Subscription).where(
             Subscription.telegram_chat_id == chat_id,
             Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
@@ -314,6 +315,28 @@ class TelegramHandler:
              self.db.add(sub)
          else:
              sub.is_active = True
+
+         # ALSO create subscription for BOOKING_ID (for booking-based lookups)
+         booking_sub_stmt = select(Subscription).where(
+            Subscription.telegram_chat_id == chat_id,
+            Subscription.context_type == SubscriptionContextType.CLIENT_BOOKING,
+            Subscription.context_ref == booking_id
+         )
+         booking_sub_res = await self.db.execute(booking_sub_stmt)
+         booking_sub = booking_sub_res.scalars().first()
+
+         if not booking_sub:
+             booking_sub = Subscription(
+                telegram_chat_id=chat_id,
+                context_type=SubscriptionContextType.CLIENT_BOOKING,
+                context_ref=booking_id,
+                channel=SubscriptionChannel.TELEGRAM,
+                is_active=True
+            )
+             self.db.add(booking_sub)
+             logger.info(f"[TG] Created CLIENT_BOOKING subscription for {booking_id}")
+         else:
+             booking_sub.is_active = True
 
          await self.db.commit()
 
@@ -794,15 +817,30 @@ class TelegramHandler:
 
         logger.info(f"[TG] Reschedule proposal {proposal.id} created for booking {booking_id}, time: {proposed_time}")
 
-    async def _resolve_client_chat_ids(self, phone: str) -> list:
-        """Get all chat IDs subscribed to this phone number"""
-        stmt = select(Subscription.telegram_chat_id).where(
+    async def _resolve_client_chat_ids(self, phone: str, booking_id: str = None) -> list:
+        """Get all chat IDs subscribed to this phone number or booking"""
+        chat_ids = set()
+
+        # 1. Look for CLIENT_BOOKING subscriptions (most reliable)
+        if booking_id:
+            booking_stmt = select(Subscription.telegram_chat_id).where(
+                Subscription.context_type == SubscriptionContextType.CLIENT_BOOKING,
+                Subscription.context_ref == booking_id,
+                Subscription.is_active == True
+            )
+            result = await self.db.execute(booking_stmt)
+            chat_ids.update(row[0] for row in result.all())
+
+        # 2. Also look for CLIENT_PHONE subscriptions
+        phone_stmt = select(Subscription.telegram_chat_id).where(
             Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
             Subscription.context_ref == phone,
             Subscription.is_active == True
         )
-        result = await self.db.execute(stmt)
-        return [row[0] for row in result.all()]
+        result = await self.db.execute(phone_stmt)
+        chat_ids.update(row[0] for row in result.all())
+
+        return list(chat_ids)
 
     async def _handle_reschedule_accept(self, chat_id: str, message: dict, data: str, cb_id: str):
         # ra_{proposal_id}
@@ -823,7 +861,7 @@ class TelegramHandler:
             return
 
         # Verify client identity
-        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone)
+        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone, proposal.booking.id)
         if chat_id not in client_chat_ids:
             await bot_service.answer_callback_query(cb_id, "Нет доступа")
             return
@@ -902,7 +940,7 @@ class TelegramHandler:
             return
 
         # Verify client identity
-        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone)
+        client_chat_ids = await self._resolve_client_chat_ids(proposal.booking.phone, proposal.booking.id)
         if chat_id not in client_chat_ids:
             await bot_service.answer_callback_query(cb_id, "Нет доступа")
             return
