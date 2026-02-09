@@ -75,20 +75,30 @@ class NotificationService:
         """
         Notify the client about booking status change.
         """
-        # Check if client is subscribed (by phone)
-        # Note: We might need to look up by client_id if we have it, or phone.
-        # Legacy used phone context.
-        
+        logger.info(f"[Notification] Notifying client about status change, booking={booking.id}, phone={booking.phone}")
+
+        # Normalize phone for lookup (try with and without +)
+        phone = booking.phone
+        phone_variants = [phone]
+        if phone.startswith('+'):
+            phone_variants.append(phone[1:])
+        else:
+            phone_variants.append('+' + phone)
+
+        from sqlalchemy import or_
         stmt = select(Subscription).where(
             Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
-            Subscription.context_ref == booking.phone, # Assuming normalized
+            or_(*[Subscription.context_ref == p for p in phone_variants]),
             Subscription.is_active == True
         )
         result = await db.execute(stmt)
         sub = result.scalars().first()
-        
+
         if not sub:
+            logger.warning(f"[Notification] No subscription found for client phone variants: {phone_variants}")
             return
+
+        logger.info(f"[Notification] Found subscription, chat_id={sub.telegram_chat_id}")
 
         status_map = {
             "confirmed": "✅ Запись ПОДТВЕРЖДЕНА",
@@ -131,38 +141,58 @@ class NotificationService:
         """
         Notify client about reschedule proposal.
         """
-        # Load booking to get phone/service/business
-        # Assuming proposal.booking is loaded or we load it
-        booking = proposal.booking 
-        
+        booking = proposal.booking
+        logger.info(f"[Notification] Notifying client about reschedule proposal {proposal.id}, phone={booking.phone}")
+
+        # Normalize phone for lookup (try with and without +)
+        phone = booking.phone
+        phone_variants = [phone]
+        if phone.startswith('+'):
+            phone_variants.append(phone[1:])
+        else:
+            phone_variants.append('+' + phone)
+
+        # Try to find subscription with any phone variant
+        from sqlalchemy import or_
         stmt = select(Subscription).where(
             Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
-            Subscription.context_ref == booking.phone,
+            or_(*[Subscription.context_ref == p for p in phone_variants]),
             Subscription.is_active == True
         )
         result = await db.execute(stmt)
         sub = result.scalars().first()
-        
+
         if not sub:
+            logger.warning(f"[Notification] No active subscription found for client phone variants: {phone_variants}")
             return
 
+        logger.info(f"[Notification] Found subscription for client, chat_id={sub.telegram_chat_id}")
+
+        service_name = booking.service.name if booking.service else "Услуга"
         text = (
             f"🔄 *Предложение о переносе*\n\n"
             f"Мастер предлагает перенести запись:\n"
             f"❌ *Было:* {booking.start_at.strftime('%d.%m %H:%M')}\n"
             f"✅ *Предложено:* {proposal.proposed_date.strftime('%d.%m')} в {proposal.proposed_time}\n"
-            f"💇 *Услуга:* {booking.service.name}\n\n"
+            f"💇 *Услуга:* {service_name}\n\n"
             f"Вам подходит это время?"
         )
-        
+
         keyboard = [
             [
                 {"text": "✅ Подтвердить", "callback_data": f"ra_{proposal.id}"},
                 {"text": "❌ Отклонить", "callback_data": f"rd_{proposal.id}"}
             ]
         ]
-        
-        await bot_service.send_message(sub.telegram_chat_id, text, keyboard)
+
+        try:
+            result = await bot_service.send_message(sub.telegram_chat_id, text, keyboard)
+            if result:
+                logger.info(f"[Notification] Reschedule proposal message sent to {sub.telegram_chat_id}")
+            else:
+                logger.error(f"[Notification] Failed to send reschedule proposal to {sub.telegram_chat_id}")
+        except Exception as e:
+            logger.error(f"[Notification] Exception sending reschedule proposal: {e}", exc_info=True)
 
     @staticmethod
     async def notify_provider_reschedule_result(db: AsyncSession, proposal: Any, is_accepted: bool):

@@ -76,5 +76,9 @@ jobs:
           # Prune to free up space
           ssh root@159.69.28.60 "docker system prune -f && docker builder prune -f"
 
+          # Force-stop and remove any existing cita containers regardless of which directory started them
+          ssh root@159.69.28.60 "docker stop \$(docker ps -q --filter 'name=cita-backend-v2') 2>/dev/null || true"
+          ssh root@159.69.28.60 "docker rm \$(docker ps -aq --filter 'name=cita-backend-v2') 2>/dev/null || true"
+
           # Restart FastAPI services
-          ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose down --remove-orphans && docker compose up -d --build"
+          ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose up -d --build"

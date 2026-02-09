@@ -2,7 +2,7 @@ import logging
 import re
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select, update, or_
 from sqlalchemy.orm import selectinload
 from app.models.notification import Subscription, SubscriptionContextType, SubscriptionChannel
 from app.models.booking import Booking, RescheduleProposal, RescheduleStatus
@@ -477,22 +477,34 @@ class TelegramHandler:
     # ================= RESCHEDULE LOGIC =================
 
     async def _handle_reschedule_init(self, chat_id: str, message: dict, data: str, cb_id: str):
+        import asyncio
         booking_id = data.split("_")[1]
 
-        # 1. Fetch booking with relations
-        stmt = select(Booking).options(
+        # 1. Fetch booking with relations AND check for pending proposals in parallel
+        booking_stmt = select(Booking).options(
             selectinload(Booking.service),
             selectinload(Booking.master),
             selectinload(Booking.business)
         ).where(Booking.id == booking_id)
-        result = await self.db.execute(stmt)
-        booking = result.scalars().first()
+
+        pending_stmt = select(RescheduleProposal).where(
+            RescheduleProposal.booking_id == booking_id,
+            RescheduleProposal.status == RescheduleStatus.PENDING
+        )
+
+        # Run both queries in parallel
+        booking_result, pending_result = await asyncio.gather(
+            self.db.execute(booking_stmt),
+            self.db.execute(pending_stmt)
+        )
+
+        booking = booking_result.scalars().first()
+        has_pending = pending_result.scalars().first() is not None
 
         if not booking:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
             return
 
-        # Verify provider identity
         if booking.business.telegram_chat_id != chat_id:
             await bot_service.answer_callback_query(cb_id, "Нет доступа")
             return
@@ -501,53 +513,27 @@ class TelegramHandler:
             await bot_service.answer_callback_query(cb_id, "Нельзя перенести эту запись")
             return
 
-        # Check no pending proposal exists
-        pending_stmt = select(RescheduleProposal).where(
-            RescheduleProposal.booking_id == booking_id,
-            RescheduleProposal.status == RescheduleStatus.PENDING
-        )
-        pending_res = await self.db.execute(pending_stmt)
-        if pending_res.scalars().first():
+        if has_pending:
             await bot_service.answer_callback_query(cb_id, "Предложение уже отправлено")
             return
 
-        await bot_service.answer_callback_query(cb_id, "⏳ Загружаю свободное время...")
+        await bot_service.answer_callback_query(cb_id, "⏳ Загружаю...")
 
-        # 2. Get schedule for this day
+        # 2. Get schedule and existing bookings in PARALLEL
         booking_date = booking.start_at.date()
-        day_of_week = booking_date.weekday()  # Python: 0=Mon, 6=Sun
+        day_of_week = booking_date.weekday()
 
-        # Try master-specific schedule first
-        schedule_stmt = select(Schedule).where(
-            Schedule.business_id == booking.business_id,
-            Schedule.day_of_week == day_of_week,
-            Schedule.master_id == booking.master_id,
-            Schedule.is_active == True
-        )
-        sched_res = await self.db.execute(schedule_stmt)
-        schedule = sched_res.scalars().first()
-
-        # Fall back to business default
-        if not schedule:
-            schedule_stmt = select(Schedule).where(
-                Schedule.business_id == booking.business_id,
-                Schedule.day_of_week == day_of_week,
-                Schedule.master_id.is_(None),
-                Schedule.is_active == True
-            )
-            sched_res = await self.db.execute(schedule_stmt)
-            schedule = sched_res.scalars().first()
-
-        start_hour = 9
-        end_hour = 21
-        if schedule:
-            start_hour = int(schedule.start_time.split(':')[0])
-            end_hour = int(schedule.end_time.split(':')[0])
-
-        # 3. Get existing bookings for this master on this day (excluding current)
         from datetime import datetime as dt
         start_of_day = dt.combine(booking_date, dt.min.time())
         end_of_day = dt.combine(booking_date, dt.max.time())
+
+        # Single query for schedules (both master-specific and business default)
+        schedule_stmt = select(Schedule).where(
+            Schedule.business_id == booking.business_id,
+            Schedule.day_of_week == day_of_week,
+            Schedule.is_active == True,
+            or_(Schedule.master_id == booking.master_id, Schedule.master_id.is_(None))
+        ).order_by(Schedule.master_id.desc().nullslast())  # Master-specific first
 
         bookings_stmt = select(Booking).options(selectinload(Booking.service)).where(
             Booking.master_id == booking.master_id,
@@ -556,8 +542,21 @@ class TelegramHandler:
             Booking.status.notin_(["cancelled", "rejected"]),
             Booking.id != booking.id
         )
-        bookings_res = await self.db.execute(bookings_stmt)
-        existing_bookings = list(bookings_res.scalars().all())
+
+        # Run both in parallel
+        sched_result, bookings_result = await asyncio.gather(
+            self.db.execute(schedule_stmt),
+            self.db.execute(bookings_stmt)
+        )
+
+        schedule = sched_result.scalars().first()  # Gets master-specific first due to ordering
+        existing_bookings = list(bookings_result.scalars().all())
+
+        start_hour = 9
+        end_hour = 21
+        if schedule:
+            start_hour = int(schedule.start_time.split(':')[0])
+            end_hour = int(schedule.end_time.split(':')[0])
 
         service_duration = booking.service.duration if booking.service else 30
 
@@ -616,49 +615,40 @@ class TelegramHandler:
         await bot_service.edit_message(chat_id, message["message_id"], text, keyboard)
 
     async def _handle_reschedule_hour_select(self, chat_id: str, message: dict, data: str, cb_id: str):
+        import asyncio
         # rh_{booking_id}_{hour}
         parts = data.split("_")
         booking_id = parts[1]
         hour = int(parts[2])
 
-        await bot_service.answer_callback_query(cb_id, "⏳ Проверяю минуты...")
+        await bot_service.answer_callback_query(cb_id, "⏳")
 
-        # Fetch booking with service
-        stmt = select(Booking).options(
+        # Fetch booking first to get needed IDs
+        booking_stmt = select(Booking).options(
             selectinload(Booking.service),
             selectinload(Booking.master),
             selectinload(Booking.business)
         ).where(Booking.id == booking_id)
-        result = await self.db.execute(stmt)
+        result = await self.db.execute(booking_stmt)
         booking = result.scalars().first()
 
         if not booking:
             return
 
-        # Get schedule for end hour
+        # Now run schedule and bookings queries in parallel
         booking_date = booking.start_at.date()
         day_of_week = booking_date.weekday()
+
+        from datetime import datetime as dt
+        start_of_day = dt.combine(booking_date, dt.min.time())
+        end_of_day = dt.combine(booking_date, dt.max.time())
 
         schedule_stmt = select(Schedule).where(
             Schedule.business_id == booking.business_id,
             Schedule.day_of_week == day_of_week,
-            Schedule.is_active == True
-        ).where(
-            (Schedule.master_id == booking.master_id) | (Schedule.master_id.is_(None))
-        )
-        sched_res = await self.db.execute(schedule_stmt)
-        schedule = sched_res.scalars().first()
-
-        end_hour = 21
-        if schedule:
-            end_hour = int(schedule.end_time.split(':')[0])
-
-        service_duration = booking.service.duration if booking.service else 30
-
-        # Get existing bookings
-        from datetime import datetime as dt
-        start_of_day = dt.combine(booking_date, dt.min.time())
-        end_of_day = dt.combine(booking_date, dt.max.time())
+            Schedule.is_active == True,
+            or_(Schedule.master_id == booking.master_id, Schedule.master_id.is_(None))
+        ).order_by(Schedule.master_id.desc().nullslast())
 
         bookings_stmt = select(Booking).options(selectinload(Booking.service)).where(
             Booking.master_id == booking.master_id,
@@ -667,8 +657,20 @@ class TelegramHandler:
             Booking.status.notin_(["cancelled", "rejected"]),
             Booking.id != booking.id
         )
-        bookings_res = await self.db.execute(bookings_stmt)
-        existing_bookings = list(bookings_res.scalars().all())
+
+        sched_result, bookings_result = await asyncio.gather(
+            self.db.execute(schedule_stmt),
+            self.db.execute(bookings_stmt)
+        )
+
+        schedule = sched_result.scalars().first()
+        existing_bookings = list(bookings_result.scalars().all())
+
+        end_hour = 21
+        if schedule:
+            end_hour = int(schedule.end_time.split(':')[0])
+
+        service_duration = booking.service.duration if booking.service else 30
 
         def has_conflict(slot_minutes: int) -> bool:
             slot_end = slot_minutes + service_duration
