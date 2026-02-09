@@ -765,19 +765,31 @@ class TelegramHandler:
         # Notify Client
         from app.services.notification import notification_service
         proposal.booking = booking
-        await notification_service.notify_client_reschedule_proposal(self.db, proposal)
+        notification_sent = await notification_service.notify_client_reschedule_proposal(self.db, proposal)
 
         # Update Provider message
         master_name = booking.master.name if booking.master else "Мастер"
-        confirm_text = (
-            f"🔄 *Предложение отправлено!*\n\n"
-            f"👤 *Клиент:* {booking.first_name}\n"
-            f"💇 *Услуга:* {booking.service.name}\n"
-            f"👨‍💼 *Мастер:* {master_name}\n"
-            f"📅 *Текущее время:* {booking.start_at.strftime('%d.%m.%Y')} {booking.start_at.strftime('%H:%M')}\n"
-            f"✅ *Предложенное время:* {booking.start_at.strftime('%d.%m.%Y')} {proposed_time}\n\n"
-            f"Ожидаем ответ клиента."
-        )
+
+        if notification_sent:
+            confirm_text = (
+                f"🔄 *Предложение отправлено!*\n\n"
+                f"👤 *Клиент:* {booking.first_name}\n"
+                f"💇 *Услуга:* {booking.service.name}\n"
+                f"👨‍💼 *Мастер:* {master_name}\n"
+                f"📅 *Текущее время:* {booking.start_at.strftime('%d.%m.%Y')} {booking.start_at.strftime('%H:%M')}\n"
+                f"✅ *Предложенное время:* {booking.start_at.strftime('%d.%m.%Y')} {proposed_time}\n\n"
+                f"Ожидаем ответ клиента."
+            )
+        else:
+            confirm_text = (
+                f"⚠️ *Предложение создано, но клиент не получит уведомление*\n\n"
+                f"👤 *Клиент:* {booking.first_name}\n"
+                f"📱 *Телефон:* {booking.phone}\n"
+                f"💇 *Услуга:* {booking.service.name}\n"
+                f"✅ *Предложенное время:* {booking.start_at.strftime('%d.%m.%Y')} {proposed_time}\n\n"
+                f"❗️ Клиент не подключил Telegram-уведомления.\n"
+                f"Свяжитесь с клиентом по телефону."
+            )
         await bot_service.edit_message(chat_id, message["message_id"], confirm_text)
 
         logger.info(f"[TG] Reschedule proposal {proposal.id} created for booking {booking_id}, time: {proposed_time}")

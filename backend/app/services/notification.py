@@ -137,9 +137,10 @@ class NotificationService:
         await bot_service.send_message(sub.telegram_chat_id, text)
 
     @staticmethod
-    async def notify_client_reschedule_proposal(db: AsyncSession, proposal: Any):
+    async def notify_client_reschedule_proposal(db: AsyncSession, proposal: Any) -> bool:
         """
         Notify client about reschedule proposal.
+        Returns True if notification was sent, False otherwise.
         """
         booking = proposal.booking
         logger.info(f"[Notification] Notifying client about reschedule proposal {proposal.id}, phone={booking.phone}")
@@ -164,7 +165,7 @@ class NotificationService:
 
         if not sub:
             logger.warning(f"[Notification] No active subscription found for client phone variants: {phone_variants}")
-            return
+            return False
 
         logger.info(f"[Notification] Found subscription for client, chat_id={sub.telegram_chat_id}")
 
@@ -189,10 +190,13 @@ class NotificationService:
             result = await bot_service.send_message(sub.telegram_chat_id, text, keyboard)
             if result:
                 logger.info(f"[Notification] Reschedule proposal message sent to {sub.telegram_chat_id}")
+                return True
             else:
                 logger.error(f"[Notification] Failed to send reschedule proposal to {sub.telegram_chat_id}")
+                return False
         except Exception as e:
             logger.error(f"[Notification] Exception sending reschedule proposal: {e}", exc_info=True)
+            return False
 
     @staticmethod
     async def notify_provider_reschedule_result(db: AsyncSession, proposal: Any, is_accepted: bool):
