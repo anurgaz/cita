@@ -71,7 +71,7 @@ class AvailabilityService:
         
         stmt = select(Booking).where(
             Booking.master_id == master_id,
-            Booking.status.not_in(["cancelled", "rejected"]),
+            Booking.status.notin_(["cancelled", "rejected"]),
             # Check overlap with the day
             Booking.start_at >= start_of_day,
             Booking.start_at < end_of_day
