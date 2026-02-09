@@ -736,14 +736,16 @@ class TelegramHandler:
             return
 
         proposed_time = f"{hour:02d}:{minute:02d}"
-        original_date = booking.start_at.date()
+        # Strip timezone to match database TIMESTAMP WITHOUT TIME ZONE
+        old_start = booking.start_at.replace(tzinfo=None) if booking.start_at.tzinfo else booking.start_at
+        original_date = old_start.date()
         proposed_dt = datetime.combine(original_date, datetime.strptime(proposed_time, "%H:%M").time())
 
         # Create Proposal
         proposal = RescheduleProposal(
             booking_id=booking.id,
-            old_date=booking.start_at,
-            old_time=booking.start_at.strftime("%H:%M"),
+            old_date=old_start,
+            old_time=old_start.strftime("%H:%M"),
             proposed_date=proposed_dt,
             proposed_time=proposed_time,
             proposed_by="PROVIDER_BOT",
