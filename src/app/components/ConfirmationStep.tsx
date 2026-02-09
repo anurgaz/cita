@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
 import { publicAPI } from '@/services/api';
-import { normalizePhone } from '@/utils/phone';
+import { normalizePhone, formatPhoneInput, isValidPhone } from '@/utils/phone';
 import { updateBookingStatus } from '@/utils/clientStorage';
 
 interface Service {
@@ -109,6 +109,7 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   const [firstName, setFirstName] = useState(dateTimeData.firstName || '');
   const [phone, setPhone] = useState(dateTimeData.phone || '');
   const [notes, setNotes] = useState(dateTimeData.notes || '');
+  const [phoneError, setPhoneError] = useState('');
 
   // Update local state if props change (e.g. going back and forth)
   useEffect(() => {
@@ -124,11 +125,18 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
       return false;
     }
 
+    // Validate phone
+    if (phone && !isValidPhone(phone)) {
+      setPhoneError('Введите корректный номер телефона');
+      return false;
+    }
+    setPhoneError('');
+
     // Open Telegram (must be in direct click handler for popup blocker)
     window.open(getTelegramSubscribeLink(), '_blank');
 
-    // Pass updated data back to create booking
-    onConfirm({ firstName, phone, notes });
+    // Pass updated data back to create booking with normalized phone
+    onConfirm({ firstName, phone: normalizePhone(phone), notes });
     return true;
   }
 
@@ -273,15 +281,26 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Телефон
+                  Телефон <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(normalizePhone(e.target.value))} // Assuming normalizePhone handles formatting or import formatPhone
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all shadow-sm"
-                  placeholder="Для уведомлений"
+                  value={formatPhoneInput(phone)}
+                  onChange={(e) => {
+                    const formatted = formatPhoneInput(e.target.value);
+                    setPhone(formatted);
+                    if (phoneError && isValidPhone(formatted)) {
+                      setPhoneError('');
+                    }
+                  }}
+                  className={`w-full px-4 py-3 bg-gray-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white transition-all shadow-sm ${
+                    phoneError ? 'border-red-500 focus:ring-red-500' : 'border-gray-200 focus:ring-[#ff3131]'
+                  }`}
+                  placeholder="+7 701 722 18 93"
                 />
+                {phoneError && (
+                  <p className="text-red-500 text-sm mt-1">{phoneError}</p>
+                )}
               </div>
 
               <div>

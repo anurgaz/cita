@@ -560,33 +560,33 @@ class TelegramHandler:
 
         service_duration = booking.service.duration if booking.service else 30
 
-        def time_to_minutes(t: str) -> int:
-            h, m = map(int, t.split(':'))
-            return h * 60 + m
+        # Pre-compute busy minutes set for O(1) conflict check
+        busy_minutes = set()
+        for b in existing_bookings:
+            b_start = b.start_at.hour * 60 + b.start_at.minute
+            b_end = b.end_at.hour * 60 + b.end_at.minute
+            for m in range(b_start, b_end):
+                busy_minutes.add(m)
 
-        def has_conflict(slot_minutes: int) -> bool:
-            slot_end = slot_minutes + service_duration
-            for b in existing_bookings:
-                b_start = b.start_at.hour * 60 + b.start_at.minute
-                b_end = b.end_at.hour * 60 + b.end_at.minute
-                if slot_minutes < b_end and slot_end > b_start:
-                    return True
-            return False
+        schedule_start = start_hour * 60
+        schedule_end = end_hour * 60
 
-        def fits_in_schedule(slot_minutes: int) -> bool:
-            return slot_minutes >= start_hour * 60 and (slot_minutes + service_duration) <= end_hour * 60
+        def is_slot_available(slot_minutes: int) -> bool:
+            # Check if slot fits in schedule
+            if slot_minutes < schedule_start or (slot_minutes + service_duration) > schedule_end:
+                return False
+            # Check if any minute in the slot is busy
+            for m in range(slot_minutes, slot_minutes + service_duration):
+                if m in busy_minutes:
+                    return False
+            return True
 
-        # 4. Find available hours
+        # Find available hours - check only 15-min slots (0, 15, 30, 45)
         valid_minutes = [0, 15, 30, 45]
-        available_hours = []
-
-        for h in range(start_hour, end_hour):
-            has_valid = any(
-                fits_in_schedule(h * 60 + m) and not has_conflict(h * 60 + m)
-                for m in valid_minutes
-            )
-            if has_valid:
-                available_hours.append(h)
+        available_hours = [
+            h for h in range(start_hour, end_hour)
+            if any(is_slot_available(h * 60 + m) for m in valid_minutes)
+        ]
 
         if not available_hours:
             text = "⚠️ Нет доступного времени для переноса на эту дату"
@@ -671,24 +671,28 @@ class TelegramHandler:
             end_hour = int(schedule.end_time.split(':')[0])
 
         service_duration = booking.service.duration if booking.service else 30
+        schedule_end = end_hour * 60
 
-        def has_conflict(slot_minutes: int) -> bool:
-            slot_end = slot_minutes + service_duration
-            for b in existing_bookings:
-                b_start = b.start_at.hour * 60 + b.start_at.minute
-                b_end = b.end_at.hour * 60 + b.end_at.minute
-                if slot_minutes < b_end and slot_end > b_start:
-                    return True
-            return False
+        # Pre-compute busy minutes for O(1) lookup
+        busy_minutes = set()
+        for b in existing_bookings:
+            b_start = b.start_at.hour * 60 + b.start_at.minute
+            b_end = b.end_at.hour * 60 + b.end_at.minute
+            for m in range(b_start, b_end):
+                busy_minutes.add(m)
 
-        def fits_in_schedule(slot_minutes: int) -> bool:
-            return (slot_minutes + service_duration) <= end_hour * 60
+        def is_slot_available(slot_minutes: int) -> bool:
+            if (slot_minutes + service_duration) > schedule_end:
+                return False
+            for m in range(slot_minutes, slot_minutes + service_duration):
+                if m in busy_minutes:
+                    return False
+            return True
 
-        # Find available minutes
-        valid_minutes = [0, 15, 30, 45]
+        # Find available minutes for this hour
         available_minutes = [
-            m for m in valid_minutes
-            if fits_in_schedule(hour * 60 + m) and not has_conflict(hour * 60 + m)
+            m for m in [0, 15, 30, 45]
+            if is_slot_available(hour * 60 + m)
         ]
 
         if not available_minutes:
