@@ -37,9 +37,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     if (bookingId) {
       return `https://t.me/citakz_bot?start=client_${bookingId}`;
     }
-    // Fallback to phone-based subscription
-    const phone = customerPhone ? normalizePhone(customerPhone) : '';
-    return `https://t.me/citakz_bot?start=subscribe_${phone}`;
+    // Fallback to phone-based subscription - use local phone state (user input)
+    const normalizedPhone = phone ? normalizePhone(phone) : '';
+    return `https://t.me/citakz_bot?start=subscribe_${normalizedPhone}`;
   };
 
   // Poll for status updates when booking is created
