@@ -42,6 +42,37 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     return `https://t.me/citakz_bot?start=subscribe_${normalizedPhone}`;
   };
 
+  // Generate Google Calendar link for confirmed booking
+  const getGoogleCalendarLink = () => {
+    const eventDate = actualBookingData ? new Date(actualBookingData.date) : displayDate;
+    const eventTime = actualBookingData?.time || displayTime;
+    const serviceName = actualBookingData?.service?.name || displayServiceName;
+    const businessName = actualBookingData?.business?.name || 'Салон';
+    const businessAddress = actualBookingData?.business?.address || '';
+    const duration = masterData.service.duration || 60;
+
+    // Parse time and create start/end dates
+    const [hours, minutes] = eventTime.split(':').map(Number);
+    const startDate = new Date(eventDate);
+    startDate.setHours(hours, minutes, 0, 0);
+
+    const endDate = new Date(startDate);
+    endDate.setMinutes(endDate.getMinutes() + duration);
+
+    // Format dates for Google Calendar (YYYYMMDDTHHmmss)
+    const formatGCalDate = (date: Date) => {
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(date.getHours())}${pad(date.getMinutes())}00`;
+    };
+
+    const title = encodeURIComponent(`${serviceName} - ${businessName}`);
+    const dates = `${formatGCalDate(startDate)}/${formatGCalDate(endDate)}`;
+    const details = encodeURIComponent(`Мастер: ${displayMasterName}\nУслуга: ${serviceName}\nСтоимость: ${masterData.service.price} ₸`);
+    const location = encodeURIComponent(businessAddress);
+
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
+  };
+
   // Poll for status updates when booking is created
   useEffect(() => {
     if (!isConfirmed || !bookingId) return;
@@ -196,6 +227,19 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                     <p className="font-medium text-gray-800">{actualBookingData.business.address}</p>
                   </div>
                 )}
+
+                {/* Google Calendar Button */}
+                <div className="mt-4 pt-4 border-t border-green-200">
+                  <a
+                    href={getGoogleCalendarLink()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-3 w-full bg-white border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 rounded-xl py-3 px-4 transition-all"
+                  >
+                    <img src={googleCalendarLogo} alt="Google Calendar" className="w-6 h-6" />
+                    <span className="font-medium text-gray-700">Добавить в Google Календарь</span>
+                  </a>
+                </div>
               </div>
             </div>
           )}
