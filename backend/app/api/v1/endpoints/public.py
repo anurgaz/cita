@@ -44,11 +44,12 @@ class SlotsResponse(schemas.BaseModel):
 async def get_busy_slots(
     slug: str,
     date: date,
-    master_id: str = Query(...), # Require master_id for now
+    master_id: Optional[str] = Query(None),  # Optional - if None, uses business schedule
     db: AsyncSession = Depends(get_db)
 ):
     """
     Get working hours and busy intervals for a master on a specific date.
+    If master_id is not provided, returns business-level schedule.
     """
     import logging
     logger = logging.getLogger(__name__)
@@ -75,8 +76,14 @@ async def get_busy_slots(
 
         logger.info(f"[Slots] start_time={schedule.start_time}, end_time={schedule.end_time}")
 
-        # 3. Get Busy Intervals
-        busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+        # 3. Get Busy Intervals (only if specific master selected)
+        if master_id:
+            busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+        else:
+            # For "any master", show only break time from schedule (no specific bookings)
+            busy = []
+            if schedule.break_start_time and schedule.break_end_time:
+                busy = [(schedule.break_start_time, schedule.break_end_time)]
 
         logger.info(f"[Slots] busy={busy}")
 
