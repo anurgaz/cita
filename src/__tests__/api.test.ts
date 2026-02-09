@@ -18,8 +18,8 @@ describe('API Service', () => {
     describe('authAPI', () => {
         it('should login and store token', async () => {
             const mockResponse = {
-                access_token: 'test-token',
-                token_type: 'bearer',
+                token: 'test-token',
+                admin: { id: '1', email: 'test@example.com', name: 'Test', business_id: '1' }
             };
 
             mockFetch.mockResolvedValueOnce({
