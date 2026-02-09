@@ -55,11 +55,8 @@ class BusinessFullResponse(BusinessPublicResponse):
 
 class BookingCreate(BaseModel):
     service_id: str
-    master_id: str
-    recaptcha_token: Optional[str] = None # 'any' handled in logic, but API expects specific or we handle 'any' string? 
-                   # Better to handle 'any' logic on frontend or specific endpoint logic. 
-                   # For clean API, let's assume strict UUID here and 'any' logic resolves before calling this, 
-                   # OR allow 'any' string. Let's stick to UUID for strictness.
+    master_id: Optional[str] = None  # None means "any master" - backend will pick first available
+    recaptcha_token: Optional[str] = None
     date: datetime.date
     time: str # "HH:MM"
     

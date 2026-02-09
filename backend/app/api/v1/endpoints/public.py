@@ -127,6 +127,32 @@ async def create_booking(
     if not service:
         raise HTTPException(status_code=404, detail="Service not found")
 
+    # 2.5 Resolve master_id - if None ("any master"), pick first available master for this service
+    master_id = booking_in.master_id
+    if not master_id:
+        from app.models.catalog import Master, master_services
+        # Find first master who can do this service
+        stmt_master = select(Master).join(
+            master_services,
+            Master.id == master_services.c.master_id
+        ).where(
+            master_services.c.service_id == service.id,
+            Master.business_id == business.id
+        ).limit(1)
+        result_m = await db.execute(stmt_master)
+        master = result_m.scalars().first()
+
+        if not master:
+            # No master linked to service - try any master from business
+            stmt_any = select(Master).where(Master.business_id == business.id).limit(1)
+            result_any = await db.execute(stmt_any)
+            master = result_any.scalars().first()
+
+        if not master:
+            raise HTTPException(status_code=400, detail="No masters available")
+
+        master_id = master.id
+
     # 3. Handle Client (Check if exists by phone, else create)
     # Using 'future' style select for async
     stmt_client = select(Client).where(
@@ -169,7 +195,7 @@ async def create_booking(
     new_booking = Booking(
         business_id=business.id,
         service_id=service.id,
-        master_id=booking_in.master_id,
+        master_id=master_id,  # Resolved master (specific or first available)
         client_id=client.id,
         first_name=booking_in.first_name,
         phone=normalized_phone,
