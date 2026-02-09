@@ -152,11 +152,42 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
             </div>
           )}
           {bookingStatus === 'confirmed' && (
-            <div className="bg-green-50 border-2 border-green-500 rounded-xl p-4 sm:p-6 flex items-center gap-4">
-              <CheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-green-500 flex-shrink-0" />
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-green-800">Запись подтверждена!</h2>
-                <p className="text-sm sm:text-base text-green-700">Ждём вас в назначенное время</p>
+            <div className="bg-green-50 border-2 border-green-500 rounded-xl p-4 sm:p-6">
+              <div className="flex items-center gap-4 mb-4">
+                <CheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-green-500 flex-shrink-0" />
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-green-800">Запись подтверждена!</h2>
+                  <p className="text-sm sm:text-base text-green-700">Ждём вас в назначенное время</p>
+                </div>
+              </div>
+
+              {/* Summary Card */}
+              <div className="bg-white rounded-lg p-4 border border-green-200">
+                <h3 className="font-semibold text-gray-800 mb-3">Детали записи</h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <span className="text-gray-500">Услуга:</span>
+                    <p className="font-medium text-gray-800">{displayServiceName}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Мастер:</span>
+                    <p className="font-medium text-gray-800">{displayMasterName}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Дата и время:</span>
+                    <p className="font-medium text-gray-800">{formatDate(displayDate)} в {displayTime}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Стоимость:</span>
+                    <p className="font-medium text-gray-800">{masterData.service.price} ₸</p>
+                  </div>
+                </div>
+                {actualBookingData?.business?.address && (
+                  <div className="mt-3 pt-3 border-t border-gray-100">
+                    <span className="text-gray-500 text-sm">📍 Адрес:</span>
+                    <p className="font-medium text-gray-800">{actualBookingData.business.address}</p>
+                  </div>
+                )}
               </div>
             </div>
           )}

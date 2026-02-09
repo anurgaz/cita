@@ -553,7 +553,7 @@ class TelegramHandler:
             Booking.master_id == booking.master_id,
             Booking.start_at >= start_of_day,
             Booking.start_at < end_of_day,
-            Booking.status.not_in(["cancelled", "rejected"]),
+            Booking.status.notin_(["cancelled", "rejected"]),
             Booking.id != booking.id
         )
         bookings_res = await self.db.execute(bookings_stmt)
@@ -664,7 +664,7 @@ class TelegramHandler:
             Booking.master_id == booking.master_id,
             Booking.start_at >= start_of_day,
             Booking.start_at < end_of_day,
-            Booking.status.not_in(["cancelled", "rejected"]),
+            Booking.status.notin_(["cancelled", "rejected"]),
             Booking.id != booking.id
         )
         bookings_res = await self.db.execute(bookings_stmt)
