@@ -3,7 +3,7 @@ from app.core.config import settings
 
 # Create Async Engine
 # echo=True allows us to see generated SQL (good for dev)
-engine = create_async_engine(settings.DATABASE_URL, echo=True)
+engine = create_async_engine(settings.DATABASE_URL, echo=False)
 
 # Create Session Factory
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)

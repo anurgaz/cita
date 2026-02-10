@@ -543,29 +543,16 @@ class TelegramHandler:
     # ================= RESCHEDULE LOGIC =================
 
     async def _handle_reschedule_init(self, chat_id: str, message: dict, data: str, cb_id: str):
-        import asyncio
         booking_id = data.split("_")[1]
 
-        # 1. Fetch booking with relations AND check for pending proposals in parallel
+        # 1. Fetch booking with relations
         booking_stmt = select(Booking).options(
             selectinload(Booking.service),
             selectinload(Booking.master),
             selectinload(Booking.business)
         ).where(Booking.id == booking_id)
-
-        pending_stmt = select(RescheduleProposal).where(
-            RescheduleProposal.booking_id == booking_id,
-            RescheduleProposal.status == RescheduleStatus.PENDING
-        )
-
-        # Run both queries in parallel
-        booking_result, pending_result = await asyncio.gather(
-            self.db.execute(booking_stmt),
-            self.db.execute(pending_stmt)
-        )
-
+        booking_result = await self.db.execute(booking_stmt)
         booking = booking_result.scalars().first()
-        has_pending = pending_result.scalars().first() is not None
 
         if not booking:
             await bot_service.answer_callback_query(cb_id, "Запись не найдена")
@@ -579,13 +566,21 @@ class TelegramHandler:
             await bot_service.answer_callback_query(cb_id, "Нельзя перенести эту запись")
             return
 
+        # 2. Check for pending proposals
+        pending_stmt = select(RescheduleProposal).where(
+            RescheduleProposal.booking_id == booking_id,
+            RescheduleProposal.status == RescheduleStatus.PENDING
+        )
+        pending_result = await self.db.execute(pending_stmt)
+        has_pending = pending_result.scalars().first() is not None
+
         if has_pending:
             await bot_service.answer_callback_query(cb_id, "Предложение уже отправлено")
             return
 
         await bot_service.answer_callback_query(cb_id, "⏳ Загружаю...")
 
-        # 2. Get schedule and existing bookings in PARALLEL
+        # 3. Get schedule and existing bookings (sequential — same session)
         booking_date = booking.start_at.date()
         day_of_week = booking_date.weekday()
 
@@ -593,13 +588,12 @@ class TelegramHandler:
         start_of_day = dt.combine(booking_date, dt.min.time())
         end_of_day = dt.combine(booking_date, dt.max.time())
 
-        # Single query for schedules (both master-specific and business default)
         schedule_stmt = select(Schedule).where(
             Schedule.business_id == booking.business_id,
             Schedule.day_of_week == day_of_week,
             Schedule.is_active == True,
             or_(Schedule.master_id == booking.master_id, Schedule.master_id.is_(None))
-        ).order_by(Schedule.master_id.desc().nullslast())  # Master-specific first
+        ).order_by(Schedule.master_id.desc().nullslast())
 
         bookings_stmt = select(Booking).options(selectinload(Booking.service)).where(
             Booking.master_id == booking.master_id,
@@ -609,13 +603,10 @@ class TelegramHandler:
             Booking.id != booking.id
         )
 
-        # Run both in parallel
-        sched_result, bookings_result = await asyncio.gather(
-            self.db.execute(schedule_stmt),
-            self.db.execute(bookings_stmt)
-        )
+        sched_result = await self.db.execute(schedule_stmt)
+        bookings_result = await self.db.execute(bookings_stmt)
 
-        schedule = sched_result.scalars().first()  # Gets master-specific first due to ordering
+        schedule = sched_result.scalars().first()
         existing_bookings = list(bookings_result.scalars().all())
 
         start_hour = 9
@@ -681,7 +672,6 @@ class TelegramHandler:
         await bot_service.edit_message(chat_id, message["message_id"], text, keyboard)
 
     async def _handle_reschedule_hour_select(self, chat_id: str, message: dict, data: str, cb_id: str):
-        import asyncio
         # rh_{booking_id}_{hour}
         parts = data.split("_")
         booking_id = parts[1]
@@ -701,7 +691,7 @@ class TelegramHandler:
         if not booking:
             return
 
-        # Now run schedule and bookings queries in parallel
+        # Run schedule and bookings queries sequentially (same session)
         booking_date = booking.start_at.date()
         day_of_week = booking_date.weekday()
 
@@ -724,10 +714,8 @@ class TelegramHandler:
             Booking.id != booking.id
         )
 
-        sched_result, bookings_result = await asyncio.gather(
-            self.db.execute(schedule_stmt),
-            self.db.execute(bookings_stmt)
-        )
+        sched_result = await self.db.execute(schedule_stmt)
+        bookings_result = await self.db.execute(bookings_stmt)
 
         schedule = sched_result.scalars().first()
         existing_bookings = list(bookings_result.scalars().all())
