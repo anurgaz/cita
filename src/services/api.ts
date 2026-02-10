@@ -302,6 +302,9 @@ export const publicAPI = {
                 recaptcha_token: data.recaptchaToken // Pass from frontend
             }),
         }),
+
+    getBookingStatus: (bookingId: string) =>
+        apiCall<any>(`/public/booking/${bookingId}`),
 };
 
 // Private APIs (Providers)

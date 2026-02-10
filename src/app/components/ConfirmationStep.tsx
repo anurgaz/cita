@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Clock, User, Phone, FileText, DollarSign, CheckCircle, Loader2, XCircle, Scissors } from 'lucide-react';
+import { Calendar, Clock, User, Phone, FileText, DollarSign, CheckCircle, Loader2, XCircle, Scissors, MapPin } from 'lucide-react';
 import { ChevronLeft } from 'lucide-react';
 import telegramLogo from '@/assets/4a841a174412f7f56db78485a444c236d05e7cba.png';
 import googleCalendarLogo from '@/assets/66f7cecd492ccfa30baa403b785b44cbda90fa06.png';
@@ -37,40 +37,9 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
     if (bookingId) {
       return `https://t.me/citakz_bot?start=client_${bookingId}`;
     }
-    // Fallback to phone-based subscription - use local phone state (user input)
-    const normalizedPhone = phone ? normalizePhone(phone) : '';
-    return `https://t.me/citakz_bot?start=subscribe_${normalizedPhone}`;
-  };
-
-  // Generate Google Calendar link for confirmed booking
-  const getGoogleCalendarLink = () => {
-    const eventDate = actualBookingData ? new Date(actualBookingData.date) : displayDate;
-    const eventTime = actualBookingData?.time || displayTime;
-    const serviceName = actualBookingData?.service?.name || displayServiceName;
-    const businessName = actualBookingData?.business?.name || 'Салон';
-    const businessAddress = actualBookingData?.business?.address || '';
-    const duration = masterData.service.duration || 60;
-
-    // Parse time and create start/end dates
-    const [hours, minutes] = eventTime.split(':').map(Number);
-    const startDate = new Date(eventDate);
-    startDate.setHours(hours, minutes, 0, 0);
-
-    const endDate = new Date(startDate);
-    endDate.setMinutes(endDate.getMinutes() + duration);
-
-    // Format dates for Google Calendar (YYYYMMDDTHHmmss)
-    const formatGCalDate = (date: Date) => {
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(date.getHours())}${pad(date.getMinutes())}00`;
-    };
-
-    const title = encodeURIComponent(`${serviceName} - ${businessName}`);
-    const dates = `${formatGCalDate(startDate)}/${formatGCalDate(endDate)}`;
-    const details = encodeURIComponent(`Мастер: ${displayMasterName}\nУслуга: ${serviceName}\nСтоимость: ${masterData.service.price} ₸`);
-    const location = encodeURIComponent(businessAddress);
-
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
+    // Fallback to phone-based subscription
+    const phone = customerPhone ? normalizePhone(customerPhone) : '';
+    return `https://t.me/citakz_bot?start=subscribe_${phone}`;
   };
 
   // Poll for status updates when booking is created
@@ -118,10 +87,13 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   }, [isConfirmed, bookingId]);
 
   const formatDate = (date: Date) => {
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    const day = date.getDate();
+    const month = months[date.getMonth()];
     const year = date.getFullYear();
-    return `${day}/${month}/${year}`;
+    const weekdays = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+    const weekday = weekdays[date.getDay()];
+    return `${day} ${month} ${year}, ${weekday}`;
   };
 
   // Use actual data from backend if available, otherwise fallback to local state
@@ -129,13 +101,18 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   const displayTime = actualBookingData ? actualBookingData.time : dateTimeData.time;
 
   // Master name logic: prefer backend data, fallback to local
-  // Note: backend returns { master: { name: "..." } }
   const displayMasterName = actualBookingData?.master?.name
     ? actualBookingData.master.name
     : (masterData.master === 'any' ? 'Любой мастер' : masterData.master);
 
-  // Service name logic
+  // Service info
   const displayServiceName = actualBookingData?.service?.name || masterData.service.name;
+  const displayServiceDuration = actualBookingData?.service?.duration || masterData.service.duration;
+  const displayServicePrice = actualBookingData?.service?.price || masterData.service.price;
+
+  // Business info
+  const displayBusinessName = actualBookingData?.business?.name || '';
+  const displayBusinessAddress = actualBookingData?.business?.address || '';
 
   const [firstName, setFirstName] = useState(dateTimeData.firstName || '');
   const [phone, setPhone] = useState(dateTimeData.phone || '');
@@ -150,134 +127,280 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   }, [dateTimeData]);
 
   const handleConfirmClick = () => {
-    // Validate FIRST before any redirect
+    // Validate name
     if (!firstName.trim()) {
       alert('Пожалуйста, введите ваше имя');
-      return false;
+      return;
     }
 
     // Validate phone
     if (phone && !isValidPhone(phone)) {
       setPhoneError('Введите корректный номер телефона');
-      return false;
+      return;
     }
-    setPhoneError('');
 
-    // Open Telegram (must be in direct click handler for popup blocker)
-    window.open(getTelegramSubscribeLink(), '_blank');
+    // Open Telegram IMMEDIATELY on user click (before async)
+    const telegramWindow = window.open(getTelegramSubscribeLink(), '_blank');
 
-    // Pass updated data back to create booking with normalized phone
+    // Pass updated data back
     onConfirm({ firstName, phone: normalizePhone(phone), notes });
-    return true;
+
+    // Focus the Telegram window if it was opened
+    if (telegramWindow) {
+      telegramWindow.focus();
+    }
   }
 
-  return (
-    <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
-      {/* ... keeping status banner ... */}
-      {isConfirmed && (
-        <div className="max-w-4xl mx-auto mb-6">
-          {bookingStatus === 'pending' && (
-            <div className="bg-yellow-50 border-2 border-yellow-500 rounded-xl p-4 sm:p-6">
-              <div className="flex items-center gap-4">
-                <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-yellow-500 flex-shrink-0 animate-spin" />
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-yellow-800">Ожидание подтверждения</h2>
-                  <p className="text-sm sm:text-base text-yellow-700">Не закрывайте эту страницу - здесь появится статус вашей записи</p>
-                </div>
+  // Google Calendar URL builder
+  const openGoogleCalendar = () => {
+    if (!actualBookingData) {
+      alert('Данные загружаются...');
+      return;
+    }
+
+    const [hours, minutes] = displayTime.split(':').map(Number);
+
+    const startDate = new Date(displayDate);
+    startDate.setHours(hours, minutes, 0, 0);
+
+    // Calculate end time
+    const duration = displayServiceDuration;
+    const endDate = new Date(startDate.getTime() + duration * 60000);
+
+    const formatForCalendar = (date: Date) => {
+      return date.toISOString().replace(/-|:|\.\d+/g, '');
+    };
+
+    const startStr = formatForCalendar(startDate);
+    const endStr = formatForCalendar(endDate);
+
+    const businessName = displayBusinessName || 'Поставщик';
+    const title = encodeURIComponent(`${displayServiceName} — ${businessName}`);
+
+    const address = displayBusinessAddress;
+
+    let detailsText = `Поставщик: ${businessName}\n` +
+      `Услуга: ${displayServiceName}\n` +
+      `Мастер: ${displayMasterName}\n\n` +
+      `Адрес:\n${address}`;
+
+    const description = actualBookingData?.business?.description;
+    if (description) {
+      detailsText += `\n\nДетали:\n${description}`;
+    }
+
+    const details = encodeURIComponent(detailsText);
+    const location = encodeURIComponent(address);
+
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
+
+    window.open(url, '_blank');
+  };
+
+  // ═══════════════════════════════════════════════════
+  //  POST-CONFIRM: Success Page
+  // ═══════════════════════════════════════════════════
+  if (isConfirmed) {
+    return (
+      <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
+        <div className="max-w-lg mx-auto">
+
+          {/* Status Banner */}
+          <div className="mb-6">
+            {bookingStatus === 'pending' && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-center">
+                <Loader2 className="w-12 h-12 text-amber-500 mx-auto mb-3 animate-spin" />
+                <h2 className="text-lg font-bold text-amber-800 mb-1">Ожидание подтверждения</h2>
+                <p className="text-sm text-amber-600">Ваша заявка отправлена. Мастер скоро подтвердит запись.</p>
+                {isPolling && (
+                  <p className="text-xs text-amber-500 mt-2 animate-pulse">Проверяем статус...</p>
+                )}
               </div>
-              {isPolling && (
-                <p className="text-xs text-yellow-600 mt-2">Проверяем статус...</p>
-              )}
+            )}
+            {bookingStatus === 'confirmed' && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center">
+                <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <CheckCircle className="w-10 h-10 text-emerald-500" />
+                </div>
+                <h2 className="text-xl font-bold text-emerald-800 mb-1">Запись подтверждена!</h2>
+                <p className="text-sm text-emerald-600">Ждём вас в назначенное время</p>
+              </div>
+            )}
+            {(bookingStatus === 'cancelled' || bookingStatus === 'declined') && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-center">
+                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <XCircle className="w-10 h-10 text-red-500" />
+                </div>
+                <h2 className="text-xl font-bold text-red-800 mb-1">Запись отклонена</h2>
+                <p className="text-sm text-red-600">Свяжитесь с салоном для записи на другое время</p>
+              </div>
+            )}
+          </div>
+
+          {/* Booking Details Card */}
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-6">
+            <div className="px-5 py-4 bg-gray-50 border-b border-gray-100">
+              <h3 className="font-bold text-gray-800 text-base">Детали записи</h3>
             </div>
-          )}
-          {bookingStatus === 'confirmed' && (
-            <div className="bg-green-50 border-2 border-green-500 rounded-xl p-4 sm:p-6">
-              <div className="flex items-center gap-4 mb-4">
-                <CheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-green-500 flex-shrink-0" />
+            <div className="p-5 space-y-4">
+              {/* Date & Time — highlighted */}
+              <div className="flex items-center gap-3 bg-blue-50 rounded-xl p-3">
+                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <Calendar className="w-5 h-5 text-blue-600" />
+                </div>
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-green-800">Запись подтверждена!</h2>
-                  <p className="text-sm sm:text-base text-green-700">Ждём вас в назначенное время</p>
+                  <p className="text-sm text-blue-600 font-medium">{formatDate(displayDate)}</p>
+                  <p className="text-xl font-bold text-blue-800">{displayTime}</p>
                 </div>
               </div>
 
-              {/* Summary Card */}
-              <div className="bg-white rounded-lg p-4 border border-green-200">
-                <h3 className="font-semibold text-gray-800 mb-3">Детали записи</h3>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <span className="text-gray-500">Услуга:</span>
-                    <p className="font-medium text-gray-800">{displayServiceName}</p>
+              {/* Service */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <Scissors className="w-5 h-5 text-gray-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-gray-500">Услуга</p>
+                  <p className="font-medium text-gray-900">{displayServiceName}</p>
+                </div>
+              </div>
+
+              {/* Master */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <User className="w-5 h-5 text-gray-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-gray-500">Мастер</p>
+                  <p className="font-medium text-gray-900">{displayMasterName}</p>
+                </div>
+              </div>
+
+              {/* Duration & Price row */}
+              <div className="flex gap-4">
+                <div className="flex items-center gap-3 flex-1">
+                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Clock className="w-5 h-5 text-gray-600" />
                   </div>
                   <div>
-                    <span className="text-gray-500">Мастер:</span>
-                    <p className="font-medium text-gray-800">{displayMasterName}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Дата и время:</span>
-                    <p className="font-medium text-gray-800">{formatDate(displayDate)} в {displayTime}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Стоимость:</span>
-                    <p className="font-medium text-gray-800">{masterData.service.price} ₸</p>
+                    <p className="text-sm text-gray-500">Длительность</p>
+                    <p className="font-medium text-gray-900">{displayServiceDuration} мин</p>
                   </div>
                 </div>
-                {actualBookingData?.business?.address && (
-                  <div className="mt-3 pt-3 border-t border-gray-100">
-                    <span className="text-gray-500 text-sm">📍 Адрес:</span>
-                    <p className="font-medium text-gray-800">{actualBookingData.business.address}</p>
+                <div className="flex items-center gap-3 flex-1">
+                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <DollarSign className="w-5 h-5 text-gray-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-500">Стоимость</p>
+                    <p className="font-bold text-gray-900 text-lg">{displayServicePrice} ₸</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Business address */}
+              {displayBusinessAddress && (
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <MapPin className="w-5 h-5 text-gray-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500">Адрес</p>
+                    <p className="font-medium text-gray-900">{displayBusinessAddress}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Client info */}
+              <div className="border-t border-gray-100 pt-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <User className="w-5 h-5 text-gray-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500">Клиент</p>
+                    <p className="font-medium text-gray-900">{firstName}</p>
+                  </div>
+                </div>
+                {phone && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <Phone className="w-5 h-5 text-gray-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm text-gray-500">Телефон</p>
+                      <p className="font-medium text-gray-900">{phone}</p>
+                    </div>
                   </div>
                 )}
+                {notes && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-5 h-5 text-gray-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm text-gray-500">Заметка</p>
+                      <p className="text-gray-700 text-sm">{notes}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
-                {/* Google Calendar Button */}
-                <div className="mt-4 pt-4 border-t border-green-200">
-                  <a
-                    href={getGoogleCalendarLink()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-3 w-full bg-white border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 rounded-xl py-3 px-4 transition-all"
-                  >
-                    <img src={googleCalendarLogo} alt="Google Calendar" className="w-6 h-6" />
-                    <span className="font-medium text-gray-700">Добавить в Google Календарь</span>
-                  </a>
-                </div>
-              </div>
+          {/* Google Calendar Action */}
+          <button
+            onClick={openGoogleCalendar}
+            className="w-full flex items-center gap-4 bg-white border-2 border-gray-200 rounded-2xl p-4 hover:border-blue-400 hover:shadow-md transition-all group mb-4"
+          >
+            <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
+              <img src={googleCalendarLogo} alt="Google Calendar" className="w-7 h-7" />
             </div>
-          )}
-          {(bookingStatus === 'cancelled' || bookingStatus === 'declined') && (
-            <div className="bg-red-50 border-2 border-red-500 rounded-xl p-4 sm:p-6 flex items-center gap-4">
-              <XCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-500 flex-shrink-0" />
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-red-800">Запись отклонена</h2>
-                <p className="text-sm sm:text-base text-red-700">Свяжитесь с салоном для записи на другое время</p>
-              </div>
+            <div className="text-left flex-1">
+              <p className="font-semibold text-gray-900 group-hover:text-blue-700 transition-colors">Добавить в Google Calendar</p>
+              <p className="text-xs text-gray-500">Не забудьте о визите — добавьте напоминание</p>
             </div>
-          )}
+            <svg className="w-5 h-5 text-gray-400 group-hover:text-blue-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+
+          {/* New Booking Button */}
+          <button
+            onClick={onNewBooking}
+            className="w-full bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors text-center text-sm"
+          >
+            Создать новую запись
+          </button>
+
         </div>
-      )}
+      </div>
+    );
+  }
 
+  // ═══════════════════════════════════════════════════
+  //  PRE-CONFIRM: Form View
+  // ═══════════════════════════════════════════════════
+  return (
+    <div className="flex-1 px-4 sm:px-8 py-6 sm:py-8 overflow-y-auto">
       <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-12">
         {/* Service Info */}
         <div>
           <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Услуга</h3>
           <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-start gap-3">
-              <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-              <div>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <User size={20} className="text-gray-400" />
-                  <span className="font-medium">{displayMasterName}</span>
-                </div>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <Calendar size={20} className="text-gray-400" />
-                  <span className="font-medium">
-                    {formatDate(displayDate)} в {displayTime}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-gray-700">
-                  <Scissors size={20} className="text-gray-400" />
-                  <span className="font-medium">{displayServiceName}</span>
-                </div>
-              </div>
+            <div className="flex items-center gap-3 text-gray-700">
+              <User size={20} className="text-gray-400" />
+              <span className="font-medium">{masterData.master === 'any' ? 'Любой мастер' : masterData.master}</span>
+            </div>
+            <div className="flex items-center gap-3 text-gray-700">
+              <Calendar size={20} className="text-gray-400" />
+              <span className="font-medium">
+                {formatDate(dateTimeData.date)} в {dateTimeData.time}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-gray-700">
+              <Scissors size={20} className="text-gray-400" />
+              <span className="font-medium">{masterData.service.name}</span>
             </div>
 
             <div className="flex items-start gap-3">
@@ -294,13 +417,6 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
                 <p className="text-gray-900 font-bold text-xl">{masterData.service.price} ₸</p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Calendar className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-              <div>
-                <p className="text-sm text-gray-500">Дата и время</p>
-                <p className="text-gray-900 font-medium">{formatDate(displayDate)} в {displayTime}</p>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -308,92 +424,62 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
         <div>
           <h3 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Ваши данные</h3>
 
-          {!isConfirmed ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Имя <span className="text-[#ff3131]">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all shadow-sm"
-                  placeholder="Как к вам обращаться"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Телефон <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="tel"
-                  value={formatPhoneInput(phone)}
-                  onChange={(e) => {
-                    const formatted = formatPhoneInput(e.target.value);
-                    setPhone(formatted);
-                    if (phoneError && isValidPhone(formatted)) {
-                      setPhoneError('');
-                    }
-                  }}
-                  className={`w-full px-4 py-3 bg-gray-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white transition-all shadow-sm ${
-                    phoneError ? 'border-red-500 focus:ring-red-500' : 'border-gray-200 focus:ring-[#ff3131]'
-                  }`}
-                  placeholder="+7 701 722 18 93"
-                />
-                {phoneError && (
-                  <p className="text-red-500 text-sm mt-1">{phoneError}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Заметка
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full h-20 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all resize-none shadow-sm"
-                  placeholder="Пожелания..."
-                />
-              </div>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                Имя <span className="text-[#ff3131]">*</span>
+              </label>
+              <input
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all shadow-sm"
+                placeholder="Как к вам обращаться"
+              />
             </div>
-          ) : (
-            // Read-only view after confirmation
-            <div className="space-y-3 sm:space-y-4">
-              <div className="flex items-start gap-3">
-                <User className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-                <div>
-                  <p className="text-sm text-gray-500">Имя</p>
-                  <p className="text-gray-900 font-medium">{firstName}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Phone className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-                <div>
-                  <p className="text-sm text-gray-500">Телефон</p>
-                  <p className="text-gray-900">{phone || 'Не указан'}</p>
-                </div>
-              </div>
-              {notes && (
-                <div className="flex items-start gap-3">
-                  <FileText className="w-5 h-5 text-gray-600 mt-1 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm text-gray-500">Заметка</p>
-                    <p className="text-gray-600">{notes}</p>
-                  </div>
-                </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                Телефон <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="tel"
+                value={formatPhoneInput(phone)}
+                onChange={(e) => {
+                  const formatted = formatPhoneInput(e.target.value);
+                  setPhone(formatted);
+                  if (phoneError && isValidPhone(formatted)) {
+                    setPhoneError('');
+                  }
+                }}
+                className={`w-full px-4 py-3 bg-gray-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white transition-all shadow-sm ${phoneError ? 'border-red-500 focus:ring-red-500' : 'border-gray-200 focus:ring-[#ff3131]'
+                  }`}
+                placeholder="+7 701 722 18 93"
+              />
+              {phoneError && (
+                <p className="text-red-500 text-sm mt-1">{phoneError}</p>
               )}
             </div>
-          )}
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                Заметка
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full h-20 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff3131] focus:bg-white transition-all resize-none shadow-sm"
+                placeholder="Пожелания..."
+              />
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Action Buttons */}
       <div className="max-w-4xl mx-auto mt-6 sm:mt-8 pb-4">
         <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
-          {!isConfirmed && onBack && (
+          {onBack && (
             <button
               onClick={onBack}
               className="flex items-center justify-center gap-2 px-4 py-3 text-gray-700 hover:text-gray-900 border-2 border-gray-300 rounded-lg hover:border-gray-400 transition-colors font-medium order-2 sm:order-1"
@@ -402,86 +488,16 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
               <span>НАЗАД</span>
             </button>
           )}
-          {(isConfirmed || !onBack) && <div className="order-2 sm:order-1" />}
+          {!onBack && <div className="order-2 sm:order-1" />}
 
-          {!isConfirmed ? (
-            <button
-              onClick={handleConfirmClick}
-              className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
-            >
-              <span>Подтвердить запись</span>
-              <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
-            </button>
-          ) : (
-            <div className="flex flex-col gap-3 order-1 sm:order-2">
-              <button
-                onClick={onNewBooking}
-                className="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium hover:bg-gray-300 transition-colors flex items-center justify-center gap-2"
-              >
-                СОЗДАТЬ НОВУЮ ЗАПИСЬ
-              </button>
-            </div>
-          )}
+          <button
+            onClick={handleConfirmClick}
+            className="bg-[#ff3131] text-white px-6 py-4 rounded-xl font-bold hover:bg-[#cc2727] transition-all flex items-center justify-center gap-3 text-lg shadow-lg hover:shadow-xl order-1 sm:order-2 animate-pulse hover:animate-none"
+          >
+            <span>Подтвердить запись</span>
+            <img src={telegramLogo} alt="Telegram" className="w-6 h-6" />
+          </button>
         </div>
-
-        {/* Additional Actions - only show after confirmation */}
-        {isConfirmed && (
-          <div className="mt-6 space-y-4">
-            <div className="flex flex-wrap gap-3 justify-center">
-
-              <button
-                onClick={() => {
-                  if (!actualBookingData) {
-                    alert('Данные загружаются...');
-                    return;
-                  }
-
-                  const [hours, minutes] = displayTime.split(':').map(Number);
-
-                  const startDate = new Date(displayDate);
-                  startDate.setHours(hours, minutes, 0, 0);
-
-                  // Calculate end time
-                  const duration = actualBookingData?.service?.duration || masterData.service.duration;
-                  const endDate = new Date(startDate.getTime() + duration * 60000);
-
-                  const formatForCalendar = (date: Date) => {
-                    return date.toISOString().replace(/-|:|\.\d+/g, '');
-                  };
-
-                  const startStr = formatForCalendar(startDate);
-                  const endStr = formatForCalendar(endDate);
-
-                  const businessName = actualBookingData?.business?.name || 'Поставщик';
-                  const title = encodeURIComponent(`${displayServiceName} — ${businessName}`);
-
-                  const address = actualBookingData?.business?.address || '';
-                  const description = actualBookingData?.business?.description || '';
-
-                  let detailsText = `Поставщик: ${businessName}\n` +
-                    `Услуга: ${displayServiceName}\n` +
-                    `Мастер: ${displayMasterName}\n\n` +
-                    `Адрес:\n${address}`;
-
-                  if (description) {
-                    detailsText += `\n\nДетали:\n${description}`;
-                  }
-
-                  const details = encodeURIComponent(detailsText);
-                  const location = encodeURIComponent(address);
-
-                  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
-
-                  window.open(url, '_blank');
-                }}
-                className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:border-[#4285F4] hover:text-[#4285F4] transition-colors text-sm"
-              >
-                <img src={googleCalendarLogo} alt="Google Calendar" className="w-4 h-4" />
-                Добавить в Google Calendar
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

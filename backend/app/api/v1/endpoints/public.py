@@ -235,10 +235,27 @@ async def create_booking(
 
     return schemas.BookingResponse(
         id=new_booking.id,
-        status=new_booking.status,
+        status=new_booking.status.value if hasattr(new_booking.status, 'value') else new_booking.status,
         start_at=new_booking.start_at,
         end_at=new_booking.end_at,
-        telegram_url=telegram_url
+        telegram_url=telegram_url,
+        date=new_booking.start_at.strftime("%Y-%m-%d"),
+        time=new_booking.start_at.strftime("%H:%M"),
+        service=schemas.BookingServiceInfo(
+            id=str(reloaded_booking.service.id),
+            name=reloaded_booking.service.name,
+            duration=reloaded_booking.service.duration,
+            price=reloaded_booking.service.price,
+        ) if reloaded_booking and reloaded_booking.service else None,
+        master=schemas.BookingMasterInfo(
+            id=str(reloaded_booking.master.id),
+            name=reloaded_booking.master.name,
+        ) if reloaded_booking and reloaded_booking.master else None,
+        business=schemas.BookingBusinessInfo(
+            name=reloaded_booking.business.name,
+            address=reloaded_booking.business.address,
+            description=reloaded_booking.business.description,
+        ) if reloaded_booking and reloaded_booking.business else None,
     )
 
 
@@ -357,3 +374,49 @@ async def get_business_masters(
         }
         for m in business.masters
     ]
+
+
+@router.get("/booking/{booking_id}", response_model=schemas.BookingResponse)
+async def get_booking_status(booking_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Public endpoint to get booking status (no auth required).
+    Used by client page to poll for status updates after booking creation.
+    """
+    stmt = (
+        select(Booking)
+        .options(
+            selectinload(Booking.service),
+            selectinload(Booking.master),
+            selectinload(Booking.business),
+        )
+        .where(Booking.id == booking_id)
+    )
+    result = await db.execute(stmt)
+    booking = result.scalars().first()
+
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    return schemas.BookingResponse(
+        id=str(booking.id),
+        status=booking.status.value if hasattr(booking.status, 'value') else booking.status,
+        start_at=booking.start_at,
+        end_at=booking.end_at,
+        date=booking.start_at.strftime("%Y-%m-%d"),
+        time=booking.start_at.strftime("%H:%M"),
+        service=schemas.BookingServiceInfo(
+            id=str(booking.service.id),
+            name=booking.service.name,
+            duration=booking.service.duration,
+            price=booking.service.price,
+        ) if booking.service else None,
+        master=schemas.BookingMasterInfo(
+            id=str(booking.master.id),
+            name=booking.master.name,
+        ) if booking.master else None,
+        business=schemas.BookingBusinessInfo(
+            name=booking.business.name,
+            address=booking.business.address,
+            description=booking.business.description,
+        ) if booking.business else None,
+    )
