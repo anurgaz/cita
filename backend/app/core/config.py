@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # Legacy Integration Secrets
     TWOGIS_API_KEY: str = "735f4a57-82a6-4eed-bad2-28e8b0f2b89d"
     TELEGRAM_BOT_TOKEN: str = "7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
-    RECAPTCHA_SECRET_KEY: str = "6Le4DGIsAAAAAAkan2lV4PNKQtu_An0hYLPAkSuE"
+    RECAPTCHA_SECRET_KEY: str = "6LdpbFosAAAAAO9wWG9DhxNQprG4g532eGIxpr_R"
 
     # Superadmin
     SUPERADMIN_EMAIL: str = "admin"
