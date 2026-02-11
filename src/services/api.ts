@@ -362,10 +362,10 @@ export interface RescheduleProposal {
 }
 
 export const rescheduleAPI = {
-    getProposals: (bookingId: string) => apiCall<RescheduleProposal[]>(`/reschedule?booking_id=${bookingId}`),
-    createProposal: (bookingId: string, data: any) => apiCall<RescheduleProposal>('/reschedule', {
+    getProposals: (bookingId: string) => apiCall<RescheduleProposal[]>(`/reschedule/${bookingId}`),
+    createProposal: (bookingId: string, data: any) => apiCall<RescheduleProposal>(`/reschedule/${bookingId}`, {
         method: 'POST',
-        body: JSON.stringify({ ...data, booking_id: bookingId })
+        body: JSON.stringify(data)
     }),
     respond: (id: string, status: 'ACCEPTED' | 'DECLINED') => apiCall<RescheduleProposal>(`/reschedule/${id}/respond`, {
         method: 'POST',
