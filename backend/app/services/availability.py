@@ -153,3 +153,110 @@ class AvailabilityService:
             for s, e in merged
         ]
 
+    @classmethod
+    async def get_aggregated_busy_intervals(
+        cls,
+        db: AsyncSession,
+        business_id: str,
+        query_date: date
+    ) -> Tuple[str, str, List[Tuple[str, str]]]:
+        """
+        Calculates availability across ALL masters.
+        Returns: (overall_work_start, overall_work_end, list_of_intervals_where_NO_master_is_available)
+        """
+        # 1. Fetch all masters
+        stmt = select(Master).where(Master.business_id == business_id)
+        result = await db.execute(stmt)
+        masters = result.scalars().all()
+
+        if not masters:
+            # Fallback to business default logic
+            sched = await cls.get_day_schedule(db, business_id, None, query_date)
+            if not sched:
+                return "00:00", "00:00", []
+            busy = []
+            if sched.break_start_time and sched.break_end_time:
+                busy.append((sched.break_start_time, sched.break_end_time))
+            return sched.start_time, sched.end_time, busy
+
+        # 2. Initialize aggregation
+        # We'll use a minute-resolution array to count available masters
+        # 0 to 1440 minutes
+        availability_map = [0] * 1440
+        
+        overall_start_min = 1440
+        overall_end_min = 0
+        has_working_master = False
+
+        for m in masters:
+            # Get Schedule
+            schedule = await cls.get_day_schedule(db, business_id, m.id, query_date)
+            if not schedule:
+                continue
+
+            has_working_master = True
+            
+            # Parse working hours
+            start = cls._time_str_to_minutes(schedule.start_time)
+            end = cls._time_str_to_minutes(schedule.end_time)
+            
+            overall_start_min = min(overall_start_min, start)
+            overall_end_min = max(overall_end_min, end)
+
+            # Mark working hours as +1 availability
+            for i in range(start, end):
+                availability_map[i] += 1
+
+            # Get Breaks & Bookings (exclude them)
+            # Break
+            if schedule.break_start_time and schedule.break_end_time:
+                b_start = cls._time_str_to_minutes(schedule.break_start_time)
+                b_end = cls._time_str_to_minutes(schedule.break_end_time)
+                for i in range(b_start, b_end):
+                    availability_map[i] -= 1
+
+            # Bookings
+            bookings = await cls.get_bookings_for_date(db, m.id, query_date)
+            for b in bookings:
+                # Naive time conversion (assuming local time stored or UTC consistent)
+                b_start = b.start_at.hour * 60 + b.start_at.minute
+                b_end = b.end_at.hour * 60 + b.end_at.minute
+                
+                # Clamp to day boundaries
+                b_start = max(0, min(1440, b_start))
+                b_end = max(0, min(1440, b_end))
+
+                for i in range(b_start, b_end):
+                    availability_map[i] -= 1
+
+        if not has_working_master:
+            return "00:00", "00:00", []
+
+        # 3. Convert availability map back to busy intervals (where count <= 0)
+        # We only care about the range [overall_start_min, overall_end_min]
+        busy_intervals = []
+        current_busy_start = None
+
+        for i in range(overall_start_min, overall_end_min):
+            is_available = availability_map[i] > 0
+            
+            if not is_available:
+                if current_busy_start is None:
+                    current_busy_start = i
+            else:
+                if current_busy_start is not None:
+                    busy_intervals.append((current_busy_start, i))
+                    current_busy_start = None
+        
+        # Close pending interval
+        if current_busy_start is not None:
+            busy_intervals.append((current_busy_start, overall_end_min))
+
+        return (
+            cls._minutes_to_time_str(overall_start_min),
+            cls._minutes_to_time_str(overall_end_min),
+            [
+                (cls._minutes_to_time_str(s), cls._minutes_to_time_str(e))
+                for s, e in busy_intervals
+            ]
+        )

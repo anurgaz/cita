@@ -65,37 +65,39 @@ async def get_busy_slots(
 
         logger.info(f"[Slots] business_id={business_id}, master_id={master_id}, date={date}")
 
-        # 2. Get Schedule
-        schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
-
-        logger.info(f"[Slots] schedule={schedule}")
-
-        if not schedule:
-            # If no schedule, assume day off
-            return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
-
-        logger.info(f"[Slots] start_time={schedule.start_time}, end_time={schedule.end_time}")
-
-        # 3. Get Busy Intervals (only if specific master selected)
+        # 2. Get Schedule & Busy Intervals
         if master_id:
+            # Specific Master
+            schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
+            if not schedule:
+                # Master not working
+                return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
+
+            # Get busy intervals
             busy = await AvailabilityService.get_busy_intervals(db, business_id, master_id, date)
+            
+            # Format
+            busy_list = [[s, e] for s, e in busy]
+            
+            return SlotsResponse(
+                work_start=schedule.start_time,
+                work_end=schedule.end_time,
+                busy_intervals=busy_list
+            )
         else:
-            # For "any master", show only break time from schedule (no specific bookings)
-            busy = []
-            if schedule.break_start_time and schedule.break_end_time:
-                busy = [(schedule.break_start_time, schedule.break_end_time)]
-
-        logger.info(f"[Slots] busy={busy}")
-
-        # Format for response
-        # busy comes as [("12:00", "13:00"), ...]
-        busy_list = [[s, e] for s, e in busy]
-
-        return SlotsResponse(
-            work_start=schedule.start_time,
-            work_end=schedule.end_time,
-            busy_intervals=busy_list
-        )
+            # Any Master (Aggregate)
+            # Find times where NO master is available
+            work_start, work_end, busy = await AvailabilityService.get_aggregated_busy_intervals(
+                db, business_id, date
+            )
+            
+            busy_list = [[s, e] for s, e in busy]
+            
+            return SlotsResponse(
+                work_start=work_start,
+                work_end=work_end,
+                busy_intervals=busy_list
+            )
     except HTTPException:
         raise
     except Exception as e:
