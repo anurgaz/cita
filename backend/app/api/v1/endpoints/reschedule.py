@@ -83,9 +83,13 @@ async def create_reschedule_proposal(
     )
 
     # 4. Create proposal
+    old_date = booking.start_at
+    if old_date.tzinfo:
+        old_date = old_date.replace(tzinfo=None)
+
     proposal = RescheduleProposal(
         booking_id=booking_id,
-        old_date=booking.start_at,
+        old_date=old_date,
         old_time=booking.start_at.strftime("%H:%M"),
         proposed_date=proposed_dt,
         proposed_time=data.proposed_time,
