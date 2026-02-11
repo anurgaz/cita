@@ -388,6 +388,10 @@ class TelegramHandler:
          # Note: Insecure if phone is not verified, but needed for 'redirect-first' flow.
          logger.info(f"[TG] _link_client_phone: chat_id={chat_id}, phone={phone}")
 
+         if not phone:
+             await bot_service.send_message(chat_id, "⚠️ Ошибка: Номер телефона не передан.")
+             return
+
          # Create phone variants for searching (with and without +)
          phone_variants = [phone]
          if phone.startswith('+'):
