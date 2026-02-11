@@ -137,8 +137,12 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
     const token = localStorage.getItem('auth_token');
 
     // Auto-convert body to snake_case
+    // Auto-convert body to snake_case
     let body = options?.body;
-    if (body && typeof body === 'string' && options?.headers && (options.headers as any)['Content-Type'] !== 'application/x-www-form-urlencoded') {
+    const contentType = options?.headers ? (options.headers as any)['Content-Type'] : undefined;
+    const isFormUrlEncoded = contentType === 'application/x-www-form-urlencoded';
+
+    if (body && typeof body === 'string' && !isFormUrlEncoded) {
         try {
             const parsed = JSON.parse(body);
             body = JSON.stringify(toSnakeCase(parsed));
