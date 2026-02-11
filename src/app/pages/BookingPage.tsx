@@ -13,6 +13,11 @@ interface Service {
     name: string;
     duration: number;
     price: number;
+    categoryId?: string;
+    category?: {
+        id: string;
+        name: string;
+    } | null;
 }
 
 interface Master {
@@ -49,16 +54,22 @@ export function BookingPage() {
             }
 
             try {
-                // Fetch all data in parallel
-                const [businessData, mastersData, servicesData] = await Promise.all([
-                    publicAPI.getBusinessBySlug(slug),
-                    publicAPI.getMastersBySlug(slug),
-                    publicAPI.getServicesBySlug(slug),
-                ]);
+                // Fetch all data in one go (BusinessFullResponse includes services, masters, categories)
+                const businessData = await publicAPI.getBusinessBySlug(slug);
 
                 setBusinessName(businessData.name || `Салон ${slug}`);
-                setMasters(mastersData || []);
-                setServices(servicesData || []);
+                setMasters(businessData.masters || []);
+
+                // Enrich services with category object for grouping
+                const enrichedServices = (businessData.services || []).map((s: any) => {
+                    const category = businessData.categories?.find(c => c.id === s.categoryId);
+                    return {
+                        ...s,
+                        category: category ? { id: category.id, name: category.name } : null
+                    };
+                });
+
+                setServices(enrichedServices);
                 setError(null);
             } catch (err) {
                 console.error('Error loading business data:', err);
