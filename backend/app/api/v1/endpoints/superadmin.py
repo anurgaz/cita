@@ -112,20 +112,29 @@ async def verify_superadmin(authorization: str = Header(None)):
 @router.post("/login", response_model=SuperAdminLoginResponse)
 # @limiter.limit("3/minute")  # Max 3 superadmin login attempts per minute (TODO: enable when limiter is configured)
 async def superadmin_login(request: Request, data: SuperAdminLoginRequest):
-    """Superadmin login with bcrypt password verification."""
+    """Superadmin login with bcrypt password verification (or plain text for dev/test)."""
     superadmin_email = getattr(settings, 'SUPERADMIN_EMAIL', None)
     superadmin_password_hash = getattr(settings, 'SUPERADMIN_PASSWORD_HASH', None)
+    superadmin_password_plain = getattr(settings, 'SUPERADMIN_PASSWORD', None)
 
-    if not superadmin_email or not superadmin_password_hash:
+    if not superadmin_email:
         raise HTTPException(status_code=500, detail="Server configuration error")
 
     # Check email first
     if data.email != superadmin_email:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    # Verify password using bcrypt
-    if not verify_password(data.password, superadmin_password_hash):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    # Verify password - support both bcrypt hash (production) and plain text (dev/test)
+    if superadmin_password_hash:
+        # Production mode - use bcrypt hash
+        if not verify_password(data.password, superadmin_password_hash):
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+    elif superadmin_password_plain:
+        # Dev/test mode - plain text comparison
+        if data.password != superadmin_password_plain:
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+    else:
+        raise HTTPException(status_code=500, detail="SuperAdmin password not configured")
 
     secret = getattr(settings, 'SUPERADMIN_JWT_SECRET', None)
     if not secret:
