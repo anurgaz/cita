@@ -17,8 +17,8 @@ from scripts.seed_demo_data import DemoDataSeeder
 
 router = APIRouter()
 
-# Import limiter from main
-from app.main import limiter
+# Rate limiting будет добавлен позже
+# from app.main import limiter
 
 
 # ===============================
@@ -110,7 +110,7 @@ async def verify_superadmin(authorization: str = Header(None)):
 # ===============================
 
 @router.post("/login", response_model=SuperAdminLoginResponse)
-@limiter.limit("3/minute")  # Max 3 superadmin login attempts per minute
+# @limiter.limit("3/minute")  # Max 3 superadmin login attempts per minute (TODO: enable when limiter is configured)
 async def superadmin_login(request: Request, data: SuperAdminLoginRequest):
     """Superadmin login with bcrypt password verification."""
     superadmin_email = getattr(settings, 'SUPERADMIN_EMAIL', None)
@@ -531,7 +531,7 @@ class SeedDemoResponse(BaseModel):
 
 
 @router.post("/seed-demo", response_model=SeedDemoResponse)
-@limiter.limit("1/hour")  # Only 1 seed per hour to prevent abuse
+# @limiter.limit("1/hour")  # Only 1 seed per hour to prevent abuse (TODO: enable when limiter is configured)
 async def seed_demo_data(
     request: Request,
     data: SeedDemoRequest,
