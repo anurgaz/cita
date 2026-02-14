@@ -536,7 +536,7 @@ async def seed_demo_data(
     request: Request,
     data: SeedDemoRequest,
     db: AsyncSession = Depends(get_db),
-    _payload: dict = Depends(verify_superadmin_token)
+    _payload: dict = Depends(verify_superadmin)
 ):
     """
     Seed demo data for a business (SuperAdmin only)
