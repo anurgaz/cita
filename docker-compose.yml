@@ -10,8 +10,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-cita_db}
+    # SECURITY: PostgreSQL port is NOT exposed publicly
+    # Backend connects via Docker network, not localhost:5432
+    # Temporarily enabled for seed script (using 5433 to avoid conflict)
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"  # Only bind to localhost, not 0.0.0.0
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

@@ -1,5 +1,5 @@
 from typing import List, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete, or_
 from sqlalchemy.orm import selectinload
@@ -12,8 +12,13 @@ from app.models.auth import User, Business
 from app.models.booking import Booking
 from app.models.catalog import Service, Master, Schedule, Category
 from app.core.config import settings
+from app.core.security import verify_password
+from scripts.seed_demo_data import DemoDataSeeder
 
 router = APIRouter()
+
+# Import limiter from main
+from app.main import limiter
 
 
 # ===============================
@@ -105,15 +110,21 @@ async def verify_superadmin(authorization: str = Header(None)):
 # ===============================
 
 @router.post("/login", response_model=SuperAdminLoginResponse)
-async def superadmin_login(data: SuperAdminLoginRequest):
-    """Superadmin login."""
+@limiter.limit("3/minute")  # Max 3 superadmin login attempts per minute
+async def superadmin_login(request: Request, data: SuperAdminLoginRequest):
+    """Superadmin login with bcrypt password verification."""
     superadmin_email = getattr(settings, 'SUPERADMIN_EMAIL', None)
-    superadmin_password = getattr(settings, 'SUPERADMIN_PASSWORD', None)
+    superadmin_password_hash = getattr(settings, 'SUPERADMIN_PASSWORD_HASH', None)
 
-    if not superadmin_email or not superadmin_password:
+    if not superadmin_email or not superadmin_password_hash:
         raise HTTPException(status_code=500, detail="Server configuration error")
 
-    if data.email != superadmin_email or data.password != superadmin_password:
+    # Check email first
+    if data.email != superadmin_email:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # Verify password using bcrypt
+    if not verify_password(data.password, superadmin_password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     secret = getattr(settings, 'SUPERADMIN_JWT_SECRET', None)
@@ -502,3 +513,49 @@ async def get_stats(
         "pendingBookings": pending_count.scalar() or 0,
         "todayBookings": today_count.scalar() or 0
     }
+
+
+# ===============================
+# SEED DEMO DATA
+# ===============================
+
+class SeedDemoRequest(BaseModel):
+    business_slug: str = "7017017001"
+
+
+class SeedDemoResponse(BaseModel):
+    status: str
+    message: str
+    business_slug: str
+    stats: dict
+
+
+@router.post("/seed-demo", response_model=SeedDemoResponse)
+@limiter.limit("1/hour")  # Only 1 seed per hour to prevent abuse
+async def seed_demo_data(
+    request: Request,
+    data: SeedDemoRequest,
+    db: AsyncSession = Depends(get_db),
+    _payload: dict = Depends(verify_superadmin_token)
+):
+    """
+    Seed demo data for a business (SuperAdmin only)
+
+    Creates:
+    - 2 categories (Стрижки, Окрашивание)
+    - 8 services (prices from 10,400₸ to 36,400₸)
+    - 3 masters (Анна, Мария, Дмитрий)
+    - Master-service associations
+    - Personal schedules
+
+    ⚠️ Idempotent: Safe to run multiple times
+    ⚠️ Rate limit: 1 request per hour
+    """
+    try:
+        seeder = DemoDataSeeder(db, business_slug=data.business_slug)
+        result = await seeder.run()
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Seeding failed: {str(e)}")
