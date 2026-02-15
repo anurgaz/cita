@@ -134,7 +134,10 @@ function toSnakeCase(obj: any): any {
 
 // API Call Helper
 async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
-    const token = localStorage.getItem('auth_token');
+    // Use superadmin token for superadmin endpoints, otherwise use regular auth token
+    const token = endpoint.startsWith('/superadmin')
+        ? localStorage.getItem('superadmin_token')
+        : localStorage.getItem('auth_token');
 
     // Auto-convert body to snake_case
     // Auto-convert body to snake_case
@@ -416,7 +419,22 @@ export interface SuperAdminBooking {
 }
 
 export const superadminAPI = {
-    login: (email: string, password: string) => authAPI.login(email, password), // Reusing login or need specific endpoint? Assuming standard login for now.
+    login: async (email: string, password: string) => {
+        const response = await apiCall<{ token: string; admin: any }>('/superadmin/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+        });
+        localStorage.setItem('superadmin_token', response.token);
+        localStorage.setItem('superadmin_user', JSON.stringify(response.admin));
+        return response;
+    },
+    logout: () => {
+        localStorage.removeItem('superadmin_token');
+        localStorage.removeItem('superadmin_user');
+    },
+    isAuthenticated: (): boolean => {
+        return !!localStorage.getItem('superadmin_token');
+    },
     getStats: () => apiCall<SuperAdminStats>('/superadmin/stats'),
     getBusinesses: (params: any) => apiCall<{ businesses: SuperAdminBusiness[]; pagination: any }>(`/superadmin/businesses?page=${params.page}&limit=${params.limit}&search=${params.search || ''}`),
     updateBusiness: (id: string, data: any) => apiCall<SuperAdminBusiness>(`/superadmin/businesses/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
