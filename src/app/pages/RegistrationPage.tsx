@@ -298,6 +298,14 @@ export function RegistrationPage() {
       return;
     }
 
+    // Validate at least one master is added
+    const validMasters = masters.filter((m) => m.name.trim());
+    if (validMasters.length === 0) {
+      setError("Добавьте хотя бы одного мастера для приема записей");
+      setActiveTab("catalog");
+      return;
+    }
+
     setError(null);
     setIsLoading(true);
 

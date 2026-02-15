@@ -573,6 +573,57 @@ class FixScheduleRequest(BaseModel):
     business_slug: str
     working_days: List[int]  # List of working dayOfWeek numbers (0=Mon, 6=Sun)
 
+class AddMasterRequest(BaseModel):
+    business_slug: str
+    master_name: str
+    service_ids: List[str] = []  # Optional list of service IDs
+
+@router.post("/add-master")
+async def add_master_to_business(
+    data: AddMasterRequest,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(verify_superadmin)
+):
+    """
+    Add a master to any business by slug. Useful for fixing businesses without masters.
+    """
+    # Get business
+    stmt = select(Business).where(Business.slug == data.business_slug)
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # Create master
+    from app.models.catalog import Master, Service
+    master = Master(
+        name=data.master_name,
+        business_id=business.id
+    )
+
+    # Link services if provided
+    if data.service_ids:
+        stmt_services = select(Service).where(
+            Service.id.in_(data.service_ids),
+            Service.business_id == business.id
+        )
+        services_result = await db.execute(stmt_services)
+        services = services_result.scalars().all()
+        master.services = list(services)
+
+    db.add(master)
+    await db.commit()
+    await db.refresh(master)
+
+    return {
+        "master_id": master.id,
+        "name": master.name,
+        "business": business.name,
+        "slug": business.slug,
+        "linked_services": len(data.service_ids)
+    }
+
 @router.post("/fix-schedule")
 async def fix_schedule(
     data: FixScheduleRequest,
