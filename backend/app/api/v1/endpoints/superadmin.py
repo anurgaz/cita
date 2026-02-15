@@ -569,7 +569,7 @@ async def seed_demo_data(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Seeding failed: {str(e)}")
 
-class FixScheduleRequest(schemas.BaseModel):
+class FixScheduleRequest(BaseModel):
     business_slug: str
     working_days: List[int]  # List of working dayOfWeek numbers (0=Mon, 6=Sun)
 
