@@ -1,0 +1,50 @@
+{
+  "steps": {
+    "selectService": "ҚЫЗМЕТТІ ТАҢДАУ",
+    "selectDateTime": "ШЕБЕР, КҮНІ ЖӘНЕ УАҚЫТЫ",
+    "confirm": "ЖАЗЫЛУДЫ РАСТАУ"
+  },
+  "errors": {
+    "businessNotFound": "Бизнес табылмады немесе уақытша қолжетімсіз",
+    "servicesUnavailable": "Қызметтер уақытша қолжетімсіз",
+    "invalidLink": "Дұрыс емес сілтеме",
+    "loadingError": "Деректерді жүктеу қатесі"
+  },
+  "form": {
+    "firstName": "Аты",
+    "phone": "Телефон",
+    "notes": "Ескертпелер",
+    "notesPlaceholder": "Қосымша тілектер...",
+    "selectMaster": "Шеберді таңдаңыз",
+    "selectDate": "Күнді таңдаңыз",
+    "selectTime": "Уақытты таңдаңыз",
+    "anyMaster": "Кез келген шебер"
+  },
+  "labels": {
+    "service": "Қызмет",
+    "master": "Шебер",
+    "date": "Күні",
+    "time": "Уақыты",
+    "price": "Бағасы",
+    "duration": "Ұзақтығы",
+    "total": "Барлығы"
+  },
+  "actions": {
+    "bookNow": "Жазылу",
+    "selectService": "Қызметті таңдау",
+    "changeService": "Қызметті өзгерту",
+    "changeMaster": "Шеберді өзгерту",
+    "changeTime": "Уақытты өзгерту"
+  },
+  "messages": {
+    "bookingSuccess": "Жазылу сәтті жасалды!",
+    "bookingError": "Жазылуды жасау кезінде қате",
+    "noAvailableSlots": "Қол жетімді уақыт жоқ",
+    "selectServiceFirst": "Алдымен қызметті таңдаңыз"
+  },
+  "units": {
+    "minutes": "мин",
+    "hours": "сағ",
+    "tenge": "₸"
+  }
+}

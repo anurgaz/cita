@@ -1,0 +1,89 @@
+{
+  "title": "Регистрация бизнеса",
+  "steps": {
+    "businessInfo": "Информация о бизнесе",
+    "ownerInfo": "Информация о владельце",
+    "schedule": "Расписание работы"
+  },
+  "fields": {
+    "businessName": {
+      "label": "Название бизнеса",
+      "placeholder": "Например: Салон красоты 'Стиль'"
+    },
+    "slug": {
+      "label": "Ссылка для записи",
+      "placeholder": "salon-stil",
+      "prefix": "cita.kz/"
+    },
+    "category": {
+      "label": "Категория",
+      "placeholder": "Выберите категорию"
+    },
+    "description": {
+      "label": "Описание",
+      "placeholder": "Расскажите о вашем бизнесе..."
+    },
+    "address": {
+      "label": "Адрес",
+      "placeholder": "Улица, дом, офис"
+    },
+    "phone": {
+      "label": "Телефон",
+      "placeholder": "+7 (___) ___-__-__"
+    },
+    "email": {
+      "label": "Email",
+      "placeholder": "your@email.com"
+    },
+    "password": {
+      "label": "Пароль",
+      "placeholder": "Минимум 6 символов"
+    },
+    "confirmPassword": {
+      "label": "Подтвердите пароль",
+      "placeholder": "Повторите пароль"
+    },
+    "ownerName": {
+      "label": "Имя владельца",
+      "placeholder": "Ваше имя"
+    }
+  },
+  "schedule": {
+    "title": "Настройте расписание работы",
+    "workingHours": "Рабочие часы",
+    "from": "с",
+    "to": "до",
+    "closed": "Выходной",
+    "open": "Открыто"
+  },
+  "actions": {
+    "continue": "Продолжить",
+    "back": "Назад",
+    "register": "Зарегистрироваться",
+    "finish": "Завершить"
+  },
+  "success": {
+    "title": "Поздравляем!",
+    "subtitle": "Ваш бизнес успешно зарегистрирован",
+    "yourLink": "Ваша ссылка для записи:",
+    "copyLink": "Скопировать ссылку",
+    "goToDashboard": "Перейти в панель управления",
+    "shareInfo": "Поделитесь этой ссылкой с клиентами для записи онлайн"
+  },
+  "validation": {
+    "required": "Это поле обязательно",
+    "businessNameRequired": "Введите название бизнеса",
+    "slugRequired": "Введите ссылку",
+    "slugInvalid": "Ссылка может содержать только латинские буквы, цифры и дефис",
+    "slugTaken": "Эта ссылка уже занята",
+    "emailInvalid": "Неверный формат email",
+    "emailTaken": "Этот email уже используется",
+    "passwordTooShort": "Пароль должен содержать минимум 6 символов",
+    "passwordsDoNotMatch": "Пароли не совпадают",
+    "phoneInvalid": "Неверный формат телефона"
+  },
+  "errors": {
+    "registrationFailed": "Ошибка регистрации. Попробуйте еще раз.",
+    "networkError": "Ошибка сети. Проверьте подключение к интернету."
+  }
+}

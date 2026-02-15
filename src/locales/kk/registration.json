@@ -1,0 +1,89 @@
+{
+  "title": "Бизнесті тіркеу",
+  "steps": {
+    "businessInfo": "Бизнес туралы ақпарат",
+    "ownerInfo": "Иесі туралы ақпарат",
+    "schedule": "Жұмыс кестесі"
+  },
+  "fields": {
+    "businessName": {
+      "label": "Бизнес атауы",
+      "placeholder": "Мысалы: Сұлулық салоны 'Стиль'"
+    },
+    "slug": {
+      "label": "Жазылу сілтемесі",
+      "placeholder": "salon-stil",
+      "prefix": "cita.kz/"
+    },
+    "category": {
+      "label": "Санат",
+      "placeholder": "Санатты таңдаңыз"
+    },
+    "description": {
+      "label": "Сипаттама",
+      "placeholder": "Бизнесіңіз туралы айтып беріңіз..."
+    },
+    "address": {
+      "label": "Мекенжайы",
+      "placeholder": "Көше, үй, офис"
+    },
+    "phone": {
+      "label": "Телефон",
+      "placeholder": "+7 (___) ___-__-__"
+    },
+    "email": {
+      "label": "Email",
+      "placeholder": "your@email.com"
+    },
+    "password": {
+      "label": "Құпия сөз",
+      "placeholder": "Кемінде 6 таңба"
+    },
+    "confirmPassword": {
+      "label": "Құпия сөзді растаңыз",
+      "placeholder": "Құпия сөзді қайталаңыз"
+    },
+    "ownerName": {
+      "label": "Иесінің аты",
+      "placeholder": "Сіздің атыңыз"
+    }
+  },
+  "schedule": {
+    "title": "Жұмыс кестесін реттеңіз",
+    "workingHours": "Жұмыс уақыты",
+    "from": "бастап",
+    "to": "дейін",
+    "closed": "Демалыс",
+    "open": "Ашық"
+  },
+  "actions": {
+    "continue": "Жалғастыру",
+    "back": "Артқа",
+    "register": "Тіркелу",
+    "finish": "Аяқтау"
+  },
+  "success": {
+    "title": "Құттықтаймыз!",
+    "subtitle": "Бизнесіңіз сәтті тіркелді",
+    "yourLink": "Жазылуға арналған сілтемеңіз:",
+    "copyLink": "Сілтемені көшіру",
+    "goToDashboard": "Басқару панеліне өту",
+    "shareInfo": "Клиенттермен онлайн жазылу үшін осы сілтемені бөлісіңіз"
+  },
+  "validation": {
+    "required": "Бұл өріс міндетті",
+    "businessNameRequired": "Бизнес атауын енгізіңіз",
+    "slugRequired": "Сілтемені енгізіңіз",
+    "slugInvalid": "Сілтеме тек латын әріптері, сандар және сызықшадан тұруы мүмкін",
+    "slugTaken": "Бұл сілтеме бос емес",
+    "emailInvalid": "Email форматы дұрыс емес",
+    "emailTaken": "Бұл email қолданыста",
+    "passwordTooShort": "Құпия сөз кемінде 6 таңбадан тұруы керек",
+    "passwordsDoNotMatch": "Құпия сөздер сәйкес келмейді",
+    "phoneInvalid": "Телефон форматы дұрыс емес"
+  },
+  "errors": {
+    "registrationFailed": "Тіркеу қатесі. Қайталап көріңіз.",
+    "networkError": "Желі қатесі. Интернет байланысын тексеріңіз."
+  }
+}

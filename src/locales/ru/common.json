@@ -1,0 +1,39 @@
+{
+  "buttons": {
+    "save": "Сохранить",
+    "cancel": "Отменить",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "next": "Далее",
+    "back": "Назад",
+    "confirm": "Подтвердить",
+    "close": "Закрыть",
+    "add": "Добавить",
+    "remove": "Удалить",
+    "update": "Обновить"
+  },
+  "days": {
+    "monday": "Понедельник",
+    "tuesday": "Вторник",
+    "wednesday": "Среда",
+    "thursday": "Четверг",
+    "friday": "Пятница",
+    "saturday": "Суббота",
+    "sunday": "Воскресенье"
+  },
+  "daysShort": {
+    "monday": "Пн",
+    "tuesday": "Вт",
+    "wednesday": "Ср",
+    "thursday": "Чт",
+    "friday": "Пт",
+    "saturday": "Сб",
+    "sunday": "Вс"
+  },
+  "loading": "Загрузка...",
+  "error": "Ошибка",
+  "success": "Успешно",
+  "noData": "Нет данных",
+  "required": "Обязательное поле",
+  "optional": "Необязательное"
+}

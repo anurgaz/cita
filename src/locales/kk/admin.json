@@ -1,0 +1,92 @@
+{
+  "navigation": {
+    "dashboard": "Басқару панелі",
+    "setup": "Баптау",
+    "settings": "Параметрлер",
+    "logout": "Шығу"
+  },
+  "dashboard": {
+    "title": "Басқару панелі",
+    "todayBookings": "Бүгінгі жазылулар",
+    "upcomingBookings": "Алдағы жазылулар",
+    "recentBookings": "Соңғы жазылулар",
+    "noBookings": "Жазылулар жоқ",
+    "stats": {
+      "totalBookings": "Барлық жазылулар",
+      "todayBookings": "Бүгінгі жазылулар",
+      "revenue": "Кіріс",
+      "clients": "Клиенттер"
+    }
+  },
+  "setup": {
+    "title": "Бизнесті баптау",
+    "services": {
+      "title": "Қызметтер",
+      "addService": "Қызмет қосу",
+      "editService": "Қызметті өңдеу",
+      "deleteService": "Қызметті жою",
+      "noServices": "Қызметтер қосылмаған",
+      "serviceName": "Қызмет атауы",
+      "servicePrice": "Бағасы",
+      "serviceDuration": "Ұзақтығы",
+      "serviceDescription": "Сипаттама"
+    },
+    "masters": {
+      "title": "Шеберлер",
+      "addMaster": "Шебер қосу",
+      "editMaster": "Шеберді өңдеу",
+      "deleteMaster": "Шеберді жою",
+      "noMasters": "Шеберлер қосылмаған",
+      "masterName": "Шебер аты",
+      "masterPhone": "Телефон",
+      "masterServices": "Көрсететін қызметтер"
+    },
+    "schedule": {
+      "title": "Кесте",
+      "workingHours": "Жұмыс уақыты",
+      "updateSchedule": "Кестені жаңарту"
+    }
+  },
+  "settings": {
+    "title": "Параметрлер",
+    "businessInfo": "Бизнес туралы ақпарат",
+    "account": "Аккаунт",
+    "notifications": "Хабарландырулар",
+    "booking": "Жазылу параметрлері",
+    "saveChanges": "Өзгерістерді сақтау",
+    "changesSaved": "Өзгерістер сақталды",
+    "bookingLink": "Жазылу сілтемесі"
+  },
+  "actions": {
+    "add": "Қосу",
+    "edit": "Өңдеу",
+    "delete": "Жою",
+    "save": "Сақтау",
+    "cancel": "Болдырмау",
+    "confirm": "Растау",
+    "view": "Көру"
+  },
+  "confirmations": {
+    "deleteService": "Бұл қызметті жоюға сенімдісіз бе?",
+    "deleteMaster": "Бұл шеберді жоюға сенімдісіз бе?",
+    "deleteBooking": "Бұл жазылуды жоюға сенімдісіз бе?",
+    "logout": "Шығуға сенімдісіз бе?"
+  },
+  "booking": {
+    "client": "Клиент",
+    "service": "Қызмет",
+    "master": "Шебер",
+    "date": "Күні",
+    "time": "Уақыты",
+    "status": "Статусы",
+    "price": "Бағасы",
+    "notes": "Ескертпелер",
+    "noNotes": "Ескертпелер жоқ"
+  },
+  "statuses": {
+    "pending": "Күтуде",
+    "confirmed": "Расталған",
+    "cancelled": "Болдырылмаған",
+    "completed": "Аяқталған"
+  }
+}

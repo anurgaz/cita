@@ -1,0 +1,25 @@
+{
+  "heroTitle": "Сервис для записи",
+  "heroSubtitle": "на услуги вашего бизнеса",
+  "createScheduleButton": "СОЗДАТЬ РАСПИСАНИЕ",
+  "demoLabel": "Попробовать демо:",
+  "demoClient": "как клиент",
+  "demoProvider": "как поставщик",
+  "features": {
+    "fast": {
+      "title": "Быстро",
+      "description": "Запись за 30 секунд"
+    },
+    "simple": {
+      "title": "Просто",
+      "description": "Никаких регистраций клиентам"
+    },
+    "free": {
+      "title": "Бесплатно",
+      "description": "Все, всем и всегда"
+    }
+  },
+  "footer": {
+    "contact": "по всем вопросам"
+  }
+}

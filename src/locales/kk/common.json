@@ -1,0 +1,39 @@
+{
+  "buttons": {
+    "save": "Сақтау",
+    "cancel": "Болдырмау",
+    "delete": "Жою",
+    "edit": "Өңдеу",
+    "next": "Келесі",
+    "back": "Артқа",
+    "confirm": "Растау",
+    "close": "Жабу",
+    "add": "Қосу",
+    "remove": "Алып тастау",
+    "update": "Жаңарту"
+  },
+  "days": {
+    "monday": "Дүйсенбі",
+    "tuesday": "Сейсенбі",
+    "wednesday": "Сәрсенбі",
+    "thursday": "Бейсенбі",
+    "friday": "Жұма",
+    "saturday": "Сенбі",
+    "sunday": "Жексенбі"
+  },
+  "daysShort": {
+    "monday": "Дс",
+    "tuesday": "Сс",
+    "wednesday": "Ср",
+    "thursday": "Бс",
+    "friday": "Жм",
+    "saturday": "Сб",
+    "sunday": "Жк"
+  },
+  "loading": "Жүктелуде...",
+  "error": "Қате",
+  "success": "Сәтті",
+  "noData": "Деректер жоқ",
+  "required": "Міндетті өріс",
+  "optional": "Міндетті емес"
+}

@@ -1,0 +1,50 @@
+{
+  "steps": {
+    "selectService": "ВЫБОР УСЛУГИ",
+    "selectDateTime": "МАСТЕР, ДАТА И ВРЕМЯ",
+    "confirm": "ПОДТВЕРЖДЕНИЕ ЗАПИСИ"
+  },
+  "errors": {
+    "businessNotFound": "Бизнес не найден или временно недоступен",
+    "servicesUnavailable": "Услуги временно недоступны",
+    "invalidLink": "Неверная ссылка",
+    "loadingError": "Ошибка загрузки данных"
+  },
+  "form": {
+    "firstName": "Имя",
+    "phone": "Телефон",
+    "notes": "Примечания",
+    "notesPlaceholder": "Дополнительные пожелания...",
+    "selectMaster": "Выберите мастера",
+    "selectDate": "Выберите дату",
+    "selectTime": "Выберите время",
+    "anyMaster": "Любой мастер"
+  },
+  "labels": {
+    "service": "Услуга",
+    "master": "Мастер",
+    "date": "Дата",
+    "time": "Время",
+    "price": "Цена",
+    "duration": "Длительность",
+    "total": "Итого"
+  },
+  "actions": {
+    "bookNow": "Записаться",
+    "selectService": "Выбрать услугу",
+    "changeService": "Изменить услугу",
+    "changeMaster": "Изменить мастера",
+    "changeTime": "Изменить время"
+  },
+  "messages": {
+    "bookingSuccess": "Запись успешно создана!",
+    "bookingError": "Ошибка при создании записи",
+    "noAvailableSlots": "Нет доступных слотов",
+    "selectServiceFirst": "Сначала выберите услугу"
+  },
+  "units": {
+    "minutes": "мин",
+    "hours": "ч",
+    "tenge": "₸"
+  }
+}

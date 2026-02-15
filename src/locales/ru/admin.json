@@ -1,0 +1,92 @@
+{
+  "navigation": {
+    "dashboard": "Панель управления",
+    "setup": "Настройка",
+    "settings": "Настройки",
+    "logout": "Выйти"
+  },
+  "dashboard": {
+    "title": "Панель управления",
+    "todayBookings": "Записи на сегодня",
+    "upcomingBookings": "Предстоящие записи",
+    "recentBookings": "Последние записи",
+    "noBookings": "Нет записей",
+    "stats": {
+      "totalBookings": "Всего записей",
+      "todayBookings": "Записей сегодня",
+      "revenue": "Выручка",
+      "clients": "Клиентов"
+    }
+  },
+  "setup": {
+    "title": "Настройка бизнеса",
+    "services": {
+      "title": "Услуги",
+      "addService": "Добавить услугу",
+      "editService": "Редактировать услугу",
+      "deleteService": "Удалить услугу",
+      "noServices": "Услуги не добавлены",
+      "serviceName": "Название услуги",
+      "servicePrice": "Цена",
+      "serviceDuration": "Длительность",
+      "serviceDescription": "Описание"
+    },
+    "masters": {
+      "title": "Мастера",
+      "addMaster": "Добавить мастера",
+      "editMaster": "Редактировать мастера",
+      "deleteMaster": "Удалить мастера",
+      "noMasters": "Мастера не добавлены",
+      "masterName": "Имя мастера",
+      "masterPhone": "Телефон",
+      "masterServices": "Оказываемые услуги"
+    },
+    "schedule": {
+      "title": "Расписание",
+      "workingHours": "Рабочие часы",
+      "updateSchedule": "Обновить расписание"
+    }
+  },
+  "settings": {
+    "title": "Настройки",
+    "businessInfo": "Информация о бизнесе",
+    "account": "Аккаунт",
+    "notifications": "Уведомления",
+    "booking": "Настройки записи",
+    "saveChanges": "Сохранить изменения",
+    "changesSaved": "Изменения сохранены",
+    "bookingLink": "Ссылка для записи"
+  },
+  "actions": {
+    "add": "Добавить",
+    "edit": "Редактировать",
+    "delete": "Удалить",
+    "save": "Сохранить",
+    "cancel": "Отменить",
+    "confirm": "Подтвердить",
+    "view": "Посмотреть"
+  },
+  "confirmations": {
+    "deleteService": "Вы уверены, что хотите удалить эту услугу?",
+    "deleteMaster": "Вы уверены, что хотите удалить этого мастера?",
+    "deleteBooking": "Вы уверены, что хотите удалить эту запись?",
+    "logout": "Вы уверены, что хотите выйти?"
+  },
+  "booking": {
+    "client": "Клиент",
+    "service": "Услуга",
+    "master": "Мастер",
+    "date": "Дата",
+    "time": "Время",
+    "status": "Статус",
+    "price": "Цена",
+    "notes": "Примечания",
+    "noNotes": "Нет примечаний"
+  },
+  "statuses": {
+    "pending": "Ожидает",
+    "confirmed": "Подтверждено",
+    "cancelled": "Отменено",
+    "completed": "Завершено"
+  }
+}
