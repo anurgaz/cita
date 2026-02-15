@@ -568,3 +568,59 @@ async def seed_demo_data(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Seeding failed: {str(e)}")
+
+class FixScheduleRequest(schemas.BaseModel):
+    business_slug: str
+    working_days: List[int]  # List of working dayOfWeek numbers (0=Mon, 6=Sun)
+
+@router.post("/fix-schedule")
+async def fix_schedule(
+    data: FixScheduleRequest,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(verify_superadmin)
+):
+    """
+    Fix schedule for a business by setting specific days as working.
+    All other days will be set to non-working.
+    """
+    from app.models.business import Business
+    from app.models.schedule import Schedule
+
+    # Get business
+    stmt = select(Business).where(Business.slug == data.business_slug)
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+
+    # Get all schedules
+    stmt = select(Schedule).where(
+        Schedule.business_id == business.id,
+        Schedule.master_id.is_(None)
+    )
+    result = await db.execute(stmt)
+    schedules = result.scalars().all()
+
+    # Update schedules
+    for schedule in schedules:
+        schedule.is_active = schedule.day_of_week in data.working_days
+
+    await db.commit()
+
+    # Return updated schedules
+    days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    return {
+        "business": business.name,
+        "slug": business.slug,
+        "updated_schedule": [
+            {
+                "day": days[s.day_of_week],
+                "dayOfWeek": s.day_of_week,
+                "isActive": s.is_active,
+                "startTime": s.start_time,
+                "endTime": s.end_time
+            }
+            for s in sorted(schedules, key=lambda x: x.day_of_week)
+        ]
+    }
