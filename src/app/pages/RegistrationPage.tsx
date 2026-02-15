@@ -23,6 +23,7 @@ import { QRCodeBlock } from "../components/common/QRCodeBlock";
 import { formatPhoneInput, isValidPhone } from "@/utils/phone";
 import { CityAutocomplete, type City } from "../components/common/CityAutocomplete";
 import { AddressAutocomplete } from "../components/common/AddressAutocomplete";
+import { analytics } from "../../utils/analytics";
 
 interface Category {
   id: string;
@@ -110,7 +111,6 @@ export function RegistrationPage() {
 
   // Track page view
   useEffect(() => {
-    const { analytics } = require('../../utils/analytics');
     analytics.pageView('/register', 'Регистрация бизнеса');
   }, []);
 
