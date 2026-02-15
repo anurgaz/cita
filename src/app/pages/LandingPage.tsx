@@ -146,7 +146,10 @@ export function LandingPage() {
         </p>
 
         <button
-          onClick={() => navigate('/register')}
+          onClick={() => {
+            analytics.trackCTAClick('create_schedule', 'hero');
+            navigate('/register');
+          }}
           className="w-full max-w-sm bg-[#ff3131] text-white border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:bg-[#e02828] transition-colors mx-auto block shadow-lg"
         >
           СОЗДАТЬ РАСПИСАНИЕ
@@ -157,6 +160,7 @@ export function LandingPage() {
           <div className="flex flex-wrap gap-3 justify-center">
             <a
               href="https://cita.kz/7017017001"
+              onClick={() => analytics.trackDemoClick('client')}
               className="px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-sm font-medium text-blue-700 flex items-center gap-2 hover:bg-blue-100 transition-colors"
             >
               <span>👤</span>
@@ -164,6 +168,7 @@ export function LandingPage() {
             </a>
             <a
               href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
+              onClick={() => analytics.trackDemoClick('provider')}
               className="px-4 py-2 bg-orange-50 border border-orange-200 rounded-xl text-sm font-medium text-orange-700 flex items-center gap-2 hover:bg-orange-100 transition-colors"
             >
               <span>🏢</span>

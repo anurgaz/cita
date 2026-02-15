@@ -1,0 +1,27 @@
+{
+  "name": "Cita.kz - Онлайн запись для бизнеса",
+  "short_name": "Cita",
+  "description": "Система онлайн-бронирования для салонов красоты, барбершопов и сервисов в Казахстане",
+  "start_url": "/hey",
+  "display": "standalone",
+  "background_color": "#FFF7ED",
+  "theme_color": "#ff3131",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "lang": "ru",
+  "dir": "ltr"
+}
