@@ -7,12 +7,9 @@ import {
   Clock,
   Hand,
   Users,
-  Calendar,
-  FileText,
   Loader2,
   ArrowRight,
   ArrowLeft,
-  Menu,
   QrCode
 } from "lucide-react";
 import { authAPI, scheduleAPI, mastersAPI } from "@/services/api";
@@ -541,63 +538,72 @@ export function RegistrationPage() {
     );
   }
 
+  const stepTitles = {
+    business: "О БИЗНЕСЕ",
+    catalog: "УСЛУГИ И МАСТЕРА",
+    schedule: "РАСПИСАНИЕ"
+  };
+
+  const stepNumber = activeTab === "business" ? 1 : activeTab === "catalog" ? 2 : 3;
+
+  const handleStepClick = (step: number) => {
+    if (step === 1) setActiveTab("business");
+    else if (step === 2) setActiveTab("catalog");
+    else if (step === 3) setActiveTab("schedule");
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100">
-      {/* Header */}
-      <div className="bg-[#ff3131] text-white px-4 sm:px-8 py-4 sm:py-6">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate("/hey")}
-              className="p-2 hover:bg-white hover:bg-opacity-20 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-6xl bg-white rounded-3xl shadow-2xl overflow-hidden">
+        {/* Header with Stepper */}
+        <div className="bg-[rgb(244,203,203)] text-white rounded-t-3xl px-6 py-4 relative">
+          <div className="flex items-center justify-between min-h-[80px]">
             <div className="flex items-center gap-3">
-              <img src={logo} alt="Cita" className="w-10 h-10 sm:w-12 sm:h-12" />
-              <div>
-                <h1 className="text-xl sm:text-2xl font-bold">Регистрация</h1>
-                <p className="text-red-100 text-sm hidden sm:block">Настройте ваш бизнес</p>
+              <img
+                src={logo}
+                alt="Cita Logo"
+                className="w-16 h-16 object-contain"
+              />
+              <div className="hidden sm:block">
+                <h1 className="text-xl font-bold text-gray-800">Регистрация</h1>
+                <p className="text-sm text-gray-600">{stepTitles[activeTab]}</p>
               </div>
+            </div>
+            <div className="flex gap-2">
+              {[1, 2, 3].map((step) => {
+                const canClick = step < stepNumber;
+                return (
+                  <button
+                    key={step}
+                    onClick={() => canClick && handleStepClick(step)}
+                    disabled={!canClick}
+                    className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center text-xl font-bold transition-all shadow-sm ${
+                      step === stepNumber
+                        ? "bg-[#ff3131] text-white transform scale-105"
+                        : step < stepNumber
+                        ? "bg-white text-[#ff3131] cursor-pointer hover:bg-[#ff3131]/10"
+                        : "bg-white text-[#ff3131] opacity-50"
+                    }`}
+                  >
+                    {step}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Error Message */}
-      {error && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 mt-4">
-          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-700 text-sm">{error}</p>
+        {/* Error Message */}
+        {error && (
+          <div className="px-6 pt-4">
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-700 text-sm">{error}</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tabs */}
-      <div className="bg-white border-b border-gray-200 px-4 sm:px-8 py-4 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto flex flex-wrap gap-2">
-          {[
-            { id: "business", label: "О бизнесе", icon: FileText },
-            { id: "catalog", label: "Услуги и Мастера", icon: Menu },
-            { id: "schedule", label: "Расписание", icon: Calendar },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3 py-2 font-medium transition-colors rounded-lg text-sm flex items-center gap-2 ${activeTab === tab.id
-                ? "bg-[#ff3131] text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-            >
-              <tab.icon className="w-4 h-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
+        {/* Content */}
+        <div className="relative bg-gray-50 min-h-[600px] flex flex-col p-6">
         {/* Business Info Tab */}
         {activeTab === "business" && (
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
@@ -835,53 +841,54 @@ export function RegistrationPage() {
 
           </>
         )}
-      </div>
+        </div>
 
-      {/* Footer */}
-      <div className="bg-white border-t border-gray-200 px-4 sm:px-8 py-4 sticky bottom-0">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          {activeTab !== "business" ? (
-            <button
-              onClick={goToPrevTab}
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Назад</span>
-            </button>
-          ) : (
-            <div />
-          )}
+        {/* Footer */}
+        <div className="bg-white border-t border-gray-200 px-6 py-4 rounded-b-3xl">
+          <div className="flex items-center justify-between">
+            {activeTab !== "business" ? (
+              <button
+                onClick={goToPrevTab}
+                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Назад</span>
+              </button>
+            ) : (
+              <div />
+            )}
 
-          {activeTab === "schedule" ? (
-            <button
-              onClick={handleSave}
-              disabled={isLoading || businessName.length < 3 || !isValidPhone(businessPhone)}
-              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Регистрация...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Завершить регистрацию</span>
-                </>
-              )}
-            </button>
-          ) : (
-            <button
-              onClick={goToNextTab}
-              disabled={activeTab === "business" && (businessName.length < 3 || !isValidPhone(businessPhone))}
-              className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-            >
-              <span>Далее</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
+            {activeTab === "schedule" ? (
+              <button
+                onClick={handleSave}
+                disabled={isLoading || businessName.length < 3 || !isValidPhone(businessPhone)}
+                className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Регистрация...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Завершить регистрацию</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={goToNextTab}
+                disabled={activeTab === "business" && (businessName.length < 3 || !isValidPhone(businessPhone))}
+                className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              >
+                <span>Далее</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div >
+    </div>
   );
 }
