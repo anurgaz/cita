@@ -583,9 +583,6 @@ async def fix_schedule(
     Fix schedule for a business by setting specific days as working.
     All other days will be set to non-working.
     """
-    from app.models.business import Business
-    from app.models.schedule import Schedule
-
     # Get business
     stmt = select(Business).where(Business.slug == data.business_slug)
     result = await db.execute(stmt)
