@@ -7,6 +7,8 @@ import { MasterDateTimeStep, type MasterDateTimeContactData } from '@/app/compon
 import { ConfirmationStep } from '@/app/components/ConfirmationStep';
 import { publicAPI } from '@/services/api';
 import { saveBooking, getPendingBookingsForBusiness, updateBookingStatus, getClientInfo } from '@/utils/clientStorage';
+import { useTranslation } from '@/hooks/useTranslation';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 interface Service {
     id: string;
@@ -33,6 +35,7 @@ interface ServiceData {
 export function BookingPage() {
     const { slug } = useParams<{ slug: string }>();
     const { executeRecaptcha } = useGoogleReCaptcha();
+    const { t } = useTranslation('booking');
     const [currentStep, setCurrentStep] = useState(1);
     const [serviceData, setServiceData] = useState<ServiceData | null>(null);
     const [masterDateTimeData, setMasterDateTimeData] = useState<MasterDateTimeContactData | null>(null);
@@ -48,7 +51,7 @@ export function BookingPage() {
     useEffect(() => {
         const loadBusinessData = async () => {
             if (!slug) {
-                setError('Неверная ссылка');
+                setError(t('errors.invalidLink'));
                 setLoading(false);
                 return;
             }
@@ -73,7 +76,7 @@ export function BookingPage() {
                 setError(null);
             } catch (err) {
                 console.error('Error loading business data:', err);
-                setError('Бизнес не найден или временно недоступен');
+                setError(t('errors.businessNotFound'));
             } finally {
                 setLoading(false);
             }
@@ -142,7 +145,7 @@ export function BookingPage() {
 
     const handleConfirm = useCallback(async (contactData?: { firstName: string; phone: string; notes: string }) => {
         if (!slug || !serviceData || !masterDateTimeData || !contactData) {
-            alert('Не все данные заполнены');
+            alert(t('messages.selectServiceFirst'));
             return;
         }
 
@@ -189,7 +192,7 @@ export function BookingPage() {
                 status: 'pending',
             });
         } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Ошибка при создании записи';
+            const errorMessage = err instanceof Error ? err.message : t('messages.bookingError');
             alert(errorMessage);
         }
     }, [slug, serviceData, masterDateTimeData, executeRecaptcha, businessName]);
@@ -242,7 +245,7 @@ export function BookingPage() {
     }, [currentStep, serviceData, masterDateTimeData, loading]);
 
     if (loading) {
-        return <div className="min-h-screen flex items-center justify-center">Загрузка...</div>;
+        return <div className="min-h-screen flex items-center justify-center">{t('common:loading')}</div>;
     }
 
     if (error) {
@@ -254,9 +257,9 @@ export function BookingPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </div>
-                    <h2 className="text-xl font-bold text-gray-800 mb-2">Страница не найдена</h2>
+                    <h2 className="text-xl font-bold text-gray-800 mb-2">{t('errors.businessNotFound')}</h2>
                     <p className="text-gray-600 mb-4">{error}</p>
-                    <p className="text-sm text-gray-500">Проверьте правильность ссылки</p>
+                    <p className="text-sm text-gray-500">{t('errors.invalidLink')}</p>
                 </div>
             </div>
         );
@@ -272,8 +275,8 @@ export function BookingPage() {
                         </svg>
                     </div>
                     <h2 className="text-xl font-bold text-gray-800 mb-2">{businessName}</h2>
-                    <p className="text-gray-600 mb-4">Услуги временно недоступны</p>
-                    <p className="text-sm text-gray-500">Заведение еще не добавило услуги. Пожалуйста, свяжитесь с владельцем.</p>
+                    <p className="text-gray-600 mb-4">{t('errors.servicesUnavailable')}</p>
+                    <p className="text-sm text-gray-500">{t('messages.noAvailableSlots')}</p>
                 </div>
             </div>
         );
@@ -298,13 +301,16 @@ export function BookingPage() {
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
             <div className="w-full max-w-6xl bg-white rounded-3xl shadow-2xl overflow-hidden">
+                <div className="flex justify-end p-4 bg-white">
+                    <LanguageSwitcher />
+                </div>
                 <AppHeader
                     currentStep={currentStep}
                     totalSteps={3}
                     stepTitle={
-                        currentStep === 1 ? "ВЫБОР УСЛУГИ" :
-                            currentStep === 2 ? "МАСТЕР, ДАТА И ВРЕМЯ" :
-                                "ПОДТВЕРЖДЕНИЕ ЗАПИСИ"
+                        currentStep === 1 ? t('steps.selectService') :
+                            currentStep === 2 ? t('steps.selectDateTime') :
+                                t('steps.confirm')
                     }
                     onStepClick={!isBookingConfirmed ? handleStepClick : undefined}
                 />
