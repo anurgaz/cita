@@ -340,6 +340,9 @@ export const bookingsAPI = {
 
 export const scheduleAPI = {
     getAll: (masterId?: string) => apiCall<Schedule[]>(`/schedule${masterId ? `?master_id=${masterId}` : ''}`),
+    getMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule?master_id=${masterId}`),
+    createMasterSchedule: (masterId: string) => apiCall<Schedule[]>(`/schedule/master/${masterId}`, { method: 'POST' }),
+    deleteMasterSchedule: (masterId: string) => apiCall<void>(`/schedule/master/${masterId}`, { method: 'DELETE' }),
     update: (id: string, data: any) => apiCall<Schedule>(`/schedule/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 };
 
