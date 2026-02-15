@@ -1,39 +1,33 @@
 {
-  "title": "Бизнесті тіркеу",
+  "title": "Тіркеу",
   "steps": {
-    "businessInfo": "Бизнес туралы ақпарат",
-    "ownerInfo": "Иесі туралы ақпарат",
-    "schedule": "Жұмыс кестесі"
+    "businessInfo": "БИЗНЕС ТУРАЛЫ",
+    "catalog": "ҚЫЗМЕТТЕР МЕН ШЕБЕРЛЕР",
+    "schedule": "КЕСТЕ"
   },
   "fields": {
     "businessName": {
-      "label": "Бизнес атауы",
-      "placeholder": "Мысалы: Сұлулық салоны 'Стиль'"
+      "label": "Мекеме атауы",
+      "placeholder": "Атауы (3-20 таңба)",
+      "minLength": "Кемінде 3 таңба",
+      "charCounter": "таңба"
     },
-    "slug": {
-      "label": "Жазылу сілтемесі",
-      "placeholder": "salon-stil",
-      "prefix": "cita.kz/"
-    },
-    "category": {
-      "label": "Санат",
-      "placeholder": "Санатты таңдаңыз"
-    },
-    "description": {
-      "label": "Сипаттама",
-      "placeholder": "Бизнесіңіз туралы айтып беріңіз..."
+    "city": {
+      "label": "Қала",
+      "placeholder": "Қаланы таңдаңыз"
     },
     "address": {
       "label": "Мекенжайы",
-      "placeholder": "Көше, үй, офис"
+      "placeholder": "Көше, үй"
     },
     "phone": {
       "label": "Телефон",
-      "placeholder": "+7 (___) ___-__-__"
+      "placeholder": "+7 701 722 18 93",
+      "invalid": "Телефон нөмірін дұрыс енгізіңіз"
     },
     "email": {
       "label": "Email",
-      "placeholder": "your@email.com"
+      "placeholder": "email@example.com"
     },
     "password": {
       "label": "Құпия сөз",
@@ -43,47 +37,55 @@
       "label": "Құпия сөзді растаңыз",
       "placeholder": "Құпия сөзді қайталаңыз"
     },
-    "ownerName": {
-      "label": "Иесінің аты",
-      "placeholder": "Сіздің атыңыз"
+    "description": {
+      "label": "Сипаттама",
+      "placeholder": "Мекенжайыңыздың нақты мәліметтерін жаза аласыз"
     }
   },
+  "businessInfoTitle": "Бизнес туралы ақпарат",
+  "catalog": {
+    "title": "Қызметтер мен шеберлерді баптау",
+    "subtitle": "Қызметтер мен шеберлерді қосып, олардың арасында байланыс орнатыңыз."
+  },
   "schedule": {
-    "title": "Жұмыс кестесін реттеңіз",
-    "workingHours": "Жұмыс уақыты",
-    "from": "бастап",
-    "to": "дейін",
+    "title": "Жұмыс уақыты",
+    "general": "Жалпы",
+    "generalScheduleInfo": "Мекеменің жалпы кестесін баптау. Бұл кесте барлық шеберлерге әдепкі бойынша қолданылады.",
+    "masterScheduleInfo": "Шебер үшін жеке кесте баптау:",
+    "applyToAllDays": "Дүйсенбіні барлық күндерге қолдану",
     "closed": "Демалыс",
-    "open": "Ашық"
+    "breakLabel": "Үзіліс:"
   },
   "actions": {
-    "continue": "Жалғастыру",
+    "next": "Келесі",
     "back": "Артқа",
-    "register": "Тіркелу",
-    "finish": "Аяқтау"
+    "save": "Тіркеуді аяқтау",
+    "saving": "Тіркелуде...",
+    "login": "Басқару панеліне кіру"
   },
   "success": {
-    "title": "Құттықтаймыз!",
-    "subtitle": "Бизнесіңіз сәтті тіркелді",
-    "yourLink": "Жазылуға арналған сілтемеңіз:",
-    "copyLink": "Сілтемені көшіру",
-    "goToDashboard": "Басқару панеліне өту",
-    "shareInfo": "Клиенттермен онлайн жазылу үшін осы сілтемені бөлісіңіз"
+    "title": "Тіркеу сәтті аяқталды!",
+    "subtitle": "Конфигурацияңыз сақталды",
+    "yourDashboard": "Сіздің кабинетіңіз:",
+    "linkForClients": "Клиенттерге арналған сілтеме:",
+    "qrTitle": "Клиенттерге арналған QR",
+    "qrDescription": "Басып шығарып, көрнекті жерге орналастырыңыз",
+    "telegramSubscribe": "Хабарландыруларға жазылыңыз",
+    "whatNext": "Келесі қадам не?",
+    "step1": "Сілтемені әлеуметтік желілерде жариялаңыз",
+    "step2": "Жазбаларды басқару үшін басқару панеліне кіріңіз",
+    "step3": "Клиенттерден брондау қабылдауды бастаңыз"
   },
   "validation": {
-    "required": "Бұл өріс міндетті",
-    "businessNameRequired": "Бизнес атауын енгізіңіз",
-    "slugRequired": "Сілтемені енгізіңіз",
-    "slugInvalid": "Сілтеме тек латын әріптері, сандар және сызықшадан тұруы мүмкін",
-    "slugTaken": "Бұл сілтеме бос емес",
-    "emailInvalid": "Email форматы дұрыс емес",
-    "emailTaken": "Бұл email қолданыста",
-    "passwordTooShort": "Құпия сөз кемінде 6 таңбадан тұруы керек",
+    "businessNameRequired": "Мекеме атауын енгізіңіз",
+    "phoneRequired": "Телефон нөмірін енгізіңіз",
+    "emailRequired": "Email енгізіңіз",
+    "passwordRequired": "Құпия сөзді енгізіңіз",
     "passwordsDoNotMatch": "Құпия сөздер сәйкес келмейді",
-    "phoneInvalid": "Телефон форматы дұрыс емес"
+    "passwordTooShort": "Құпия сөз кемінде 6 таңбадан тұруы керек",
+    "addAtLeastOneMaster": "Жазбаларды қабылдау үшін кемінде бір шебер қосыңыз"
   },
   "errors": {
-    "registrationFailed": "Тіркеу қатесі. Қайталап көріңіз.",
-    "networkError": "Желі қатесі. Интернет байланысын тексеріңіз."
+    "registrationFailed": "Тіркеу кезінде қате"
   }
 }

@@ -21,6 +21,8 @@ import { formatPhoneInput, isValidPhone } from "@/utils/phone";
 import { CityAutocomplete, type City } from "../components/common/CityAutocomplete";
 import { AddressAutocomplete } from "../components/common/AddressAutocomplete";
 import { analytics } from "../../utils/analytics";
+import { useTranslation } from '@/hooks/useTranslation';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 interface Category {
   id: string;
@@ -55,6 +57,7 @@ interface WorkingHours {
 }
 
 export function RegistrationPage() {
+  const { t } = useTranslation('registration');
   const { executeRecaptcha } = useGoogleReCaptcha();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<
@@ -81,15 +84,15 @@ export function RegistrationPage() {
   // Categories
   const [categories, setCategories] = useState<Category[]>([]);
 
-  // Working hours
+  // Working hours - days will be translated dynamically in rendering
   const [workingHours, setWorkingHours] = useState<WorkingHours[]>([
-    { day: "Понедельник", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Вторник", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Среда", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Четверг", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Пятница", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Суббота", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Воскресенье", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "monday", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "tuesday", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "wednesday", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "thursday", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "friday", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "saturday", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
+    { day: "sunday", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
   ]);
 
   // Master schedules
@@ -108,8 +111,8 @@ export function RegistrationPage() {
 
   // Track page view
   useEffect(() => {
-    analytics.pageView('/register', 'Регистрация бизнеса');
-  }, []);
+    analytics.pageView('/register', t('title'));
+  }, [t]);
 
   // Working hours update handler
   const updateWorkingHours = (index: number, field: keyof WorkingHours, value: any) => {
@@ -268,32 +271,32 @@ export function RegistrationPage() {
   const handleSave = async () => {
     // Validate required fields
     if (!businessName.trim()) {
-      setError("Введите название заведения");
+      setError(t('validation.businessNameRequired'));
       setActiveTab("business");
       return;
     }
     if (!businessPhone.trim()) {
-      setError("Введите номер телефона");
+      setError(t('validation.phoneRequired'));
       setActiveTab("business");
       return;
     }
     if (!businessEmail.trim()) {
-      setError("Введите email");
+      setError(t('validation.emailRequired'));
       setActiveTab("business");
       return;
     }
     if (!password) {
-      setError("Введите пароль");
+      setError(t('validation.passwordRequired'));
       setActiveTab("business");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Пароли не совпадают");
+      setError(t('validation.passwordsDoNotMatch'));
       setActiveTab("business");
       return;
     }
     if (password.length < 6) {
-      setError("Пароль должен содержать минимум 6 символов");
+      setError(t('validation.passwordTooShort'));
       setActiveTab("business");
       return;
     }
@@ -301,7 +304,7 @@ export function RegistrationPage() {
     // Validate at least one master is added
     const validMasters = masters.filter((m) => m.name.trim());
     if (validMasters.length === 0) {
-      setError("Добавьте хотя бы одного мастера для приема записей");
+      setError(t('validation.addAtLeastOneMaster'));
       setActiveTab("catalog");
       return;
     }
@@ -430,7 +433,7 @@ export function RegistrationPage() {
 
       setShowSuccess(true);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Ошибка при регистрации";
+      const errorMessage = err instanceof Error ? err.message : t('errors.registrationFailed');
       setError(errorMessage);
     } finally {
       setIsLoading(false);
@@ -455,8 +458,8 @@ export function RegistrationPage() {
             <div className="flex justify-center mb-2">
               <span className="text-5xl">🏁</span>
             </div>
-            <h1 className="text-2xl font-bold mb-1">Регистрация успешно завершена!</h1>
-            <p className="text-green-100 text-sm">Ваша конфигурация сохранена</p>
+            <h1 className="text-2xl font-bold mb-1">{t('success.title')}</h1>
+            <p className="text-green-100 text-sm">{t('success.subtitle')}</p>
           </div>
 
           <div className="p-8 space-y-6">
@@ -464,7 +467,7 @@ export function RegistrationPage() {
               {/* URLs Info */}
               <div className="mb-6 space-y-3">
                 <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500 mb-1">Ваш кабинет:</p>
+                  <p className="text-sm text-gray-500 mb-1">{t('success.yourDashboard')}</p>
                   <a
                     href={`https://cita.kz/my/${bookingSlug}`}
                     target="_blank"
@@ -475,7 +478,7 @@ export function RegistrationPage() {
                   </a>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500 mb-1">Ссылка для клиентов:</p>
+                  <p className="text-sm text-gray-500 mb-1">{t('success.linkForClients')}</p>
                   <a
                     href={`https://cita.kz/${bookingSlug}`}
                     target="_blank"
@@ -490,8 +493,8 @@ export function RegistrationPage() {
               <div className="flex justify-center mb-6">
                 <QRCodeBlock
                   url={`https://cita.kz/${bookingSlug}`}
-                  title="QR для клиентов"
-                  description="Распечатайте и разместите на видном месте"
+                  title={t('success.qrTitle')}
+                  description={t('success.qrDescription')}
                 />
               </div>
 
@@ -507,7 +510,7 @@ export function RegistrationPage() {
                     <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.48-.94-2.4-1.54-1.06-.7-.37-1.09.23-1.7.15-.15 2.81-2.57 2.86-2.79.01-.05.01-.24-.09-.34-.1-.1-.25-.07-.38-.04-.53.13-5.38 3.52-5.59 3.69-.3.23-.58.34-.84.34-.27-.01-.79-.15-1.17-.28-.47-.16-.84-.25-.81-.53.02-.15.22-.3.6-.46 2.37-1.03 3.96-1.71 4.76-2.04 2.27-.93 2.75-1.1 3.05-1.1.07 0 .22.02.32.1.09.07.12.16.13.25-.01.07-.01.13-.02.2z" />
                     </svg>
-                    Подпишитесь на уведомления
+                    {t('success.telegramSubscribe')}
                   </a>
                 </div>
               )}
@@ -515,19 +518,19 @@ export function RegistrationPage() {
             </div>
 
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <h3 className="font-semibold text-gray-800 mb-2">Что дальше?</h3>
+              <h3 className="font-semibold text-gray-800 mb-2">{t('success.whatNext')}</h3>
               <ul className="space-y-2 text-sm text-gray-700">
                 <li className="flex items-start gap-2">
                   <span className="text-[#ff3131] mt-1">✓</span>
-                  <span>Опубликуйте вашу ссылку в социальных сетях</span>
+                  <span>{t('success.step1')}</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-[#ff3131] mt-1">✓</span>
-                  <span>Войдите в административную панель для управления записями</span>
+                  <span>{t('success.step2')}</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-[#ff3131] mt-1">✓</span>
-                  <span>Начните принимать бронирования от клиентов</span>
+                  <span>{t('success.step3')}</span>
                 </li>
               </ul>
             </div>
@@ -537,7 +540,7 @@ export function RegistrationPage() {
                 onClick={() => navigate("/")}
                 className="flex-1 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors font-medium"
               >
-                Войти в панель управления
+                {t('actions.login')}
               </button>
             </div>
           </div>
@@ -547,9 +550,9 @@ export function RegistrationPage() {
   }
 
   const stepTitles = {
-    business: "О БИЗНЕСЕ",
-    catalog: "УСЛУГИ И МАСТЕРА",
-    schedule: "РАСПИСАНИЕ"
+    business: t('steps.businessInfo'),
+    catalog: t('steps.catalog'),
+    schedule: t('steps.schedule')
   };
 
   const stepNumber = activeTab === "business" ? 1 : activeTab === "catalog" ? 2 : 3;
@@ -573,11 +576,12 @@ export function RegistrationPage() {
                 className="w-16 h-16 object-contain"
               />
               <div className="hidden sm:block">
-                <h1 className="text-xl font-bold text-gray-800">Регистрация</h1>
+                <h1 className="text-xl font-bold text-gray-800">{t('title')}</h1>
                 <p className="text-sm text-gray-600">{stepTitles[activeTab]}</p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 items-center">
+              <LanguageSwitcher />
               {[1, 2, 3].map((step) => {
                 const canClick = step < stepNumber;
                 return (
@@ -615,10 +619,10 @@ export function RegistrationPage() {
         {/* Business Info Tab */}
         {activeTab === "business" && (
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
-            <h2 className="text-xl font-bold text-gray-800">Информация о бизнесе</h2>
+            <h2 className="text-xl font-bold text-gray-800">{t('businessInfoTitle')}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Название заведения *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.businessName.label')} *</label>
                 <input
                   type="text"
                   value={businessName}
@@ -627,18 +631,18 @@ export function RegistrationPage() {
                     ? 'border-red-400 bg-red-50'
                     : 'border-gray-300'
                     }`}
-                  placeholder="Название (3-20 символов)"
+                  placeholder={t('fields.businessName.placeholder')}
                   maxLength={20}
                 />
                 {businessName.length > 0 && businessName.length < 3 && (
-                  <p className="text-red-500 text-xs mt-1">Минимум 3 символа</p>
+                  <p className="text-red-500 text-xs mt-1">{t('fields.businessName.minLength')}</p>
                 )}
                 {businessName.length > 0 && (
-                  <p className="text-gray-400 text-xs mt-1">{businessName.length}/20 символов</p>
+                  <p className="text-gray-400 text-xs mt-1">{businessName.length}/20 {t('fields.businessName.charCounter')}</p>
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Телефон *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.phone.label')} *</label>
                 <input
                   type="tel"
                   value={businessPhone}
@@ -647,25 +651,25 @@ export function RegistrationPage() {
                     ? 'border-red-400 bg-red-50'
                     : 'border-gray-300'
                     }`}
-                  placeholder="+7 701 722 18 93"
+                  placeholder={t('fields.phone.placeholder')}
                 />
                 {businessPhone.length > 0 && !isValidPhone(businessPhone) && (
-                  <p className="text-red-500 text-xs mt-1">Введите корректный номер телефона</p>
+                  <p className="text-red-500 text-xs mt-1">{t('fields.phone.invalid')}</p>
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.email.label')} *</label>
                 <input
                   type="email"
                   value={businessEmail}
                   onChange={(e) => setBusinessEmail(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder="email@example.com"
+                  placeholder={t('fields.email.placeholder')}
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Город *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.city.label')} *</label>
               <CityAutocomplete
                 value={businessCity}
                 onChange={(city) => {
@@ -673,45 +677,45 @@ export function RegistrationPage() {
                   setBusinessCity(city?.name || "");
                   setBusinessAddress(""); // Clear address when city changes
                 }}
-                placeholder="Выберите город"
+                placeholder={t('fields.city.placeholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Адрес</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.address.label')}</label>
               <AddressAutocomplete
                 value={businessAddress}
                 city={selectedCity}
                 onChange={(address) => setBusinessAddress(address)}
-                placeholder="Улица, дом"
+                placeholder={t('fields.address.placeholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Пароль *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.password.label')} *</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                placeholder="Минимум 6 символов"
+                placeholder={t('fields.password.placeholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Подтвердите пароль *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.confirmPassword.label')} *</label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                placeholder="Повторите пароль"
+                placeholder={t('fields.confirmPassword.placeholder')}
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Описание</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.description.label')}</label>
               <textarea
                 value={businessDescription}
                 onChange={(e) => setBusinessDescription(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
-                placeholder="Тут можете написать точные детали вашего адреса"
+                placeholder={t('fields.description.placeholder')}
               />
             </div>
           </div>
@@ -721,8 +725,8 @@ export function RegistrationPage() {
         {activeTab === "catalog" && (
           <div className="space-y-6">
             <div className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-[#ff3131]">
-              <h3 className="text-lg font-semibold text-gray-800">Настройка услуг и мастеров</h3>
-              <p className="text-gray-600">Добавьте услуги и мастеров, и свяжите их между собой.</p>
+              <h3 className="text-lg font-semibold text-gray-800">{t('catalog.title')}</h3>
+              <p className="text-gray-600">{t('catalog.subtitle')}</p>
             </div>
 
             <CatalogTab
@@ -747,14 +751,14 @@ export function RegistrationPage() {
           <>
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-800">Рабочие часы</h2>
+              <h2 className="text-xl font-bold text-gray-800">{t('schedule.title')}</h2>
               {masters.length > 0 && (
                 <div className="flex gap-2">
                   <button
                     onClick={() => setSelectedMasterForSchedule(null)}
                     className={`px-3 py-1 rounded-lg text-sm transition-colors ${!selectedMasterForSchedule ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
                   >
-                    Общее
+                    {t('schedule.general')}
                   </button>
                   {masters.map(m => (
                     <button
@@ -777,8 +781,8 @@ export function RegistrationPage() {
 
             <div className="p-4 bg-yellow-50 rounded-lg mb-4 text-sm text-yellow-800">
               {selectedMasterForSchedule
-                ? `Настройка индивидуального расписания для мастера: ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
-                : "Настройка общего расписания заведения. Это расписание будет применяться ко всем мастерам по умолчанию."}
+                ? `${t('schedule.masterScheduleInfo')} ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
+                : t('schedule.generalScheduleInfo')}
             </div>
 
             {/* Apply to all days button */}
@@ -787,7 +791,7 @@ export function RegistrationPage() {
               className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
             >
               <Clock className="w-4 h-4" />
-              Применить понедельник ко всем дням
+              {t('schedule.applyToAllDays')}
             </button>
 
             <div className="space-y-2">
@@ -800,7 +804,7 @@ export function RegistrationPage() {
                       onChange={(e) => updateWorkingHours(index, "enabled", e.target.checked)}
                       className="w-4 h-4 text-[#ff3131] rounded focus:ring-[#ff3131]"
                     />
-                    <span className="font-medium text-sm">{wh.day}</span>
+                    <span className="font-medium text-sm">{t(`common:days.${wh.day}`)}</span>
                   </label>
                   {wh.enabled ? (
                     <div className="flex flex-wrap items-center gap-4">
@@ -821,7 +825,7 @@ export function RegistrationPage() {
                       </div>
 
                       <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-                        <span className="text-xs text-gray-500">Перерыв:</span>
+                        <span className="text-xs text-gray-500">{t('schedule.breakLabel')}</span>
                         <input
                           type="time"
                           value={wh.breakStart || ''}
@@ -840,7 +844,7 @@ export function RegistrationPage() {
                       </div>
                     </div>
                   ) : (
-                    <span className="text-sm text-gray-400 italic">Выходной</span>
+                    <span className="text-sm text-gray-400 italic">{t('schedule.closed')}</span>
                   )}
                 </div>
               ))}
@@ -860,7 +864,7 @@ export function RegistrationPage() {
                 className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Назад</span>
+                <span>{t('actions.back')}</span>
               </button>
             ) : (
               <div />
@@ -875,12 +879,12 @@ export function RegistrationPage() {
                 {isLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Регистрация...</span>
+                    <span>{t('actions.saving')}</span>
                   </>
                 ) : (
                   <>
                     <Save className="w-4 h-4" />
-                    <span>Завершить регистрацию</span>
+                    <span>{t('actions.save')}</span>
                   </>
                 )}
               </button>
@@ -890,7 +894,7 @@ export function RegistrationPage() {
                 disabled={activeTab === "business" && (businessName.length < 3 || !isValidPhone(businessPhone))}
                 className="flex items-center gap-2 px-6 py-3 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
               >
-                <span>Далее</span>
+                <span>{t('actions.next')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}
