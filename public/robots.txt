@@ -1,0 +1,14 @@
+# robots.txt for cita.kz
+
+User-agent: *
+Allow: /
+Allow: /hey
+Allow: /register
+Disallow: /my/
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://cita.kz/sitemap.xml
+
+# Crawl-delay
+Crawl-delay: 1

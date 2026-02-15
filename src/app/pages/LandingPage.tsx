@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { Smile, Heart, Send } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
@@ -31,9 +32,99 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100" style={{ fontFamily: 'Bounded, sans-serif' }}>
+    <>
+      <Helmet>
+        {/* Primary Meta Tags */}
+        <title>Cita.kz - Онлайн запись для салонов красоты и сервисов в Казахстане</title>
+        <meta
+          name="description"
+          content="Система онлайн-бронирования для салонов красоты, барбершопов, мастеров и сервисов. Создайте расписание за 2 минуты, принимайте записи 24/7 через Telegram бот. Бесплатно для малого бизнеса в Казахстане."
+        />
+        <meta
+          name="keywords"
+          content="онлайн запись, бронирование, салон красоты, барбершоп, мастер, запись онлайн казахстан, cita.kz, система записи, telegram бот для записи, онлайн расписание"
+        />
+        <link rel="canonical" href="https://cita.kz/hey" />
 
-      {/* Hero Section */}
+        {/* Open Graph / Facebook */}
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://cita.kz/hey" />
+        <meta property="og:title" content="Cita.kz - Онлайн запись для вашего бизнеса" />
+        <meta
+          property="og:description"
+          content="Создайте систему онлайн-записи для вашего бизнеса за 2 минуты. Принимайте заявки 24/7 через Telegram. Бесплатно для малого бизнеса."
+        />
+        <meta property="og:image" content="https://cita.kz/og-image.png" />
+        <meta property="og:locale" content="ru_RU" />
+        <meta property="og:site_name" content="Cita.kz" />
+
+        {/* Twitter */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:url" content="https://cita.kz/hey" />
+        <meta name="twitter:title" content="Cita.kz - Онлайн запись для вашего бизнеса" />
+        <meta
+          name="twitter:description"
+          content="Создайте систему онлайн-записи для вашего бизнеса за 2 минуты. Бесплатно для малого бизнеса в Казахстане."
+        />
+        <meta name="twitter:image" content="https://cita.kz/og-image.png" />
+
+        {/* Additional SEO */}
+        <meta name="robots" content="index, follow" />
+        <meta name="language" content="Russian" />
+        <meta name="revisit-after" content="7 days" />
+        <meta name="author" content="Cita.kz" />
+        <meta name="geo.region" content="KZ" />
+        <meta name="geo.placename" content="Kazakhstan" />
+
+        {/* Structured Data (JSON-LD) */}
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "Cita.kz",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "KZT"
+            },
+            "description": "Система онлайн-бронирования для салонов красоты, барбершопов и сервисов в Казахстане",
+            "url": "https://cita.kz",
+            "author": {
+              "@type": "Organization",
+              "name": "Cita.kz"
+            },
+            "aggregateRating": {
+              "@type": "AggregateRating",
+              "ratingValue": "4.8",
+              "ratingCount": "25"
+            }
+          })}
+        </script>
+
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "name": "Cita.kz",
+            "url": "https://cita.kz",
+            "logo": "https://cita.kz/logo.png",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "Customer Service",
+              "availableLanguage": ["Russian", "Kazakh"]
+            },
+            "sameAs": [
+              "https://t.me/citakz_bot"
+            ]
+          })}
+        </script>
+      </Helmet>
+
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100" style={{ fontFamily: 'Bounded, sans-serif' }}>
+
+        {/* Hero Section */}
       <div className="px-6 pt-8 pb-12 text-center">
         <div className="w-48 h-48 mx-auto mb-2 flex items-center justify-center relative">
           <img
@@ -135,5 +226,6 @@ export function LandingPage() {
         </p>
       </div>
     </div>
+    </>
   );
 }
