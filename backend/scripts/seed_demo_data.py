@@ -318,6 +318,14 @@ class DemoDataSeeder:
         end: str
     ):
         """Create schedule for master (idempotent)"""
+        # IMPORTANT: Delete ALL old schedules for this master first
+        # This fixes the issue with mixed weekday numbering (old: 0=Sunday, new: 0=Monday)
+        from sqlalchemy import delete
+        delete_stmt = delete(Schedule).where(Schedule.master_id == master.id)
+        await self.db.execute(delete_stmt)
+        await self.db.flush()
+        logger.info(f"  ✓ Cleared old schedules for {master.name}")
+
         for day in days:
             # Check if schedule exists
             stmt = select(Schedule).where(
