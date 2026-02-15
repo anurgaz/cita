@@ -169,7 +169,7 @@ export function LandingPage() {
             <a
               href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
               onClick={() => analytics.trackDemoClick('provider')}
-              className="px-4 py-2 bg-orange-50 border border-orange-200 rounded-xl text-sm font-medium text-orange-700 flex items-center gap-2 hover:bg-orange-100 transition-colors"
+              className="px-4 py-2 bg-green-50 border border-green-200 rounded-xl text-sm font-medium text-green-700 flex items-center gap-2 hover:bg-green-100 transition-colors"
             >
               <span>🏢</span>
               как поставщик
