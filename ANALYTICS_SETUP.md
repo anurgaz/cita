@@ -1,176 +1,158 @@
 # Настройка аналитики для production
 
-## Yandex Metrika (уже настроено ✅)
+## ✅ Google Analytics 4 (настроено)
+
+### Property: cita.kz
+- **Measurement ID**: `G-BLCSLLL7XS`
+- **Stream ID**: 13612467601
+- **URL**: https://cita.kz
+
+### Отслеживаемые страницы:
+- **Главная**: `/hey` (основной фокус! 🎯)
+- Регистрация: `/register`
+- Бронирование: `/{slug}`
+
+### События отслеживаются автоматически:
+1. `page_view` - просмотры страниц
+2. `business_registered` - регистрация бизнеса (конверсия)
+3. `booking_created` - создание бронирования (конверсия)
+4. `cta_click` - клики по кнопкам CTA
+5. `demo_clicked` - клики по демо ссылкам
+6. `sign_up` - регистрации (e-commerce)
+7. `purchase` - бронирования (e-commerce)
+
+---
+
+## ✅ Yandex Metrika (настроено)
 
 ### Счетчик: 106840940
+- Webvisor: ✅
+- Clickmap: ✅
+- Auto-goals: ✅
+- E-commerce: ✅
 
-Код счетчика уже добавлен в код проекта (`src/utils/analytics.ts`).
+Все события дублируются в Yandex Metrika через `reachGoal`.
 
-### Автоматические цели включены ✅
+---
 
-Yandex Metrika будет автоматически отслеживать:
-- Клики по кнопкам
-- Отправки форм
-- Достижение целей (auto-goals)
+## 🚀 Добавление в GitHub Secrets (ОБЯЗАТЕЛЬНО!)
 
-### Дополнительные события (реализовано в коде):
-
-Все эти события отправляются через `ym(106840940, 'reachGoal', eventName)`:
-
-1. **business_registered** - регистрация бизнеса 🎯
-2. **booking_created** - создание бронирования 🎯
-3. **cta_click** - клик по CTA кнопкам
-4. **demo_clicked** - клик по демо (client/provider)
-5. **form_start** - начало заполнения формы
-6. **form_submit** - отправка формы
-7. **error** - ошибки приложения
-8. **engagement** - время на странице
-9. **scroll** - глубина скролла
-
-## Добавление в GitHub Secrets
-
-### 1. Перейти в настройки репозитория:
+### 1. Открой настройки:
 ```
 https://github.com/anurgaz/cita/settings/secrets/actions
 ```
 
-### 2. Добавить секрет `VITE_YANDEX_METRIKA_ID`:
-- Name: `VITE_YANDEX_METRIKA_ID`
+### 2. Добавь ОБА секрета:
+
+#### Secret #1: Google Analytics
+- Name: `VITE_GA_MEASUREMENT_ID`
+- Value: `G-BLCSLLL7XS`
+
+#### Secret #2: Yandex Metrika
+- Name: `VITE_YANDEX_METRIKA_ID`  
 - Value: `106840940`
-- Click "Add secret"
 
-### 3. Обновить `.github/workflows/deploy.yml`:
-
-Найти секцию `Build Frontend` и убедиться что есть:
-
-```yaml
-- name: Install Dependencies & Build Frontend
-  env:
-    VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
-    VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-    VITE_YANDEX_METRIKA_ID: ${{ secrets.VITE_YANDEX_METRIKA_ID }}  # ← Добавить
-  run: |
-    npm ci
-    npm run build
+### 3. Триггерни деплой
+После добавления секретов сделай пустой коммит:
+```bash
+git commit --allow-empty -m "chore: trigger deploy for analytics"
+git push
 ```
 
-### 4. После деплоя проверить:
+---
 
-Открыть https://cita.kz/hey и в консоли браузера должно быть:
+## ✅ Проверка после деплоя
+
+### 1. Открой https://cita.kz/hey
+
+### 2. Открой консоль (F12)
+Должно быть:
 ```
-✅ Google Analytics initialized: G-XXXXXXXXXX
+✅ Google Analytics initialized: G-BLCSLLL7XS
 ✅ Yandex Metrika initialized: 106840940
+📊 Page View: /hey
 ```
 
-## Google Analytics 4 (TODO)
+### 3. Проверь Google Analytics
+```
+https://analytics.google.com/analytics/web/#/p427909181/realtime
+```
+- Перейди в "Realtime" → должны появиться визиты на /hey
 
-### Создать GA4 property:
+### 4. Проверь Yandex Metrika
+```
+https://metrika.yandex.ru/dashboard?id=106840940
+```
+- Должны появиться визиты
 
-1. Перейти: https://analytics.google.com
-2. Создать property для "cita.kz"
-3. Получить Measurement ID (формат: G-XXXXXXXXXX)
-4. Добавить в GitHub Secrets:
-   - Name: `VITE_GA_MEASUREMENT_ID`
-   - Value: `G-XXXXXXXXXX`
+---
 
-### Настроить конверсии в GA4:
+## 📊 Ключевые метрики для отслеживания
 
-После запуска отметить как конверсии:
-- `business_registered`
-- `booking_created`
-- `purchase` (e-commerce)
-- `sign_up` (регистрации)
+### Конверсии (/hey → регистрация):
+1. Визиты на `/hey`
+2. Клики по "СОЗДАТЬ РАСПИСАНИЕ" (`cta_click`)
+3. Переходы на `/register`
+4. Завершенные регистрации (`business_registered`)
 
-## Проверка работы аналитики
+### Конверсия = регистрации / визиты на /hey
+
+### Дополнительно:
+- CTR демо ссылок (`demo_clicked` / page_views)
+- Bounce rate на `/hey`
+- Время на странице
+- Scroll depth
+
+---
+
+## 🎯 Настройка целей
+
+### Google Analytics 4:
+1. Перейти: Admin → Events → Mark as conversion
+2. Отметить как конверсии:
+   - `business_registered` ⭐
+   - `booking_created` ⭐
+   - `purchase` (e-commerce)
 
 ### Yandex Metrika:
-1. Открыть: https://metrika.yandex.ru/dashboard?id=106840940
-2. Перейти в "Отчеты" → "Стандартные отчеты" → "Содержание"
-3. Должны появиться визиты на cita.kz/hey
+Автоматические цели уже включены ✅
 
-### События (Goals):
-1. "Отчеты" → "Конверсии" → "Цели"
-2. Должны появиться события: business_registered, booking_created и т.д.
+---
 
-### Webvisor:
-1. "Отчеты" → "Стандартные отчеты" → "Вебвизор"
-2. Можно смотреть записи сессий пользователей
+## 🐛 Troubleshooting
 
-## Tracking в коде
+### Если GA не работает:
 
-### Примеры использования:
+1. ✅ Секрет `VITE_GA_MEASUREMENT_ID` добавлен в GitHub?
+2. ✅ Деплой произошел ПОСЛЕ добавления секрета?
+3. ✅ В консоли появляется "GA initialized"?
+4. ✅ Realtime показывает визиты?
 
-```typescript
-import { analytics } from '@/utils/analytics';
+### Если YM не работает:
 
-// Page view
-analytics.pageView('/booking', 'Booking Page');
+1. ✅ Секрет `VITE_YANDEX_METRIKA_ID` добавлен?
+2. ✅ В консоли появляется "YM initialized: 106840940"?
+3. ✅ Дашборд YM показывает визиты?
 
-// Conversion events
-analytics.trackBusinessRegistration({
-  businessName: 'Салон красоты',
-  email: 'test@example.com',
-  phone: '+77001234567',
-  slug: '7001234567'
-});
+### Проверка переменных окружения:
 
-analytics.trackBooking({
-  businessSlug: '7001234567',
-  serviceName: 'Стрижка',
-  servicePrice: 5000,
-  masterName: 'Иван',
-  date: '2026-02-20',
-  time: '14:00'
-});
-
-// CTA clicks
-analytics.trackCTAClick('create_schedule', 'hero');
-
-// Demo clicks
-analytics.trackDemoClick('client'); // or 'provider'
-
-// Errors
-analytics.trackError('api_error', 'Failed to fetch', false);
+Открой https://cita.kz/hey и в консоли выполни:
+```javascript
+console.log(window.GA_MEASUREMENT_ID);        // G-BLCSLLL7XS
+console.log(window.YANDEX_METRIKA_ID);        // 106840940
 ```
 
-## Дополнительные возможности
+Если показывает `%VITE_...%` - значит секреты не добавлены!
 
-### User ID tracking:
-```typescript
-// После логина
-analytics.setUserId(user.id);
-```
+---
 
-### User properties:
-```typescript
-analytics.setUserProperties({
-  user_role: 'business_owner',
-  subscription: 'free',
-  business_category: 'beauty_salon'
-});
-```
+## 📈 Ожидаемые результаты
 
-### Scroll tracking:
-```typescript
-// При достижении 75% страницы
-analytics.trackScrollDepth(75);
-```
+После настройки:
+- ✅ Каждый визит на `/hey` логируется
+- ✅ Клики по всем кнопкам отслеживаются
+- ✅ Регистрации считаются как конверсии
+- ✅ Webvisor записывает сессии пользователей
+- ✅ Можно анализировать поведение и оптимизировать
 
-## Метрики успеха
-
-После запуска отслеживать:
-
-1. **Конверсия регистраций**: visitors → business_registered
-2. **Конверсия бронирований**: visitors → booking_created
-3. **CTR демо**: demo_clicked / page_views
-4. **Bounce rate**: % отказов на /hey
-5. **Time on page**: среднее время на странице
-6. **User flow**: путь пользователя до конверсии
-
-## Support
-
-Если возникли проблемы:
-1. Проверить консоль браузера на ошибки
-2. Убедиться что secrets добавлены в GitHub
-3. Проверить что переменные передаются в build процесс
-4. Открыть Yandex Metrika и проверить поступление данных
+**Цель**: Увеличить конверсию `/hey` → регистрация!
