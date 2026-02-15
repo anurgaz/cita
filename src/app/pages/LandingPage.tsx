@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Smile, Heart, Send, Octagon, Zap } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
+import { analytics } from "../../utils/analytics";
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -20,6 +21,9 @@ export function LandingPage() {
       }
     `;
     document.head.appendChild(style);
+
+    // Track page view
+    analytics.pageView('/hey', 'Cita - Главная');
 
     return () => {
       document.head.removeChild(style);

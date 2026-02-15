@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -107,6 +107,12 @@ export function RegistrationPage() {
   const [error, setError] = useState<string | null>(null);
   const [bookingSlug, setBookingSlug] = useState<string | null>(null);
   const [businessId, setBusinessId] = useState<string | null>(null);
+
+  // Track page view
+  useEffect(() => {
+    const { analytics } = require('../../utils/analytics');
+    analytics.pageView('/register', 'Регистрация бизнеса');
+  }, []);
 
   // Working hours update handler
   const updateWorkingHours = (index: number, field: keyof WorkingHours, value: any) => {
