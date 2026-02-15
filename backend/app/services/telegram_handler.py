@@ -658,7 +658,7 @@ class TelegramHandler:
         keyboard = []
         row = []
         for h in available_hours:
-            row.append({"text": f"{h}:00", "callback_data": f"rh_{booking_id}_{h}"})
+            row.append({"text": f"{h}", "callback_data": f"rh_{booking_id}_{h}"})
             if len(row) == 3:
                 keyboard.append(row)
                 row = []
