@@ -29,7 +29,11 @@ export function DateTimeStep({ onNext, initialData, onBack, serviceDuration }: D
     const fetchSlots = async () => {
       if (!slug) return;
       try {
-        const dateStr = selectedDate.toISOString().split('T')[0];
+        // Use local date, not UTC (toISOString converts to UTC which shifts date)
+        const year = selectedDate.getFullYear();
+        const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+        const day = String(selectedDate.getDate()).padStart(2, '0');
+        const dateStr = `${year}-${month}-${day}`;
         const slots = await publicAPI.getBusySlots(slug, dateStr);
         setBusySlots(slots || []);
       } catch (error) {

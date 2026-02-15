@@ -74,7 +74,11 @@ export function MasterDateTimeStep({
     const fetchSlots = async () => {
       if (!slug) return;
       try {
-        const dateStr = selectedDate.toISOString().split('T')[0];
+        // Use local date, not UTC (toISOString converts to UTC which shifts date)
+        const year = selectedDate.getFullYear();
+        const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+        const day = String(selectedDate.getDate()).padStart(2, '0');
+        const dateStr = `${year}-${month}-${day}`;
         const masterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
         const response = await publicAPI.getSlots(slug, dateStr, masterId);
 
