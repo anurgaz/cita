@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Smile, Heart, Send, Octagon, Zap } from "lucide-react";
+import { Smile, Heart, Send } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { VectorIcon } from "../components/VectorIcon";
 import { analytics } from "../../utils/analytics";
@@ -33,65 +33,51 @@ export function LandingPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-50 to-orange-100" style={{ fontFamily: 'Bounded, sans-serif' }}>
 
-      {/* Maintenance Banner */}
-      <div className="bg-red-50 border-b border-red-100 p-4 sticky top-0 z-50">
-        <div className="flex flex-col items-center justify-center text-center gap-2">
-          <div className="bg-[#ff3131] text-white p-2 rounded-xl transform rotate-3 flex items-center justify-center shadow-lg">
-            <Octagon className="w-8 h-8 fill-red-600 stroke-white stroke-2" />
-          </div>
-          <p className="font-bold text-[#ff3131] max-w-xs leading-tight">
-            временно закрыт на тех.работы. <br />
-            все будет работать быстрее <Zap className="w-4 h-4 inline fill-yellow-400 stroke-yellow-500" />
-          </p>
-        </div>
-      </div>
-
       {/* Hero Section */}
-      <div className="px-6 pt-3 pb-12 text-center">
+      <div className="px-6 pt-8 pb-12 text-center">
         <div className="w-48 h-48 mx-auto mb-2 flex items-center justify-center relative">
           <img
             src={logo}
             alt="Cita"
-            className="w-full h-full object-cover grayscale opacity-50"
+            className="w-full h-full object-cover"
           />
-          <div className="absolute top-2 right-2 bg-gray-500 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform rotate-12">
-            MAINTENANCE
-          </div>
-          <div className="absolute top-2 left-2 bg-gray-500 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform -rotate-12 text-center leading-tight">
-            Tech Works
+          <div className="absolute top-2 right-2 bg-blue-500 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform rotate-12">
+            BETA
           </div>
         </div>
 
-        <h1 className="text-xl text-gray-900 mb-4 font-bold opacity-50">
+        <h1 className="text-xl text-gray-900 mb-4 font-bold">
           Сервис для записи
         </h1>
 
-        <p className="text-xl text-black mb-12 max-w-sm mx-auto opacity-50">
+        <p className="text-xl text-black mb-12 max-w-sm mx-auto">
           на услуги вашего бизнеса
         </p>
 
         <button
-          disabled
-          className="w-full max-w-sm bg-gray-100 text-gray-400 border-2 border-gray-200 px-8 py-4 rounded-2xl font-semibold cursor-not-allowed mx-auto block shadow-none"
+          onClick={() => navigate('/register')}
+          className="w-full max-w-sm bg-[#ff3131] text-white border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:bg-[#e02828] transition-colors mx-auto block shadow-lg"
         >
           СОЗДАТЬ РАСПИСАНИЕ
         </button>
 
-        <div className="mt-8 flex flex-col gap-3 justify-center items-center opacity-50 pointer-events-none grayscale">
-          <p className="text-gray-500 text-sm font-medium">Попробовать демо (недоступно):</p>
+        <div className="mt-8 flex flex-col gap-3 justify-center items-center">
+          <p className="text-gray-600 text-sm font-medium">Попробовать демо:</p>
           <div className="flex flex-wrap gap-3 justify-center">
-            <div
-              className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-400 flex items-center gap-2"
-            >
-              <span>🏢</span>
-              как поставщик
-            </div>
-            <div
-              className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-400 flex items-center gap-2"
+            <a
+              href="https://cita.kz/7017017001"
+              className="px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-sm font-medium text-blue-700 flex items-center gap-2 hover:bg-blue-100 transition-colors"
             >
               <span>👤</span>
               как клиент
-            </div>
+            </a>
+            <a
+              href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
+              className="px-4 py-2 bg-orange-50 border border-orange-200 rounded-xl text-sm font-medium text-orange-700 flex items-center gap-2 hover:bg-orange-100 transition-colors"
+            >
+              <span>🏢</span>
+              как поставщик
+            </a>
           </div>
         </div>
       </div>
