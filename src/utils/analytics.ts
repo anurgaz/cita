@@ -11,8 +11,6 @@
 
 declare global {
   interface Window {
-    GA_MEASUREMENT_ID?: string;
-    YANDEX_METRIKA_ID?: string;
     gtag?: (...args: any[]) => void;
     dataLayer?: any[];
     ym?: (id: number, method: string, ...args: any[]) => void;
@@ -20,91 +18,18 @@ declare global {
 }
 
 class Analytics {
-  private gaInitialized = false;
-  private ymInitialized = false;
-  private measurementId: string | null = null;
-  private yandexMetrikaId: number | null = null;
+  private ymId: number | null = null;
 
   constructor() {
     this.init();
   }
 
   private init() {
-    // Google Analytics 4
-    const envMeasurementId = (import.meta as any).env?.VITE_GA_MEASUREMENT_ID;
-    const windowMeasurementId = window.GA_MEASUREMENT_ID;
+    // Get Yandex Metrika ID from environment
+    const ymIdStr = (import.meta as any).env?.VITE_YANDEX_METRIKA_ID;
+    this.ymId = ymIdStr ? parseInt(ymIdStr) : null;
 
-    this.measurementId = windowMeasurementId && windowMeasurementId !== '%VITE_GA_MEASUREMENT_ID%'
-      ? windowMeasurementId
-      : envMeasurementId || null;
-
-    if (!this.measurementId || this.measurementId.startsWith('%')) {
-      console.warn('⚠️ Google Analytics: No Measurement ID configured');
-    } else {
-      this.loadGtagScript();
-    }
-
-    // Yandex Metrika
-    const ymId = window.YANDEX_METRIKA_ID;
-    if (ymId && ymId !== '%VITE_YANDEX_METRIKA_ID%') {
-      this.yandexMetrikaId = parseInt(ymId);
-      this.loadYandexMetrika();
-    }
-  }
-
-  private loadGtagScript() {
-    if (this.gaInitialized || !this.measurementId) return;
-
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${this.measurementId}`;
-    document.head.appendChild(script);
-
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function gtag(...args: any[]) {
-      window.dataLayer!.push(args);
-    };
-
-    window.gtag('js', new Date());
-    window.gtag('config', this.measurementId, {
-      send_page_view: false,
-      cookie_flags: 'SameSite=None;Secure',
-    });
-
-    this.gaInitialized = true;
-    console.log('✅ Google Analytics initialized:', this.measurementId);
-  }
-
-  private loadYandexMetrika() {
-    if (this.ymInitialized || !this.yandexMetrikaId) return;
-
-    // Yandex Metrika counter code
-    const ymId = this.yandexMetrikaId;
-    (function (m: any, e: any, t: any, r: any, i: any, k?: any, a?: any) {
-      m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments) };
-      m[i].l = 1 * (new Date() as any);
-      for (var j = 0; j < document.scripts.length; j++) {
-        if (document.scripts[j].src === r) { return; }
-      }
-      k = e.createElement(t);
-      a = e.getElementsByTagName(t)[0];
-      k.async = 1;
-      k.src = r;
-      if (a && a.parentNode) {
-        a.parentNode.insertBefore(k, a);
-      }
-    })(window, document, 'script', 'https://mc.yandex.ru/metrika/tag.js', 'ym');
-
-    window.ym?.(ymId, 'init', {
-      clickmap: true,
-      trackLinks: true,
-      accurateTrackBounce: true,
-      webvisor: true,
-      ecommerce: 'dataLayer',
-    });
-
-    this.ymInitialized = true;
-    console.log('✅ Yandex Metrika initialized:', ymId);
+    console.log('📊 Analytics initialized (using static tags from index.html)');
   }
 
   /**
@@ -112,7 +37,7 @@ class Analytics {
    */
   pageView(path: string, title?: string) {
     // Google Analytics
-    if (this.gaInitialized && window.gtag) {
+    if (window.gtag) {
       window.gtag('event', 'page_view', {
         page_path: path,
         page_title: title || document.title,
@@ -120,8 +45,8 @@ class Analytics {
     }
 
     // Yandex Metrika
-    if (this.ymInitialized && window.ym && this.yandexMetrikaId) {
-      window.ym(this.yandexMetrikaId, 'hit', path, { title: title });
+    if (window.ym && this.ymId) {
+      window.ym(this.ymId, 'hit', path, { title: title });
     }
 
     console.log('📊 Page View:', path);
@@ -132,13 +57,13 @@ class Analytics {
    */
   event(eventName: string, params?: Record<string, any>) {
     // Google Analytics
-    if (this.gaInitialized && window.gtag) {
+    if (window.gtag) {
       window.gtag('event', eventName, params);
     }
 
     // Yandex Metrika
-    if (this.ymInitialized && window.ym && this.yandexMetrikaId) {
-      window.ym(this.yandexMetrikaId, 'reachGoal', eventName, params);
+    if (window.ym && this.ymId) {
+      window.ym(this.ymId, 'reachGoal', eventName, params);
     }
 
     console.log('📊 Event:', eventName, params);
@@ -168,7 +93,7 @@ class Analytics {
     });
 
     // E-commerce event
-    if (this.gaInitialized && window.gtag) {
+    if (window.gtag) {
       window.gtag('event', 'sign_up', {
         method: 'email',
       });
@@ -198,7 +123,7 @@ class Analytics {
     });
 
     // E-commerce purchase event
-    if (this.gaInitialized && window.gtag) {
+    if (window.gtag) {
       window.gtag('event', 'purchase', {
         currency: 'KZT',
         value: data.servicePrice,
@@ -298,14 +223,12 @@ class Analytics {
    * Set user ID (for logged-in users)
    */
   setUserId(userId: string) {
-    if (this.gaInitialized && window.gtag) {
-      window.gtag('config', this.measurementId!, {
-        user_id: userId,
-      });
+    if (window.gtag) {
+      window.gtag('set', { user_id: userId });
     }
 
-    if (this.ymInitialized && window.ym && this.yandexMetrikaId) {
-      window.ym(this.yandexMetrikaId, 'setUserID', userId);
+    if (window.ym && this.ymId) {
+      window.ym(this.ymId, 'setUserID', userId);
     }
   }
 
@@ -313,12 +236,12 @@ class Analytics {
    * Set user properties
    */
   setUserProperties(properties: Record<string, any>) {
-    if (this.gaInitialized && window.gtag) {
+    if (window.gtag) {
       window.gtag('set', 'user_properties', properties);
     }
 
-    if (this.ymInitialized && window.ym && this.yandexMetrikaId) {
-      window.ym(this.yandexMetrikaId, 'userParams', properties);
+    if (window.ym && this.ymId) {
+      window.ym(this.ymId, 'userParams', properties);
     }
   }
 }
