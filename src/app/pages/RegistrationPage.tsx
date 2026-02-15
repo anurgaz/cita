@@ -88,7 +88,7 @@ export function RegistrationPage() {
     { day: "Среда", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
     { day: "Четверг", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
     { day: "Пятница", enabled: true, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
-    { day: "Суббота", enabled: true, start: "10:00", end: "16:00", breakStart: "", breakEnd: "" },
+    { day: "Суббота", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
     { day: "Воскресенье", enabled: false, start: "09:00", end: "18:00", breakStart: "", breakEnd: "" },
   ]);
 
