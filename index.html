@@ -1,61 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
 
-  <!DOCTYPE html>
-  <html lang="ru">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-      <!-- Primary Meta Tags -->
-      <meta name="description" content="Cita.kz - Система онлайн-бронирования для салонов красоты, барбершопов и сервисов в Казахстане. Создайте расписание за 2 минуты, бесплатно для малого бизнеса." />
-      <meta name="keywords" content="онлайн запись, бронирование, салон красоты, барбершоп, казахстан, cita.kz" />
-      <title>Cita.kz - Онлайн запись для салонов красоты и сервисов</title>
+  <!-- Primary Meta Tags -->
+  <title>Бесплатный аналог Zapis.kz и YClients | Онлайн-запись без комиссий — Cita</title>
+  <meta name="description"
+    content="Cita — 100% бесплатная система онлайн-записи для салонов красоты, клиник, СТО и частных мастеров в Казахстане. Без скрытых комиссий за лиды. Настройка за 2 минуты. Лучшая альтернатива Zapis.kz и YClients." />
+  <meta name="keywords"
+    content="онлайн запись, бронирование, салон красоты, барбершоп, казахстан, cita.kz, бесплатная crm, аналог zapis.kz, альтернатива yclients, журнал записи клиентов, онлайн жазылу, клиенттерді жазу журналы, тегін CRM" />
 
-      <!-- Favicon -->
-      <link rel="icon" type="image/png" href="/favicon.png" />
-      <link rel="apple-touch-icon" href="/favicon.png" />
+  <!-- Canonical -->
+  <link rel="canonical" href="https://cita.kz/hey" />
 
-      <!-- PWA Manifest -->
-      <link rel="manifest" href="/manifest.json" />
+  <!-- Hreflang -->
+  <link rel="alternate" hreflang="ru" href="https://cita.kz/hey" />
+  <link rel="alternate" hreflang="kk" href="https://cita.kz/hey" />
+  <link rel="alternate" hreflang="x-default" href="https://cita.kz/hey" />
 
-      <!-- Theme Color -->
-      <meta name="theme-color" content="#ff3131" />
-      <meta name="apple-mobile-web-app-capable" content="yes" />
-      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://cita.kz/hey" />
+  <meta property="og:title" content="Cita — Бесплатная онлайн-запись для бизнеса в Казахстане" />
+  <meta property="og:description"
+    content="100% бесплатная система онлайн-записи для салонов, клиник, СТО и частных мастеров. Без скрытых комиссий. Настройка за 2 минуты." />
+  <meta property="og:image" content="https://cita.kz/og-image.png" />
+  <meta property="og:locale" content="ru_KZ" />
+  <meta property="og:site_name" content="Cita" />
 
-      <!-- Google tag (gtag.js) -->
-      <script async src="https://www.googletagmanager.com/gtag/js?id=%VITE_GA_MEASUREMENT_ID%"></script>
-      <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '%VITE_GA_MEASUREMENT_ID%');
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cita — Бесплатная онлайн-запись для бизнеса в Казахстане" />
+  <meta name="twitter:description"
+    content="100% бесплатная система онлайн-записи. Без комиссий. Настройка за 2 минуты." />
+  <meta name="twitter:image" content="https://cita.kz/og-image.png" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="/manifest.json" />
+
+  <!-- Theme Color -->
+  <meta name="theme-color" content="#ff3131" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- JSON-LD: SoftwareApplication -->
+  <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Cita — Бесплатная онлайн-запись",
+        "description": "Бесплатная система онлайн-записи клиентов для салонов красоты, клиник, автосервисов и частных мастеров в Казахстане. Без комиссий и скрытых платежей.",
+        "url": "https://cita.kz/hey",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, Android, iOS",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "KZT",
+          "availability": "https://schema.org/InStock",
+          "seller": {
+            "@type": "Organization",
+            "name": "Cita",
+            "url": "https://cita.kz"
+          }
+        },
+        "author": {
+          "@type": "Organization",
+          "name": "Cita",
+          "url": "https://cita.kz",
+          "logo": "https://cita.kz/favicon.png",
+          "sameAs": [
+            "https://t.me/cita_kz",
+            "https://instagram.com/cita.kz"
+          ]
+        },
+        "inLanguage": ["ru", "kk"],
+        "featureList": [
+          "Бесплатная онлайн-запись",
+          "Без комиссий за лиды",
+          "Telegram-уведомления",
+          "QR-код для записи",
+          "Управление расписанием",
+          "Каталог услуг и мастеров"
+        ]
+      }
       </script>
 
-      <!-- Yandex.Metrika counter -->
-      <script type="text/javascript">
-         (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-         m[i].l=1*new Date();
-         for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-         k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
-         (window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
-
-         ym(%VITE_YANDEX_METRIKA_ID%, "init", {
-              clickmap:true,
-              trackLinks:true,
-              accurateTrackBounce:true,
-              webvisor:true,
-              ecommerce:"dataLayer"
-         });
+  <!-- JSON-LD: FAQPage -->
+  <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Cita действительно бесплатна?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да, Cita — полностью бесплатный сервис онлайн-записи. Мы не берём комиссию за клиентов, не ограничиваем количество записей и не требуем оплаты за функции."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Чем Cita лучше Zapis.kz?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "В отличие от Zapis.kz, Cita не берёт комиссию за каждый лид. Сервис полностью бесплатный, без ограничений на количество записей, с мгновенными Telegram-уведомлениями для мастеров и клиентов."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Как быстро начать использовать Cita?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Регистрация занимает 30 секунд. Добавьте услуги, настройте расписание и поделитесь ссылкой с клиентами — всё готово за 2 минуты."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Cita работает на телефоне?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да, Cita — PWA-приложение, которое работает на любом смартфоне как родное приложение. Можно добавить на главный экран и использовать как обычное приложение."
+            }
+          }
+        ]
+      }
       </script>
-      <!-- /Yandex.Metrika counter -->
-    </head>
 
-    <body>
-      <!-- Yandex.Metrika noscript -->
-      <noscript><div><img src="https://mc.yandex.ru/watch/%VITE_YANDEX_METRIKA_ID%" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <!-- Deferred Analytics: loaded after page load for better Core Web Vitals -->
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        // Google Analytics
+        var gaScript = document.createElement('script');
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BLCSLLL7XS';
+        gaScript.async = true;
+        document.head.appendChild(gaScript);
+        gaScript.onload = function () {
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { dataLayer.push(arguments); }
+          gtag('js', new Date());
+          gtag('config', 'G-BLCSLLL7XS');
+        };
 
-      <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
-  </html>
-  
+        // Yandex Metrika
+        (function (m, e, t, r, i, k, a) {
+          m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments) };
+          m[i].l = 1 * new Date();
+          k = e.createElement(t); a = e.getElementsByTagName(t)[0];
+          k.async = 1; k.src = r; a.parentNode.insertBefore(k, a);
+        })(window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
+        ym(106840940, "init", {
+          clickmap: true, trackLinks: true,
+          accurateTrackBounce: true, webvisor: true,
+          ecommerce: "dataLayer"
+        });
+      }, 2000);
+    });
+  </script>
+</head>
+
+<body>
+  <!-- Yandex.Metrika noscript -->
+  <noscript>
+    <div><img src="https://mc.yandex.ru/watch/106840940" style="position:absolute; left:-9999px;" alt="" /></div>
+  </noscript>
+
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>
