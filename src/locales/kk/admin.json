@@ -3,7 +3,13 @@
     "dashboard": "Басқару панелі",
     "setup": "Баптау",
     "settings": "Параметрлер",
-    "logout": "Шығу"
+    "logout": "Шығу",
+    "menu": "Мәзір",
+    "calendar": "Күнтізбе",
+    "analytics": "Аналитика",
+    "clients": "Клиенттер",
+    "configs": "Конфигтер",
+    "telegramBot": "Telegram бот"
   },
   "dashboard": {
     "title": "Басқару панелі",
@@ -11,6 +17,13 @@
     "upcomingBookings": "Алдағы жазылулар",
     "recentBookings": "Соңғы жазылулар",
     "noBookings": "Жазылулар жоқ",
+    "noBookingsForDay": "Бұл күнге жазылулар жоқ",
+    "schedule": "Кесте",
+    "searchPlaceholder": "Клиент аты бойынша іздеу...",
+    "bookingsCalendar": "Жазылулар күнтізбесі",
+    "revenueForDay": "Күндік кіріс",
+    "bookingsOn": "Жазылулар",
+    "systemTitle": "Жазылуларды басқару жүйесі",
     "stats": {
       "totalBookings": "Барлық жазылулар",
       "todayBookings": "Бүгінгі жазылулар",
@@ -39,23 +52,70 @@
       "noMasters": "Шеберлер қосылмаған",
       "masterName": "Шебер аты",
       "masterPhone": "Телефон",
-      "masterServices": "Көрсететін қызметтер"
+      "masterServices": "Көрсететін қызметтер",
+      "noMasters": "Шеберлер жоқ"
     },
     "schedule": {
       "title": "Кесте",
       "workingHours": "Жұмыс уақыты",
-      "updateSchedule": "Кестені жаңарту"
+      "updateSchedule": "Кестені жаңарту",
+      "generalSchedule": "Жалпы кесте",
+      "generalScheduleDescription": "Бұл барлық шеберлер үшін әдепкі кесте.",
+      "masterSchedule": "Шебердің жеке кестесі",
+      "masterScheduleDescription": "Егер жалпыдан өзгеше болса, әр шебер үшін жеке кесте орнатыңыз.",
+      "worksByGeneral": "Шебер жалпы кесте бойынша жұмыс істейді.",
+      "createIndividualSchedule": "Жеке кесте жасау",
+      "applyMondayToAll": "Дүйсенбіні барлық күндерге қолдану",
+      "addBreak": "Үзіліс қосу",
+      "breakLabel": "Түскі ас/Үзіліс:",
+      "removeBreak": "Үзілісті жою",
+      "saveSchedule": "Кестені сақтау",
+      "resetToGeneral": "Жалпы кестеге қайтару",
+      "scheduleSaved": "Кесте сақталды",
+      "masterScheduleSaved": "Шебердің кестесі сақталды",
+      "confirmReset": "Енгізілген өзгерістерді болдырмау?",
+      "confirmResetMaster": "Шебердің өзгерістерін болдырмау?",
+      "confirmDeleteMasterSchedule": "Жеке кестені жою керек пе? Шебер жалпы кесте бойынша жұмыс істейді."
     }
   },
   "settings": {
     "title": "Параметрлер",
+    "subtitle": "Қызметтерді, шеберлерді және кестені басқару",
     "businessInfo": "Бизнес туралы ақпарат",
     "account": "Аккаунт",
     "notifications": "Хабарландырулар",
     "booking": "Жазылу параметрлері",
     "saveChanges": "Өзгерістерді сақтау",
     "changesSaved": "Өзгерістер сақталды",
-    "bookingLink": "Жазылу сілтемесі"
+    "bookingLink": "Жазылу сілтемесі",
+    "tabs": {
+      "catalog": "Қызметтер және Шеберлер",
+      "schedule": "Кесте",
+      "business": "Бизнес",
+      "link": "Жазылу және QR"
+    },
+    "qrCode": {
+      "title": "Жазылуға арналған QR-код",
+      "description": "Клиенттер тез жазылу үшін бұл QR-кодты мекемеңізде немесе әлеуметтік желілерде орналастырыңыз."
+    },
+    "business": {
+      "name": "Атауы",
+      "phone": "Телефон",
+      "email": "Email",
+      "city": "Қала",
+      "address": "Мекенжай",
+      "description": "Сипаттама",
+      "cityPlaceholder": "Қаланы таңдаңыз...",
+      "addressPlaceholder": "Мекенжайды енгізуді бастаңыз...",
+      "descriptionPlaceholder": "Мұнда мекенжайыңыздың дәл мәліметтерін жаза аласыз",
+      "clientLink": "Клиенттерге арналған сілтеме",
+      "telegramConnected": "Telegram қосылған",
+      "telegramNotConnected": "Telegram қосылмаған",
+      "telegramConnectedDescription": "Жаңа жазылулар туралы хабарландырулар Telegram-ға келеді. Қайта қосу үшін төмендегі батырманы басыңыз.",
+      "telegramNotConnectedDescription": "Растау батырмалары бар жаңа жазылулар туралы хабарландыруларды алу үшін Telegram-ды қосыңыз.",
+      "reconnectTelegram": "Telegram-ды қайта қосу",
+      "connectTelegram": "Telegram-ды қосу"
+    }
   },
   "actions": {
     "add": "Қосу",
@@ -64,13 +124,18 @@
     "save": "Сақтау",
     "cancel": "Болдырмау",
     "confirm": "Растау",
-    "view": "Көру"
+    "view": "Көру",
+    "close": "Жабу",
+    "reset": "Болдырмау",
+    "sending": "Жіберілуде...",
+    "sendToClient": "Клиентке жіберу"
   },
   "confirmations": {
     "deleteService": "Бұл қызметті жоюға сенімдісіз бе?",
     "deleteMaster": "Бұл шеберді жоюға сенімдісіз бе?",
-    "deleteBooking": "Бұл жазылуды жоюға сенімдісіз бе?",
-    "logout": "Шығуға сенімдісіз бе?"
+    "deleteBooking": "Бұл жазылуды жою керек пе?",
+    "logout": "Шығуға сенімдісіз бе?",
+    "resetChanges": "Өзгерістерді болдырмау?"
   },
   "booking": {
     "client": "Клиент",
@@ -81,12 +146,67 @@
     "status": "Статусы",
     "price": "Бағасы",
     "notes": "Ескертпелер",
-    "noNotes": "Ескертпелер жоқ"
+    "noNotes": "Ескертпелер жоқ",
+    "phone": "Телефон",
+    "addBooking": "Жазылу қосу",
+    "bookingInfo": "Жазылу туралы ақпарат",
+    "dateAndTime": "Күні мен уақыты",
+    "reschedule": {
+      "proposeNewTime": "Басқа уақытты ұсыну",
+      "waitingForClient": "Клиенттің ауыстыруға жауабы күтілуде",
+      "newTime": "Жаңа уақыт:",
+      "proposeLabel": "Жаңа уақытты ұсыну",
+      "dateLabel": "Күні",
+      "timeLabel": "Уақыты"
+    },
+    "comingSoon": "Әкімші арқылы жазылу жасау функциясы жақында қолжетімді болады. Жазылуларды клиенттер ашық бет арқылы жасайды."
   },
   "statuses": {
     "pending": "Күтуде",
     "confirmed": "Расталған",
     "cancelled": "Болдырылмаған",
     "completed": "Аяқталған"
+  },
+  "login": {
+    "title": "Жүйеге кіру үшін тіркелгі деректерін енгізіңіз",
+    "email": "Email",
+    "password": "Құпия сөз",
+    "emailPlaceholder": "email@example.com",
+    "passwordPlaceholder": "••••••",
+    "loginButton": "КІРУ",
+    "forgotPassword": "Құпия сөзді еске салу",
+    "poweredBy": "Қолдау көрсеткен",
+    "recovery": {
+      "title": "Құпия сөзді қалпына келтіру",
+      "description": "Телефон нөмірін енгізіңіз, біз WhatsApp арқылы жаңа құпия сөз жібереміз",
+      "phoneLabel": "Телефон нөмірі",
+      "phonePlaceholder": "+7 777 123 4567",
+      "sendButton": "Жаңа құпия сөзді жіберу",
+      "successTitle": "Құпия сөз жіберілді!",
+      "successMessage": "Жаңа құпия сөз WhatsApp арқылы нөмірге жіберілді:"
+    },
+    "errors": {
+      "loginFailed": "Кіру қатесі",
+      "sendFailed": "Жіберу қатесі"
+    }
+  },
+  "errors": {
+    "loadingData": "Деректерді жүктеу қатесі",
+    "savingService": "Қызметті сақтау қатесі",
+    "creatingService": "Қызметті жасау қатесі",
+    "deletingService": "Қызметті жою қатесі",
+    "savingMaster": "Шеберді сақтау қатесі",
+    "creatingMaster": "Шеберді жасау қатесі",
+    "deletingMaster": "Шеберді жою қатесі",
+    "creatingCategory": "Санатты жасау қатесі",
+    "updatingCategory": "Санатты жаңарту қатесі",
+    "deletingCategory": "Санатты жою қатесі",
+    "savingSchedule": "Кестені сақтау қатесі",
+    "savingMasterSchedule": "Шебердің кестесін сақтау қатесі",
+    "creatingMasterSchedule": "Шебердің кестесін жасау қатесі",
+    "deletingMasterSchedule": "Шебердің кестесін жою қатесі",
+    "savingBusiness": "Сақтау қатесі",
+    "deletingBooking": "Жазылуды жою кезінде қате",
+    "creatingProposal": "Ұсыныс жасау кезінде қате"
   }
 }

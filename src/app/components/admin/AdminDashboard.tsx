@@ -17,6 +17,8 @@ import { MultiViewCalendar } from "@/app/components/MultiViewCalendar";
 import { bookingsAPI, servicesAPI, mastersAPI, rescheduleAPI, Service, Master, Booking, RescheduleProposal } from "@/services/api";
 import { AnalyticsTab } from "./analytics/AnalyticsTab";
 import { ClientsTab } from "./clients/ClientsTab";
+import { useTranslation } from "@/hooks/useTranslation";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 interface AdminDashboardProps {
   onLogout: () => void;
@@ -43,6 +45,7 @@ export function AdminDashboard({
   businessId,
   businessSlug,
 }: AdminDashboardProps) {
+  const { t } = useTranslation('admin');
   const [activeTab, setActiveTab] = useState<Tab>('calendar');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [bookings, setBookings] = useState<DisplayBooking[]>([]);
@@ -83,8 +86,8 @@ export function AdminDashboard({
         ...b,
         date: new Date(b.date),
         clientName: b.firstName,
-        masterName: b.master?.name || 'Не указан',
-        serviceName: b.service?.name || 'Не указана',
+        masterName: b.master?.name || t('booking.master'),
+        serviceName: b.service?.name || t('booking.service'),
         duration: b.service?.duration || 30,
         price: b.service?.price || 0,
       }));
@@ -207,13 +210,13 @@ export function AdminDashboard({
   };
 
   const handleDeleteBooking = async (booking: DisplayBooking) => {
-    if (confirm('Удалить эту запись?')) {
+    if (confirm(t('confirmations.deleteBooking'))) {
       try {
         await bookingsAPI.delete(booking.id);
         setBookings(bookings.filter((b) => b.id !== booking.id));
       } catch (error) {
         console.error('Error deleting booking:', error);
-        alert('Ошибка при удалении записи');
+        alert(t('errors.deletingBooking'));
       }
     }
   };
@@ -222,7 +225,7 @@ export function AdminDashboard({
     // For now, just update local state (API for creating bookings from admin isn't implemented)
     // This would need a new API endpoint for admin to create bookings
     setShowBookingModal(false);
-    alert('Функция создания записей через админку скоро будет доступна. Записи создаются клиентами через публичную страницу.');
+    alert(t('booking.comingSoon'));
   };
 
   const selectedService = services.find(s => s.id === bookingForm.serviceId);
@@ -230,7 +233,7 @@ export function AdminDashboard({
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-600">Загрузка...</div>
+        <div className="text-gray-600">{t('common:loading')}</div>
       </div>
     );
   }
@@ -250,16 +253,19 @@ export function AdminDashboard({
             <div>
               <h1 className="text-xl font-semibold">Cita!</h1>
               <p className="text-xs opacity-80">
-                Система управления записями
+                {t('dashboard.systemTitle')}
               </p>
             </div>
           </div>
-          <button
-            onClick={onLogout}
-            className="px-4 py-2 bg-white text-[#ff3131] rounded-lg hover:bg-gray-100 transition-colors font-medium text-sm"
-          >
-            Выйти
-          </button>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <button
+              onClick={onLogout}
+              className="px-4 py-2 bg-white text-[#ff3131] rounded-lg hover:bg-gray-100 transition-colors font-medium text-sm"
+            >
+              {t('navigation.logout')}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -273,7 +279,7 @@ export function AdminDashboard({
           <div className="fixed left-0 top-0 h-full w-80 bg-white shadow-2xl z-50 flex flex-col">
             <div className="bg-[#ff3131] text-white p-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Меню</h2>
+                <h2 className="text-xl font-semibold">{t('navigation.menu')}</h2>
                 <button
                   onClick={() => setShowSidebar(false)}
                   className="p-2 hover:bg-[#cc2727] rounded"
@@ -292,7 +298,7 @@ export function AdminDashboard({
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'calendar' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
               >
                 <Calendar className="w-5 h-5" />
-                <span className="font-medium">Календарь</span>
+                <span className="font-medium">{t('navigation.calendar')}</span>
               </button>
               <button
                 onClick={() => {
@@ -302,7 +308,7 @@ export function AdminDashboard({
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'analytics' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
               >
                 <BarChart2 className="w-5 h-5" />
-                <span className="font-medium">Аналитика</span>
+                <span className="font-medium">{t('navigation.analytics')}</span>
               </button>
               <button
                 onClick={() => {
@@ -312,7 +318,7 @@ export function AdminDashboard({
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${activeTab === 'clients' ? 'bg-red-50 text-[#ff3131]' : 'hover:bg-gray-100'}`}
               >
                 <Users className="w-5 h-5" />
-                <span className="font-medium">Клиенты</span>
+                <span className="font-medium">{t('navigation.clients')}</span>
               </button>
 
               <div className="border-t border-gray-100 my-3"></div>
@@ -325,7 +331,7 @@ export function AdminDashboard({
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"
               >
                 <Settings className="w-5 h-5 text-gray-500" />
-                <span className="font-medium">Конфиги</span>
+                <span className="font-medium">{t('navigation.configs')}</span>
               </button>
               <a
                 href={`https://t.me/citakz_bot?start=provider_${businessId || ''}`}
@@ -334,7 +340,7 @@ export function AdminDashboard({
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"
               >
                 <Send className="w-5 h-5 text-[#0088cc]" />
-                <span className="font-medium">Telegram бот</span>
+                <span className="font-medium">{t('navigation.telegramBot')}</span>
               </a>
             </div>
             <div className="p-4 border-t border-gray-200 text-xs text-gray-500">
@@ -361,7 +367,7 @@ export function AdminDashboard({
                   </span>
                 </div>
                 <h3 className="text-sm font-medium text-gray-600">
-                  Записи на {currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
+                  {t('dashboard.bookingsOn')} {currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
                 </h3>
               </div>
 
@@ -380,7 +386,7 @@ export function AdminDashboard({
                   </span>
                 </div>
                 <h3 className="text-sm font-medium text-gray-600">
-                  Доход за день
+                  {t('dashboard.revenueForDay')}
                 </h3>
               </div>
             </div>
@@ -392,7 +398,7 @@ export function AdminDashboard({
                 <div className="bg-white rounded-xl shadow-lg p-4">
                   <input
                     type="text"
-                    placeholder="Поиск по имени клиента..."
+                    placeholder={t('dashboard.searchPlaceholder')}
                     className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                   />
                 </div>
@@ -400,7 +406,7 @@ export function AdminDashboard({
                 {/* Calendar Card */}
                 <div className="bg-white rounded-xl shadow-lg p-6">
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-bold text-gray-800">Календарь записей</h3>
+                    <h3 className="font-bold text-gray-800">{t('dashboard.bookingsCalendar')}</h3>
                   </div>
                   <MultiViewCalendar
                     selectedDate={currentDate}
@@ -420,7 +426,7 @@ export function AdminDashboard({
                   <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl">
                     <h2 className="font-semibold text-gray-800 flex items-center gap-2">
                       <Clock className="w-5 h-5 text-[#ff3131]" />
-                      Расписание
+                      {t('dashboard.schedule')}
                     </h2>
                     <button
                       onClick={handleAddBooking}
@@ -493,7 +499,7 @@ export function AdminDashboard({
                     {/* Empty state */}
                     {bookings.filter(b => b.date.toDateString() === currentDate.toDateString()).length === 0 && (
                       <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-                        Нет записей на этот день
+                        {t('dashboard.noBookingsForDay')}
                       </div>
                     )}
                   </div>
@@ -521,7 +527,7 @@ export function AdminDashboard({
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-gray-100 flex-shrink-0">
               <h2 className="text-lg font-semibold text-gray-800">
-                {editingBooking ? "Информация о записи" : "Добавить запись"}
+                {editingBooking ? t('booking.bookingInfo') : t('booking.addBooking')}
               </h2>
               <button
                 onClick={() => setShowBookingModal(false)}
@@ -537,23 +543,23 @@ export function AdminDashboard({
                 /* ===== VIEW MODE: plain text, no inputs ===== */
                 <div className="space-y-3">
                   <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Клиент</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">{t('booking.client')}</div>
                     <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.clientName}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Телефон</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">{t('booking.phone')}</div>
                     <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.phone}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Мастер</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">{t('booking.master')}</div>
                     <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.masterName}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Услуга</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">{t('booking.service')}</div>
                     <div className="text-sm font-medium text-gray-800 mt-0.5">{editingBooking.serviceName}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Дата и время</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wide">{t('booking.dateAndTime')}</div>
                     <div className="text-sm font-medium text-gray-800 mt-0.5">
                       {editingBooking.date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}, {editingBooking.time}
                     </div>
@@ -563,10 +569,10 @@ export function AdminDashboard({
                   {pendingProposal && (
                     <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
                       <div className="text-sm font-medium text-yellow-800">
-                        Ожидается ответ клиента на перенос
+                        {t('booking.reschedule.waitingForClient')}
                       </div>
                       <div className="text-sm text-yellow-700 mt-1">
-                        Новое время: {new Date(pendingProposal.proposedDate).toLocaleDateString('ru-RU')}, {pendingProposal.proposedTime}
+                        {t('booking.reschedule.newTime')} {new Date(pendingProposal.proposedDate).toLocaleDateString('ru-RU')}, {pendingProposal.proposedTime}
                       </div>
                     </div>
                   )}
@@ -581,16 +587,16 @@ export function AdminDashboard({
                       }}
                       className="w-full px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors font-medium text-sm"
                     >
-                      Предложить другое время
+                      {t('booking.reschedule.proposeNewTime')}
                     </button>
                   )}
 
                   {showRescheduleForm && (
                     <div className="bg-blue-50 p-3 rounded-lg space-y-3">
-                      <div className="text-sm font-medium text-blue-800">Предложить новое время</div>
+                      <div className="text-sm font-medium text-blue-800">{t('booking.reschedule.proposeLabel')}</div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">Дата</label>
+                          <label className="block text-xs text-gray-600 mb-1">{t('booking.reschedule.dateLabel')}</label>
                           <input
                             type="date"
                             value={rescheduleDate}
@@ -599,7 +605,7 @@ export function AdminDashboard({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">Время</label>
+                          <label className="block text-xs text-gray-600 mb-1">{t('booking.reschedule.timeLabel')}</label>
                           <input
                             type="time"
                             value={rescheduleTime}
@@ -622,7 +628,7 @@ export function AdminDashboard({
                               setPendingProposal(proposal);
                               setShowRescheduleForm(false);
                             } catch (error: any) {
-                              alert(error.message || 'Ошибка при создании предложения');
+                              alert(error.message || t('errors.creatingProposal'));
                             } finally {
                               setProposalLoading(false);
                             }
@@ -630,13 +636,13 @@ export function AdminDashboard({
                           disabled={proposalLoading || !rescheduleDate || !rescheduleTime}
                           className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm disabled:opacity-50"
                         >
-                          {proposalLoading ? 'Отправка...' : 'Отправить клиенту'}
+                          {proposalLoading ? t('actions.sending') : t('actions.sendToClient')}
                         </button>
                         <button
                           onClick={() => setShowRescheduleForm(false)}
                           className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm"
                         >
-                          Отмена
+                          {t('actions.cancel')}
                         </button>
                       </div>
                     </div>
@@ -646,46 +652,46 @@ export function AdminDashboard({
                 /* ===== CREATE MODE: editable inputs ===== */
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Клиент</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.client')}</label>
                     <input
                       type="text"
-                      placeholder="Имя клиента"
+                      placeholder={t('booking.client')}
                       value={bookingForm.clientName}
                       onChange={(e) => setBookingForm({ ...bookingForm, clientName: e.target.value })}
                       className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Телефон</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.phone')}</label>
                     <input
                       type="text"
-                      placeholder="Телефон"
+                      placeholder={t('booking.phone')}
                       value={bookingForm.phone}
                       onChange={(e) => setBookingForm({ ...bookingForm, phone: e.target.value })}
                       className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Мастер</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.master')}</label>
                     <select
                       value={bookingForm.masterId}
                       onChange={(e) => setBookingForm({ ...bookingForm, masterId: e.target.value })}
                       className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                     >
-                      {masters.length === 0 && <option value="">Нет мастеров</option>}
+                      {masters.length === 0 && <option value="">{t('setup.masters.noMasters')}</option>}
                       {masters.map(master => (
                         <option key={master.id} value={master.id}>{master.name}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Услуга</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.service')}</label>
                     <select
                       value={bookingForm.serviceId}
                       onChange={(e) => setBookingForm({ ...bookingForm, serviceId: e.target.value })}
                       className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
                     >
-                      {services.length === 0 && <option value="">Нет услуг</option>}
+                      {services.length === 0 && <option value="">{t('setup.services.noServices')}</option>}
                       {services.map(service => (
                         <option key={service.id} value={service.id}>
                           {service.name} ({service.duration} мин, {service.price} ₸)
@@ -694,7 +700,7 @@ export function AdminDashboard({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Время</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.time')}</label>
                     <input
                       type="time"
                       value={bookingForm.time}
@@ -703,9 +709,9 @@ export function AdminDashboard({
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Примечания</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('booking.notes')}</label>
                     <textarea
-                      placeholder="Примечания"
+                      placeholder={t('booking.notes')}
                       value={bookingForm.notes}
                       onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
                       className="w-full px-4 py-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
@@ -723,13 +729,13 @@ export function AdminDashboard({
                     onClick={() => handleDeleteBooking(editingBooking)}
                     className="px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm"
                   >
-                    Удалить
+                    {t('actions.delete')}
                   </button>
                   <button
                     onClick={() => setShowBookingModal(false)}
                     className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
                   >
-                    Закрыть
+                    {t('actions.close')}
                   </button>
                 </>
               ) : (
@@ -738,13 +744,13 @@ export function AdminDashboard({
                     onClick={() => setShowBookingModal(false)}
                     className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
                   >
-                    Отмена
+                    {t('actions.cancel')}
                   </button>
                   <button
                     onClick={handleSaveBooking}
                     className="px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] transition-colors text-sm"
                   >
-                    Сохранить
+                    {t('actions.save')}
                   </button>
                 </>
               )}

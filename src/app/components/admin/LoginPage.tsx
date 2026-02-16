@@ -3,12 +3,15 @@ import { useSearchParams } from "react-router-dom";
 import { LogIn, X, Phone, Loader2 } from "lucide-react";
 import logo from "@/assets/f597bd3f35d4cbddf11f7a42d0a7c85fa2056eba.png";
 import { authAPI } from "@/services/api";
+import { useTranslation } from "@/hooks/useTranslation";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 interface LoginPageProps {
   onLogin: () => void;
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
+  const { t } = useTranslation('admin');
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [password, setPassword] = useState(searchParams.get("password") || "");
@@ -30,7 +33,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       await authAPI.login(email, password);
       onLogin();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ошибка входа");
+      setError(err instanceof Error ? err.message : t('login.errors.loginFailed'));
     } finally {
       setLoading(false);
     }
@@ -50,7 +53,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         setRecoveryPhone("");
       }, 3000);
     } catch (err) {
-      setRecoveryError(err instanceof Error ? err.message : "Ошибка отправки");
+      setRecoveryError(err instanceof Error ? err.message : t('login.errors.sendFailed'));
     } finally {
       setRecoveryLoading(false);
     }
@@ -67,32 +70,33 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               className="w-56 h-56 object-contain"
             />
           </div>
+          <LanguageSwitcher />
           <p className="text-gray-600 mb-8 text-2xl">
-            Введите учетные данные для входа в систему
+            {t('login.title')}
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
-            <label className="block text-sm mb-2">Email</label>
+            <label className="block text-sm mb-2">{t('login.email')}</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-              placeholder="email@example.com"
+              placeholder={t('login.emailPlaceholder')}
               required
             />
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm mb-2">Пароль</label>
+            <label className="block text-sm mb-2">{t('login.password')}</label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-              placeholder="••••••"
+              placeholder={t('login.passwordPlaceholder')}
               required
               minLength={6}
             />
@@ -110,7 +114,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               onClick={() => setShowPasswordRecovery(true)}
               className="text-sm text-[#ff3131] hover:underline"
             >
-              Напомнить пароль
+              {t('login.forgotPassword')}
             </button>
             <button
               type="submit"
@@ -122,13 +126,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               ) : (
                 <LogIn className="w-4 h-4" />
               )}
-              ВОЙТИ
+              {t('login.loginButton')}
             </button>
           </div>
         </form>
 
         <div className="text-xs text-gray-500 mt-8 text-center">
-          Powered by{" "}
+          {t('login.poweredBy')}{" "}
           <span className="text-[#ff3131]">Cita!</span>
         </div>
       </div>
@@ -151,24 +155,24 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     <Phone className="w-7 h-7 text-[#ff3131]" />
                   </div>
                   <h2 className="text-2xl font-semibold mb-2">
-                    Восстановление пароля
+                    {t('login.recovery.title')}
                   </h2>
                   <p className="text-sm text-gray-600">
-                    Введите номер телефона, и мы отправим новый пароль через WhatsApp
+                    {t('login.recovery.description')}
                   </p>
                 </div>
 
                 <form onSubmit={handlePasswordRecovery}>
                   <div className="mb-6">
                     <label className="block text-sm mb-2 font-medium">
-                      Номер телефона
+                      {t('login.recovery.phoneLabel')}
                     </label>
                     <input
                       type="tel"
                       value={recoveryPhone}
                       onChange={(e) => setRecoveryPhone(e.target.value)}
                       className="w-full px-4 py-3 rounded-lg bg-red-50 border-none focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                      placeholder="+7 777 123 4567"
+                      placeholder={t('login.recovery.phonePlaceholder')}
                       required
                     />
                   </div>
@@ -185,7 +189,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     className="w-full bg-[#ff3131] text-white py-3 rounded-lg font-medium hover:bg-[#cc2727] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {recoveryLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Отправить новый пароль
+                    {t('login.recovery.sendButton')}
                   </button>
                 </form>
               </>
@@ -207,10 +211,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   </svg>
                 </div>
                 <h3 className="text-xl font-semibold mb-2">
-                  Пароль отправлен!
+                  {t('login.recovery.successTitle')}
                 </h3>
                 <p className="text-gray-600">
-                  Новый пароль отправлен в WhatsApp на номер:
+                  {t('login.recovery.successMessage')}
                   <br />
                   <span className="font-medium text-gray-800">
                     {recoveryPhone}

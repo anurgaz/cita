@@ -3,7 +3,13 @@
     "dashboard": "Панель управления",
     "setup": "Настройка",
     "settings": "Настройки",
-    "logout": "Выйти"
+    "logout": "Выйти",
+    "menu": "Меню",
+    "calendar": "Календарь",
+    "analytics": "Аналитика",
+    "clients": "Клиенты",
+    "configs": "Конфиги",
+    "telegramBot": "Telegram бот"
   },
   "dashboard": {
     "title": "Панель управления",
@@ -11,6 +17,13 @@
     "upcomingBookings": "Предстоящие записи",
     "recentBookings": "Последние записи",
     "noBookings": "Нет записей",
+    "noBookingsForDay": "Нет записей на этот день",
+    "schedule": "Расписание",
+    "searchPlaceholder": "Поиск по имени клиента...",
+    "bookingsCalendar": "Календарь записей",
+    "revenueForDay": "Доход за день",
+    "bookingsOn": "Записи на",
+    "systemTitle": "Система управления записями",
     "stats": {
       "totalBookings": "Всего записей",
       "todayBookings": "Записей сегодня",
@@ -39,23 +52,70 @@
       "noMasters": "Мастера не добавлены",
       "masterName": "Имя мастера",
       "masterPhone": "Телефон",
-      "masterServices": "Оказываемые услуги"
+      "masterServices": "Оказываемые услуги",
+      "noMasters": "Нет мастеров"
     },
     "schedule": {
       "title": "Расписание",
       "workingHours": "Рабочие часы",
-      "updateSchedule": "Обновить расписание"
+      "updateSchedule": "Обновить расписание",
+      "generalSchedule": "Общее расписание",
+      "generalScheduleDescription": "Это расписание по умолчанию для всех мастеров.",
+      "masterSchedule": "Индивидуальное расписание мастера",
+      "masterScheduleDescription": "Установите отдельное расписание для каждого мастера, если оно отличается от общего.",
+      "worksByGeneral": "Мастер работает по общему расписанию.",
+      "createIndividualSchedule": "Создать индивидуальное расписание",
+      "applyMondayToAll": "Применить понедельник ко всем дням",
+      "addBreak": "Добавить перерыв",
+      "breakLabel": "Обед/Перерыв:",
+      "removeBreak": "Удалить перерыв",
+      "saveSchedule": "Сохранить расписание",
+      "resetToGeneral": "Сбросить на общее расписание",
+      "scheduleSaved": "Расписание сохранено",
+      "masterScheduleSaved": "Расписание мастера сохранено",
+      "confirmReset": "Отменить внесенные изменения?",
+      "confirmResetMaster": "Сбросить изменения мастера?",
+      "confirmDeleteMasterSchedule": "Удалить индивидуальное расписание? Мастер будет работать по общему расписанию."
     }
   },
   "settings": {
     "title": "Настройки",
+    "subtitle": "Управление услугами, мастерами и расписанием",
     "businessInfo": "Информация о бизнесе",
     "account": "Аккаунт",
     "notifications": "Уведомления",
     "booking": "Настройки записи",
     "saveChanges": "Сохранить изменения",
     "changesSaved": "Изменения сохранены",
-    "bookingLink": "Ссылка для записи"
+    "bookingLink": "Ссылка для записи",
+    "tabs": {
+      "catalog": "Услуги и Мастера",
+      "schedule": "Расписание",
+      "business": "Бизнес",
+      "link": "Запись и QR"
+    },
+    "qrCode": {
+      "title": "QR-код для записи",
+      "description": "Разместите этот QR-код в вашем заведении или в социальных сетях, чтобы клиенты могли быстро записаться."
+    },
+    "business": {
+      "name": "Название",
+      "phone": "Телефон",
+      "email": "Email",
+      "city": "Город",
+      "address": "Адрес",
+      "description": "Описание",
+      "cityPlaceholder": "Выберите город...",
+      "addressPlaceholder": "Начните вводить адрес...",
+      "descriptionPlaceholder": "Тут можете написать точные детали вашего адреса",
+      "clientLink": "Ссылка для клиентов",
+      "telegramConnected": "Telegram подключен",
+      "telegramNotConnected": "Telegram не подключен",
+      "telegramConnectedDescription": "Уведомления о новых записях приходят в Telegram. Для переподключения нажмите кнопку ниже.",
+      "telegramNotConnectedDescription": "Подключите Telegram, чтобы получать уведомления о новых записях с кнопками подтверждения.",
+      "reconnectTelegram": "Переподключить Telegram",
+      "connectTelegram": "Подключить Telegram"
+    }
   },
   "actions": {
     "add": "Добавить",
@@ -64,13 +124,18 @@
     "save": "Сохранить",
     "cancel": "Отменить",
     "confirm": "Подтвердить",
-    "view": "Посмотреть"
+    "view": "Посмотреть",
+    "close": "Закрыть",
+    "reset": "Сбросить",
+    "sending": "Отправка...",
+    "sendToClient": "Отправить клиенту"
   },
   "confirmations": {
     "deleteService": "Вы уверены, что хотите удалить эту услугу?",
     "deleteMaster": "Вы уверены, что хотите удалить этого мастера?",
-    "deleteBooking": "Вы уверены, что хотите удалить эту запись?",
-    "logout": "Вы уверены, что хотите выйти?"
+    "deleteBooking": "Удалить эту запись?",
+    "logout": "Вы уверены, что хотите выйти?",
+    "resetChanges": "Сбросить изменения?"
   },
   "booking": {
     "client": "Клиент",
@@ -81,12 +146,67 @@
     "status": "Статус",
     "price": "Цена",
     "notes": "Примечания",
-    "noNotes": "Нет примечаний"
+    "noNotes": "Нет примечаний",
+    "phone": "Телефон",
+    "addBooking": "Добавить запись",
+    "bookingInfo": "Информация о записи",
+    "dateAndTime": "Дата и время",
+    "reschedule": {
+      "proposeNewTime": "Предложить другое время",
+      "waitingForClient": "Ожидается ответ клиента на перенос",
+      "newTime": "Новое время:",
+      "proposeLabel": "Предложить новое время",
+      "dateLabel": "Дата",
+      "timeLabel": "Время"
+    },
+    "comingSoon": "Функция создания записей через админку скоро будет доступна. Записи создаются клиентами через публичную страницу."
   },
   "statuses": {
     "pending": "Ожидает",
     "confirmed": "Подтверждено",
     "cancelled": "Отменено",
     "completed": "Завершено"
+  },
+  "login": {
+    "title": "Введите учетные данные для входа в систему",
+    "email": "Email",
+    "password": "Пароль",
+    "emailPlaceholder": "email@example.com",
+    "passwordPlaceholder": "••••••",
+    "loginButton": "ВОЙТИ",
+    "forgotPassword": "Напомнить пароль",
+    "poweredBy": "Powered by",
+    "recovery": {
+      "title": "Восстановление пароля",
+      "description": "Введите номер телефона, и мы отправим новый пароль через WhatsApp",
+      "phoneLabel": "Номер телефона",
+      "phonePlaceholder": "+7 777 123 4567",
+      "sendButton": "Отправить новый пароль",
+      "successTitle": "Пароль отправлен!",
+      "successMessage": "Новый пароль отправлен в WhatsApp на номер:"
+    },
+    "errors": {
+      "loginFailed": "Ошибка входа",
+      "sendFailed": "Ошибка отправки"
+    }
+  },
+  "errors": {
+    "loadingData": "Ошибка загрузки данных",
+    "savingService": "Ошибка сохранения услуги",
+    "creatingService": "Ошибка создания услуги",
+    "deletingService": "Ошибка удаления услуги",
+    "savingMaster": "Ошибка сохранения мастера",
+    "creatingMaster": "Ошибка создания мастера",
+    "deletingMaster": "Ошибка удаления мастера",
+    "creatingCategory": "Ошибка создания категории",
+    "updatingCategory": "Ошибка обновления категории",
+    "deletingCategory": "Ошибка удаления категории",
+    "savingSchedule": "Ошибка сохранения расписания",
+    "savingMasterSchedule": "Ошибка сохранения расписания мастера",
+    "creatingMasterSchedule": "Ошибка создания расписания мастера",
+    "deletingMasterSchedule": "Ошибка удаления расписания мастера",
+    "savingBusiness": "Ошибка сохранения",
+    "deletingBooking": "Ошибка при удалении записи",
+    "creatingProposal": "Ошибка при создании предложения"
   }
 }

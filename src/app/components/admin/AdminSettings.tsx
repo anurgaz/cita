@@ -5,6 +5,8 @@ import { CatalogTab } from './catalog/CatalogTab';
 import { QRCodeBlock } from '../common/QRCodeBlock';
 import { CityAutocomplete, type City } from '../common/CityAutocomplete';
 import { AddressAutocomplete } from '../common/AddressAutocomplete';
+import { useTranslation } from '@/hooks/useTranslation';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 interface AdminSettingsProps {
     onBack: () => void;
@@ -14,6 +16,7 @@ interface AdminSettingsProps {
 type SettingsTab = 'catalog' | 'schedule' | 'business' | 'link';
 
 export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
+    const { t } = useTranslation('admin');
     const [activeTab, setActiveTab] = useState<SettingsTab>('catalog');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -37,13 +40,13 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
     // Days of week - Monday first, Sunday last (Python weekday convention: 0=Mon, 6=Sun)
     const dayOrder = [0, 1, 2, 3, 4, 5, 6]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
     const dayNames: Record<number, string> = {
-        0: 'Понедельник',
-        1: 'Вторник',
-        2: 'Среда',
-        3: 'Четверг',
-        4: 'Пятница',
-        5: 'Суббота',
-        6: 'Воскресенье',
+        0: t('common:days.monday'),
+        1: t('common:days.tuesday'),
+        2: t('common:days.wednesday'),
+        3: t('common:days.thursday'),
+        4: t('common:days.friday'),
+        5: t('common:days.saturday'),
+        6: t('common:days.sunday'),
     };
 
     useEffect(() => {
@@ -74,7 +77,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 description: businessData.description || '',
             });
         } catch (err) {
-            setError('Ошибка загрузки данных');
+            setError(t('errors.loadingData'));
             console.error(err);
         } finally {
             setLoading(false);
@@ -97,7 +100,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
 
             await loadData();
         } catch (err) {
-            setError('Ошибка сохранения услуги');
+            setError(t('errors.savingService'));
             console.error(err);
         }
     };
@@ -115,7 +118,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
 
             await loadData();
         } catch (err) {
-            setError('Ошибка создания услуги');
+            setError(t('errors.creatingService'));
             console.error(err);
         }
     };
@@ -126,7 +129,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await servicesAPI.delete(id);
             await loadData();
         } catch (err) {
-            setError('Ошибка удаления услуги');
+            setError(t('errors.deletingService'));
         }
     };
 
@@ -136,7 +139,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await mastersAPI.update(id, data); // API handles serviceIds if passed
             await loadData();
         } catch (err) {
-            setError('Ошибка сохранения мастера');
+            setError(t('errors.savingMaster'));
         }
     };
 
@@ -145,7 +148,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await mastersAPI.create(data);
             await loadData();
         } catch (err) {
-            setError('Ошибка создания мастера');
+            setError(t('errors.creatingMaster'));
         }
     };
 
@@ -155,7 +158,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await mastersAPI.delete(id);
             await loadData();
         } catch (err) {
-            setError('Ошибка удаления мастера');
+            setError(t('errors.deletingMaster'));
         }
     };
 
@@ -166,7 +169,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await loadData();
         } catch (err) {
             console.error(err);
-            setError('Ошибка создания категории');
+            setError(t('errors.creatingCategory'));
         }
     };
 
@@ -176,7 +179,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await loadData();
         } catch (err) {
             console.error(err);
-            setError('Ошибка обновления категории');
+            setError(t('errors.updatingCategory'));
         }
     };
 
@@ -186,7 +189,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             await loadData();
         } catch (err) {
             console.error(err);
-            setError('Ошибка удаления категории');
+            setError(t('errors.deletingCategory'));
         }
     };
 
@@ -207,16 +210,16 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     breakEndTime: s.breakEndTime,
                 })
             ));
-            alert('Расписание сохранено');
+            alert(t('setup.schedule.scheduleSaved'));
             await loadData(); // Reload to confirm
         } catch (err) {
-            setError('Ошибка сохранения расписания');
+            setError(t('errors.savingSchedule'));
             console.error(err);
         }
     };
 
     const handleResetSchedules = async () => {
-        if (!confirm('Отменить внесенные изменения?')) return;
+        if (!confirm(t('setup.schedule.confirmReset'))) return;
         await loadData();
     };
 
@@ -252,14 +255,14 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
         try {
             await businessAPI.update(businessForm as any);
             await loadData();
-            alert('Данные сохранены');
+            alert(t('settings.changesSaved'));
         } catch (err) {
-            setError('Ошибка сохранения');
+            setError(t('errors.savingBusiness'));
         }
     };
 
     const handleResetBusiness = async () => {
-        if (!confirm('Сбросить изменения?')) return;
+        if (!confirm(t('confirmations.resetChanges'))) return;
         await loadData();
     };
 
@@ -288,17 +291,17 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
             const schedule = await scheduleAPI.createMasterSchedule(masterId);
             setMasterSchedules(schedule);
         } catch (err) {
-            setError('Ошибка создания расписания мастера');
+            setError(t('errors.creatingMasterSchedule'));
         }
     };
 
     const handleDeleteMasterSchedule = async (masterId: string) => {
-        if (!confirm('Удалить индивидуальное расписание? Мастер будет работать по общему расписанию.')) return;
+        if (!confirm(t('setup.schedule.confirmDeleteMasterSchedule'))) return;
         try {
             await scheduleAPI.deleteMasterSchedule(masterId);
             setMasterSchedules([]);
         } catch (err) {
-            setError('Ошибка удаления расписания мастера');
+            setError(t('errors.deletingMasterSchedule'));
         }
     };
 
@@ -318,26 +321,26 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     breakEndTime: s.breakEndTime,
                 })
             ));
-            alert('Расписание мастера сохранено');
+            alert(t('setup.schedule.masterScheduleSaved'));
             if (selectedMasterForSchedule) {
                 await loadMasterSchedule(selectedMasterForSchedule);
             }
         } catch (err) {
-            setError('Ошибка сохранения расписания мастера');
+            setError(t('errors.savingMasterSchedule'));
             console.error(err);
         }
     };
 
     const handleResetMasterSchedule = async () => {
         if (!selectedMasterForSchedule) return;
-        if (!confirm('Сбросить изменения мастера?')) return;
+        if (!confirm(t('setup.schedule.confirmResetMaster'))) return;
         await loadMasterSchedule(selectedMasterForSchedule);
     };
 
     if (loading) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <div className="text-gray-500">Загрузка...</div>
+                <div className="text-gray-500">{t('common:loading')}</div>
             </div>
         );
     }
@@ -352,16 +355,19 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                             <ArrowLeft className="w-6 h-6" />
                         </button>
                         <div>
-                            <h1 className="text-xl font-semibold">Настройки</h1>
-                            <p className="text-xs opacity-80">Управление услугами, мастерами и расписанием</p>
+                            <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
+                            <p className="text-xs opacity-80">{t('settings.subtitle')}</p>
                         </div>
                     </div>
-                    <button
-                        onClick={onLogout}
-                        className="px-4 py-2 bg-white text-[#ff3131] rounded-lg hover:bg-gray-100 transition-colors font-medium text-sm"
-                    >
-                        Выйти
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <LanguageSwitcher />
+                        <button
+                            onClick={onLogout}
+                            className="px-4 py-2 bg-white text-[#ff3131] rounded-lg hover:bg-gray-100 transition-colors font-medium text-sm"
+                        >
+                            {t('navigation.logout')}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -376,10 +382,10 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 {/* Tabs */}
                 <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
                     {[
-                        { id: 'catalog', label: 'Услуги и Мастера', icon: Menu },
-                        { id: 'schedule', label: 'Расписание', icon: Clock },
-                        { id: 'business', label: 'Бизнес', icon: Building },
-                        { id: 'link', label: 'Запись и QR', icon: QrCode },
+                        { id: 'catalog', label: t('settings.tabs.catalog'), icon: Menu },
+                        { id: 'schedule', label: t('settings.tabs.schedule'), icon: Clock },
+                        { id: 'business', label: t('settings.tabs.business'), icon: Building },
+                        { id: 'link', label: t('settings.tabs.link'), icon: QrCode },
                     ].map(tab => (
                         <button
                             key={tab.id}
@@ -418,8 +424,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     <div className="max-w-2xl mx-auto">
                         <QRCodeBlock
                             url={`https://cita.kz/${business.slug}`}
-                            title="QR-код для записи"
-                            description="Разместите этот QR-код в вашем заведении или в социальных сетях, чтобы клиенты могли быстро записаться."
+                            title={t('settings.qrCode.title')}
+                            description={t('settings.qrCode.description')}
                         />
                     </div>
                 )}
@@ -429,8 +435,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                     <div className="space-y-6">
                         {/* Business Default Schedule */}
                         <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-lg font-semibold mb-4">Общее расписание</h2>
-                            <p className="text-sm text-gray-500 mb-4">Это расписание по умолчанию для всех мастеров.</p>
+                            <h2 className="text-lg font-semibold mb-4">{t('setup.schedule.generalSchedule')}</h2>
+                            <p className="text-sm text-gray-500 mb-4">{t('setup.schedule.generalScheduleDescription')}</p>
 
                             {/* Apply to all days button */}
                             {schedules.length > 0 && schedules[0] && (
@@ -439,7 +445,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
                                 >
                                     <Clock className="w-4 h-4" />
-                                    Применить понедельник ко всем дням
+                                    {t('setup.schedule.applyMondayToAll')}
                                 </button>
                             )}
 
@@ -490,11 +496,11 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                             }}
                                                             className="text-sm text-gray-500 hover:text-[#ff3131] flex items-center gap-1 transition-colors"
                                                         >
-                                                            <Plus className="w-3 h-3" /> Добавить перерыв
+                                                            <Plus className="w-3 h-3" /> {t('setup.schedule.addBreak')}
                                                         </button>
                                                     ) : (
                                                         <div className="flex items-center gap-2">
-                                                            <span className="text-xs text-gray-400">Обед/Перерыв:</span>
+                                                            <span className="text-xs text-gray-400">{t('setup.schedule.breakLabel')}</span>
                                                             <input
                                                                 type="time"
                                                                 value={schedule.breakStartTime}
@@ -515,7 +521,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                                     handleUpdateSchedule(schedule, { breakStartTime: undefined, breakEndTime: undefined });
                                                                 }}
                                                                 className="ml-2 text-gray-400 hover:text-red-500"
-                                                                title="Удалить перерыв"
+                                                                title={t('setup.schedule.removeBreak')}
                                                             >
                                                                 <X className="w-4 h-4" />
                                                             </button>
@@ -531,13 +537,13 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                     onClick={handleResetSchedules}
                                     className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium"
                                 >
-                                    Сбросить
+                                    {t('actions.reset')}
                                 </button>
                                 <button
                                     onClick={handleSaveSchedules}
                                     className="px-6 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727] font-medium flex items-center gap-2"
                                 >
-                                    <Save className="w-4 h-4" /> Сохранить расписание
+                                    <Save className="w-4 h-4" /> {t('setup.schedule.saveSchedule')}
                                 </button>
                             </div>
                         </div>
@@ -545,9 +551,9 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                         {/* Per-Master Schedule */}
                         {masters.length > 0 && (
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <h2 className="text-lg font-semibold mb-4">Индивидуальное расписание мастера</h2>
+                                <h2 className="text-lg font-semibold mb-4">{t('setup.schedule.masterSchedule')}</h2>
                                 <p className="text-sm text-gray-500 mb-4">
-                                    Установите отдельное расписание для каждого мастера, если оно отличается от общего.
+                                    {t('setup.schedule.masterScheduleDescription')}
                                 </p>
 
                                 {/* Master tabs instead of dropdown */}
@@ -570,17 +576,17 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                 {selectedMasterForSchedule && (
                                     <div>
                                         {loadingMasterSchedule ? (
-                                            <div className="text-center py-4 text-gray-500">Загрузка...</div>
+                                            <div className="text-center py-4 text-gray-500">{t('common:loading')}</div>
                                         ) : masterSchedules.length === 0 ? (
                                             <div className="text-center py-6 bg-gray-50 rounded-lg">
                                                 <p className="text-gray-600 mb-4">
-                                                    Мастер работает по общему расписанию.
+                                                    {t('setup.schedule.worksByGeneral')}
                                                 </p>
                                                 <button
                                                     onClick={() => handleCreateMasterSchedule(selectedMasterForSchedule)}
                                                     className="px-4 py-2 bg-[#ff3131] text-white rounded-lg hover:bg-[#cc2727]"
                                                 >
-                                                    Создать индивидуальное расписание
+                                                    {t('setup.schedule.createIndividualSchedule')}
                                                 </button>
                                             </div>
                                         ) : (
