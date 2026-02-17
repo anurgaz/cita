@@ -133,101 +133,101 @@ export function LandingPage() {
         </div>
 
         {/* Hero Section */}
-      <div className="px-6 pt-4 pb-12 text-center">
-        <div className="w-48 h-48 mx-auto mb-2 flex items-center justify-center relative">
-          <img
-            src={logo}
-            alt="Cita"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute top-2 right-2 bg-blue-500 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform rotate-12">
-            BETA
-          </div>
-        </div>
-
-        <h1 className="text-xl text-gray-900 mb-4 font-bold">
-          {t('landing:heroTitle')}
-        </h1>
-
-        <p className="text-xl text-black mb-12 max-w-sm mx-auto">
-          {t('landing:heroSubtitle')}
-        </p>
-
-        <button
-          onClick={() => {
-            analytics.trackCTAClick('create_schedule', 'hero');
-            navigate('/register');
-          }}
-          className="w-full max-w-sm bg-[#ff3131] text-white border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:bg-[#e02828] transition-colors mx-auto block shadow-lg"
-        >
-          {t('landing:createScheduleButton')}
-        </button>
-
-        <div className="mt-8 flex flex-col gap-3 justify-center items-center">
-          <p className="text-gray-600 text-sm font-medium">{t('landing:demoLabel')}</p>
-          <div className="flex flex-wrap gap-3 justify-center">
-            <a
-              href="https://cita.kz/7017017001"
-              onClick={() => analytics.trackDemoClick('client')}
-              className="px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-sm font-medium text-blue-700 flex items-center gap-2 hover:bg-blue-100 transition-colors"
-            >
-              <span>👤</span>
-              {t('landing:demoClient')}
-            </a>
-            <a
-              href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
-              onClick={() => analytics.trackDemoClick('provider')}
-              className="px-4 py-2 bg-green-50 border border-green-200 rounded-xl text-sm font-medium text-green-700 flex items-center gap-2 hover:bg-green-100 transition-colors"
-            >
-              <span>🏢</span>
-              {t('landing:demoProvider')}
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {/* Features */}
-      <div className="px-6 pt-4 pb-12 space-y-8 max-w-sm mx-auto">
-        <div className="flex items-start gap-4">
-          <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
-            <div className="w-7 h-7 text-white">
-              <VectorIcon />
+        <div className="px-6 pt-4 pb-12 text-center">
+          <div className="w-48 h-48 mx-auto mb-2 flex items-center justify-center relative">
+            <img
+              src={logo}
+              alt="Cita"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute top-2 right-2 bg-blue-500 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-md transform rotate-12">
+              BETA
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-lg mb-1">{t('landing:features.fast.title')}</h3>
-            <p className="text-gray-600 text-sm">
-              {t('landing:features.fast.description')}
-            </p>
+
+          <h1 className="text-xl text-gray-900 mb-4 font-bold">
+            {t('landing:heroTitle')}
+          </h1>
+
+          <p className="text-xl text-black mb-12 max-w-sm mx-auto">
+            {t('landing:heroSubtitle')}
+          </p>
+
+          <button
+            onClick={() => {
+              analytics.trackCTAClick('create_schedule', 'hero');
+              navigate('/register');
+            }}
+            className="w-full max-w-sm bg-[#ff3131] text-white border-2 border-[#ff3131] px-8 py-4 rounded-2xl font-semibold hover:bg-[#e02828] transition-colors mx-auto block shadow-lg"
+          >
+            {t('landing:createScheduleButton')}
+          </button>
+
+          <div className="mt-8 flex flex-col gap-3 justify-center items-center">
+            <p className="text-gray-600 text-sm font-medium">{t('landing:demoLabel')}</p>
+            <div className="flex flex-wrap gap-3 justify-center">
+              <a
+                href="https://cita.kz/7017017001"
+                onClick={() => analytics.trackDemoClick('client')}
+                className="px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-sm font-medium text-blue-700 flex items-center gap-2 hover:bg-blue-100 transition-colors"
+              >
+                <span>👤</span>
+                {t('landing:demoClient')}
+              </a>
+              <a
+                href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
+                onClick={() => analytics.trackDemoClick('provider')}
+                className="px-4 py-2 bg-green-50 border border-green-200 rounded-xl text-sm font-medium text-green-700 flex items-center gap-2 hover:bg-green-100 transition-colors"
+              >
+                <span>🏢</span>
+                {t('landing:demoProvider')}
+              </a>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-start gap-4">
-          <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
-            <Smile className="w-7 h-7 text-white" />
+        {/* Features */}
+        <div className="px-6 pt-4 pb-12 space-y-8 max-w-sm mx-auto">
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
+              <div className="w-7 h-7 text-white">
+                <VectorIcon />
+              </div>
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg mb-1">{t('landing:features.fast.title')}</h3>
+              <p className="text-gray-600 text-sm">
+                {t('landing:features.fast.description')}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-lg mb-1">{t('landing:features.simple.title')}</h3>
-            <p className="text-gray-600 text-sm">
-              {t('landing:features.simple.description')}
-            </p>
+
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
+              <Smile className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg mb-1">{t('landing:features.simple.title')}</h3>
+              <p className="text-gray-600 text-sm">
+                {t('landing:features.simple.description')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
+              <Heart className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg mb-1">{t('landing:features.free.title')}</h3>
+              <p className="text-gray-600 text-sm">
+                {t('landing:features.free.description')}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-start gap-4">
-          <div className="w-14 h-14 bg-[#ff3131] rounded-2xl flex items-center justify-center flex-shrink-0">
-            <Heart className="w-7 h-7 text-white" />
-          </div>
-          <div>
-            <h3 className="font-semibold text-lg mb-1">{t('landing:features.free.title')}</h3>
-            <p className="text-gray-600 text-sm">
-              {t('landing:features.free.description')}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer */}
+        {/* Footer — temporarily hidden, uncomment to restore
       <div className="px-6 pt-2 pb-8 text-center text-sm text-gray-500">
         <p className="flex items-center justify-center gap-1">
           {t('landing:footer.contact')}
@@ -238,7 +238,8 @@ export function LandingPage() {
           🙃
         </p>
       </div>
-    </div>
+      */}
+      </div>
     </>
   );
 }
