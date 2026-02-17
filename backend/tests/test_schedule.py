@@ -11,13 +11,13 @@ class TestSchedule:
     @pytest.mark.asyncio
     async def test_list_schedule_unauthorized(self, client: AsyncClient):
         """Test listing schedule without auth."""
-        response = await client.get("/api/v1/schedule/")
+        response = await client.get("/api/v1/schedule")
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_list_schedule_success(self, client: AsyncClient, auth_headers, test_schedule):
         """Test listing schedule with auth."""
-        response = await client.get("/api/v1/schedule/", headers=auth_headers)
+        response = await client.get("/api/v1/schedule", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -27,7 +27,7 @@ class TestSchedule:
     async def test_list_master_schedule(self, client: AsyncClient, auth_headers, test_master, test_schedule):
         """Test listing schedule for a specific master."""
         response = await client.get(
-            "/api/v1/schedule/",
+            "/api/v1/schedule",
             headers=auth_headers,
             params={"master_id": test_master.id}
         )

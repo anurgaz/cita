@@ -11,13 +11,13 @@ class TestServices:
     @pytest.mark.asyncio
     async def test_list_services_unauthorized(self, client: AsyncClient):
         """Test listing services without auth."""
-        response = await client.get("/api/v1/services/")
+        response = await client.get("/api/v1/services")
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_list_services_success(self, client: AsyncClient, auth_headers, test_service):
         """Test listing services with auth."""
-        response = await client.get("/api/v1/services/", headers=auth_headers)
+        response = await client.get("/api/v1/services", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -27,7 +27,7 @@ class TestServices:
     async def test_create_service(self, client: AsyncClient, auth_headers):
         """Test creating a service."""
         response = await client.post(
-            "/api/v1/services/",
+            "/api/v1/services",
             headers=auth_headers,
             json={
                 "name": "New Service",
@@ -73,13 +73,13 @@ class TestMasters:
     @pytest.mark.asyncio
     async def test_list_masters_unauthorized(self, client: AsyncClient):
         """Test listing masters without auth."""
-        response = await client.get("/api/v1/masters/")
+        response = await client.get("/api/v1/masters")
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_list_masters_success(self, client: AsyncClient, auth_headers, test_master):
         """Test listing masters with auth."""
-        response = await client.get("/api/v1/masters/", headers=auth_headers)
+        response = await client.get("/api/v1/masters", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -89,7 +89,7 @@ class TestMasters:
     async def test_create_master(self, client: AsyncClient, auth_headers):
         """Test creating a master."""
         response = await client.post(
-            "/api/v1/masters/",
+            "/api/v1/masters",
             headers=auth_headers,
             json={"name": "New Master", "service_ids": []}
         )
@@ -125,13 +125,13 @@ class TestCategories:
     @pytest.mark.asyncio
     async def test_list_categories_unauthorized(self, client: AsyncClient):
         """Test listing categories without auth."""
-        response = await client.get("/api/v1/categories/")
+        response = await client.get("/api/v1/categories")
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_list_categories_success(self, client: AsyncClient, auth_headers, test_category):
         """Test listing categories with auth."""
-        response = await client.get("/api/v1/categories/", headers=auth_headers)
+        response = await client.get("/api/v1/categories", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -141,7 +141,7 @@ class TestCategories:
     async def test_create_category(self, client: AsyncClient, auth_headers):
         """Test creating a category."""
         response = await client.post(
-            "/api/v1/categories/",
+            "/api/v1/categories",
             headers=auth_headers,
             json={"name": "New Category"}
         )
@@ -177,13 +177,13 @@ class TestBookings:
     @pytest.mark.asyncio
     async def test_list_bookings_unauthorized(self, client: AsyncClient):
         """Test listing bookings without auth."""
-        response = await client.get("/api/v1/bookings/")
+        response = await client.get("/api/v1/bookings")
         assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_list_bookings_success(self, client: AsyncClient, auth_headers, test_booking):
         """Test listing bookings with auth."""
-        response = await client.get("/api/v1/bookings/", headers=auth_headers)
+        response = await client.get("/api/v1/bookings", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
