@@ -14,7 +14,7 @@ from app.api import deps
 
 router = APIRouter()
 
-@router.get("/", response_model=List[MasterSchema])
+@router.get("", response_model=List[MasterSchema])
 async def read_masters(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),
@@ -32,7 +32,7 @@ async def read_masters(
     result = await db.execute(query)
     return result.scalars().all()
 
-@router.post("/", response_model=MasterSchema)
+@router.post("", response_model=MasterSchema)
 async def create_master(
     *,
     db: AsyncSession = Depends(get_db),

@@ -10,7 +10,7 @@ from app.models.auth import User
 
 router = APIRouter()
 
-@router.get("/", response_model=List[CategorySchema])
+@router.get("", response_model=List[CategorySchema])
 async def read_categories(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),
@@ -27,7 +27,7 @@ async def read_categories(
     result = await db.execute(query)
     return result.scalars().all()
 
-@router.post("/", response_model=CategorySchema)
+@router.post("", response_model=CategorySchema)
 async def create_category(
     *,
     db: AsyncSession = Depends(get_db),

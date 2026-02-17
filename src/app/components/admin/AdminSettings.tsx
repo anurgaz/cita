@@ -441,7 +441,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                             {/* Apply to all days button */}
                             {schedules.length > 0 && schedules[0] && (
                                 <button
-                                    onClick={() => applyToAllDays(schedules.find(s => s.dayOfWeek === 1) || schedules[0])}
+                                    onClick={() => applyToAllDays(schedules.find(s => s.dayOfWeek === 0) || schedules[0])}
                                     className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
                                 >
                                     <Clock className="w-4 h-4" />
@@ -594,7 +594,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                                 {/* Apply to all days button for master */}
                                                 {masterSchedules.length > 0 && masterSchedules[0] && (
                                                     <button
-                                                        onClick={() => applyMasterScheduleToAllDays(masterSchedules.find(s => s.dayOfWeek === 1) || masterSchedules[0])}
+                                                        onClick={() => applyMasterScheduleToAllDays(masterSchedules.find(s => s.dayOfWeek === 0) || masterSchedules[0])}
                                                         className="mb-4 px-4 py-2 text-sm bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors flex items-center gap-2"
                                                     >
                                                         <Clock className="w-4 h-4" />

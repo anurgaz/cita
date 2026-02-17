@@ -569,6 +569,44 @@ async def seed_demo_data(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Seeding failed: {str(e)}")
 
+# ===============================
+# PASSWORD RESET
+# ===============================
+
+class ResetPasswordRequest(BaseModel):
+    business_id: str
+    new_password: str
+
+
+@router.post("/businesses/{business_id}/reset-password")
+async def reset_business_password(
+    business_id: str,
+    data: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(verify_superadmin)
+) -> Any:
+    """Reset password for a business owner (provider)."""
+    from app.core.security import get_password_hash
+
+    # Find user for this business
+    stmt = select(User).where(User.business_id == business_id)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found for this business")
+
+    user.password_hash = get_password_hash(data.new_password)
+    db.add(user)
+    await db.commit()
+
+    return {
+        "message": "Password updated successfully",
+        "email": user.email,
+        "business_id": business_id
+    }
+
+
 class FixScheduleRequest(BaseModel):
     business_slug: str
     working_days: List[int]  # List of working dayOfWeek numbers (0=Mon, 6=Sun)

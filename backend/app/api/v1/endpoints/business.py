@@ -9,7 +9,7 @@ from app.api import deps
 
 router = APIRouter()
 
-@router.get("/", response_model=BusinessSchema)
+@router.get("", response_model=BusinessSchema)
 async def get_my_business(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user)
@@ -27,7 +27,7 @@ async def get_my_business(
         
     return business
 
-@router.put("/", response_model=BusinessSchema)
+@router.put("", response_model=BusinessSchema)
 async def update_my_business(
     *,
     db: AsyncSession = Depends(get_db),

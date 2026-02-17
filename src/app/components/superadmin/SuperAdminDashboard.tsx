@@ -14,6 +14,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Loader2,
+    KeyRound,
 } from "lucide-react";
 import {
     superadminAPI,
@@ -53,6 +54,11 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
     const [editingBusiness, setEditingBusiness] = useState<SuperAdminBusiness | null>(null);
     const [editForm, setEditForm] = useState({ name: "", phone: "", email: "", address: "" });
     const [saving, setSaving] = useState(false);
+
+    // Password reset modal
+    const [resetPasswordBusiness, setResetPasswordBusiness] = useState<SuperAdminBusiness | null>(null);
+    const [newPassword, setNewPassword] = useState("");
+    const [resettingPassword, setResettingPassword] = useState(false);
 
     // Load stats
     useEffect(() => {
@@ -171,6 +177,21 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
             alert("Failed to update business");
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleResetPassword = async () => {
+        if (!resetPasswordBusiness || !newPassword) return;
+        setResettingPassword(true);
+        try {
+            await superadminAPI.resetPassword(resetPasswordBusiness.id, newPassword);
+            alert(`Пароль для ${resetPasswordBusiness.name} успешно изменен`);
+            setResetPasswordBusiness(null);
+            setNewPassword("");
+        } catch (error) {
+            alert("Не удалось сбросить пароль");
+        } finally {
+            setResettingPassword(false);
         }
     };
 
@@ -387,12 +408,21 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
                                                             <button
                                                                 onClick={() => handleEditBusiness(business)}
                                                                 className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
+                                                                title="Edit"
                                                             >
                                                                 <Edit2 className="w-4 h-4" />
                                                             </button>
                                                             <button
+                                                                onClick={() => { setResetPasswordBusiness(business); setNewPassword(""); }}
+                                                                className="p-1 text-gray-400 hover:text-orange-600 transition-colors"
+                                                                title="Reset password"
+                                                            >
+                                                                <KeyRound className="w-4 h-4" />
+                                                            </button>
+                                                            <button
                                                                 onClick={() => handleDeleteBusiness(business.id)}
                                                                 className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                                                                title="Delete"
                                                             >
                                                                 <Trash2 className="w-4 h-4" />
                                                             </button>
@@ -654,6 +684,56 @@ export function SuperAdminDashboard({ onLogout }: SuperAdminDashboardProps) {
                             >
                                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                                 Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {/* Reset Password Modal */}
+            {resetPasswordBusiness && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+                        <div className="flex items-center justify-between p-4 border-b border-gray-200">
+                            <h3 className="text-lg font-semibold">Сброс пароля</h3>
+                            <button
+                                onClick={() => setResetPasswordBusiness(null)}
+                                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-4">
+                            <div className="bg-gray-50 p-3 rounded-lg">
+                                <p className="text-sm text-gray-600">Бизнес: <span className="font-medium">{resetPasswordBusiness.name}</span></p>
+                                <p className="text-sm text-gray-600">Email: <span className="font-medium">{resetPasswordBusiness.email}</span></p>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Новый пароль
+                                </label>
+                                <input
+                                    type="text"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="Введите новый пароль"
+                                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-3 p-4 border-t border-gray-200">
+                            <button
+                                onClick={() => setResetPasswordBusiness(null)}
+                                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                            >
+                                Отмена
+                            </button>
+                            <button
+                                onClick={handleResetPassword}
+                                disabled={resettingPassword || !newPassword}
+                                className="flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
+                            >
+                                {resettingPassword && <Loader2 className="w-4 h-4 animate-spin" />}
+                                Сбросить пароль
                             </button>
                         </div>
                     </div>

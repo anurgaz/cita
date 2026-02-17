@@ -11,7 +11,7 @@ from app.api import deps
 
 router = APIRouter()
 
-@router.get("/", response_model=List[BookingSchema])
+@router.get("", response_model=List[BookingSchema])
 async def read_bookings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),

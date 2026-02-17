@@ -3,8 +3,9 @@ from app.core.config import settings
 from app.api.v1.api import api_router
 
 app = FastAPI(
-    title=settings.PROJECT_NAME, 
-    openapi_url=f"{settings.API_V1_STR}/openapi.json"
+    title=settings.PROJECT_NAME,
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    redirect_slashes=False
 )
 
 from fastapi.middleware.cors import CORSMiddleware

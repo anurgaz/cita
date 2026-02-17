@@ -11,7 +11,7 @@ import uuid
 
 router = APIRouter()
 
-@router.get("/", response_model=List[ScheduleSchema])
+@router.get("", response_model=List[ScheduleSchema])
 async def read_schedule(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),

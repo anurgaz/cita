@@ -10,7 +10,7 @@ from app.models.auth import User
 
 router = APIRouter()
 
-@router.get("/", response_model=List[ServiceSchema])
+@router.get("", response_model=List[ServiceSchema])
 async def read_services(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user),
@@ -27,7 +27,7 @@ async def read_services(
     result = await db.execute(query)
     return result.scalars().all()
 
-@router.post("/", response_model=ServiceSchema)
+@router.post("", response_model=ServiceSchema)
 async def create_service(
     *,
     db: AsyncSession = Depends(get_db),

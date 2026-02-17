@@ -442,6 +442,7 @@ export const superadminAPI = {
     getBookings: (params: any) => apiCall<{ bookings: SuperAdminBooking[]; pagination: any }>(`/superadmin/bookings?page=${params.page}&limit=${params.limit}&search=${params.search || ''}&status=${params.status || ''}`),
     updateBookingStatus: (id: string, status: string) => apiCall<SuperAdminBooking>(`/superadmin/bookings/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
     deleteBooking: (id: string) => apiCall<void>(`/superadmin/bookings/${id}`, { method: 'DELETE' }),
+    resetPassword: (businessId: string, newPassword: string) => apiCall<any>(`/superadmin/businesses/${businessId}/reset-password`, { method: 'POST', body: JSON.stringify({ business_id: businessId, new_password: newPassword }) }),
 };
 
 export const locationAPI = {
