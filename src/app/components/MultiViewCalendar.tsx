@@ -16,6 +16,7 @@ interface MultiViewCalendarProps {
     master: string;
   }>;
   variant?: 'admin' | 'wizard'; // New prop
+  nonWorkingDays?: number[]; // 0=Mon, 6=Sun — days where isActive=false
 }
 
 export function MultiViewCalendar({
@@ -26,6 +27,7 @@ export function MultiViewCalendar({
   minDate,
   bookings = [],
   variant = 'admin', // Default to admin to avoid breaking dashboard
+  nonWorkingDays = [],
 }: MultiViewCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
@@ -225,30 +227,36 @@ export function MultiViewCalendar({
           ? 'grid-cols-4 sm:grid-cols-7'
           : 'grid-cols-7'
           }`}>
-          {dates.map((date, i) => {
+          {dates.map((date) => {
             const isSelected = isSameDay(date, selectedDate);
             const isTodayDate = isSameDay(date, new Date());
             const dayName = dayNames[date.getDay() === 0 ? 6 : date.getDay() - 1]; // 0=Sun -> index 6
+            // Python weekday: 0=Mon, 6=Sun. JS: 0=Sun, 1=Mon...6=Sat
+            const pythonWeekday = date.getDay() === 0 ? 6 : date.getDay() - 1;
+            const isDayOff = nonWorkingDays.includes(pythonWeekday);
 
             return (
               <button
                 key={date.toISOString()}
-                onClick={() => onDateSelect(date)}
+                onClick={() => !isDayOff && onDateSelect(date)}
+                disabled={isDayOff}
                 className={`
                             relative flex flex-col items-center justify-center rounded-xl transition-all duration-200 border
                             ${calendarMode === 'compact' ? 'h-20 sm:h-24' : 'aspect-square h-12'}
-                            ${isSelected
-                    ? 'bg-[#ff3131] border-[#ff3131] text-white shadow-md scale-[1.02]'
-                    : isTodayDate
-                      ? 'bg-red-50 border-red-200 text-gray-900'
-                      : 'bg-white border-transparent hover:border-gray-200 hover:bg-gray-50 text-gray-700'
+                            ${isDayOff
+                    ? 'bg-gray-50 border-transparent text-gray-300 cursor-not-allowed opacity-60'
+                    : isSelected
+                      ? 'bg-[#ff3131] border-[#ff3131] text-white shadow-md scale-[1.02]'
+                      : isTodayDate
+                        ? 'bg-red-50 border-red-200 text-gray-900'
+                        : 'bg-white border-transparent hover:border-gray-200 hover:bg-gray-50 text-gray-700'
                   }
                         `}
               >
                 {/* Weekday */}
                 <span className={`
-                             font-medium 
-                             ${isSelected ? 'text-white/90' : 'text-gray-400'}
+                             font-medium
+                             ${isDayOff ? 'text-gray-300' : isSelected ? 'text-white/90' : 'text-gray-400'}
                              ${calendarMode === 'compact' ? 'text-xs uppercase mb-1' : 'text-[10px]'}
                          `}>
                   {dayName}
@@ -261,6 +269,11 @@ export function MultiViewCalendar({
                          `}>
                   {date.getDate()}
                 </span>
+
+                {/* Day off label */}
+                {isDayOff && calendarMode === 'compact' && (
+                  <span className="text-[9px] text-gray-400 mt-1">выходной</span>
+                )}
 
                 {/* Month label for 1st of month */}
                 {date.getDate() === 1 && (

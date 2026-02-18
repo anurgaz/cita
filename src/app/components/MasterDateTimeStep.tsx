@@ -63,11 +63,31 @@ export function MasterDateTimeStep({
   );
   const [busyIntervals, setBusyIntervals] = useState<[string, string][]>([]);
   const [workHours, setWorkHours] = useState<{ start: string; end: string } | null>(null);
+  const [nonWorkingDays, setNonWorkingDays] = useState<number[]>([]);
 
   // Timeline interaction state
   const [hoverTime, setHoverTime] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const masterScrollRef = useRef<HTMLDivElement>(null);
+
+  // Fetch schedule to determine non-working days
+  useEffect(() => {
+    const fetchSchedule = async () => {
+      if (!slug) return;
+      try {
+        const masterId = selectedMasterId === 'any' ? undefined : selectedMasterId;
+        const schedule = await publicAPI.getSchedule(slug, masterId);
+        const offDays = schedule
+          .filter(s => !s.isActive)
+          .map(s => s.dayOfWeek);
+        setNonWorkingDays(offDays);
+      } catch (error) {
+        console.error('Error fetching schedule:', error);
+        setNonWorkingDays([]);
+      }
+    };
+    fetchSchedule();
+  }, [selectedMasterId, slug]);
 
   // Fetch slots (work hours + busy intervals) when date or master changes
   useEffect(() => {
@@ -276,11 +296,12 @@ export function MasterDateTimeStep({
           <div className="p-4">
             <MultiViewCalendar
               selectedDate={selectedDate}
-              onDateSelect={(date) => setSelectedDate(date)}
+              onDateSelect={(date: Date) => setSelectedDate(date)}
               viewMode="month"
               showViewToggle={false}
               minDate={new Date()}
               variant="wizard"
+              nonWorkingDays={nonWorkingDays}
             />
           </div>
         </div>

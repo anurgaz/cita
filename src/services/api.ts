@@ -295,6 +295,11 @@ export const publicAPI = {
             `/public/${slug}/slots?date=${date}&master_id=${masterId || ''}`
         ),
 
+    getSchedule: (slug: string, masterId?: string) =>
+        apiCall<Array<{ id: string; dayOfWeek: number; startTime: string; endTime: string; isActive: boolean; breakStartTime?: string; breakEndTime?: string }>>(
+            `/public/${slug}/schedule${masterId ? `?master_id=${masterId}` : ''}`
+        ),
+
     createBooking: (slug: string, data: any) =>
         apiCall<Booking>(`/public/${slug}/booking`, {
             method: 'POST',
