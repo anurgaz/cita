@@ -138,12 +138,17 @@ async def update_schedule(
     if not schedule:
         raise HTTPException(status_code=404, detail="Schedule not found")
     
-    # Mapping
+    # Accept both camelCase (direct) and snake_case (auto-converted by frontend apiCall)
     if "startTime" in data: schedule.start_time = data["startTime"]
+    elif "start_time" in data: schedule.start_time = data["start_time"]
     if "endTime" in data: schedule.end_time = data["endTime"]
+    elif "end_time" in data: schedule.end_time = data["end_time"]
     if "isActive" in data: schedule.is_active = data["isActive"]
+    elif "is_active" in data: schedule.is_active = data["is_active"]
     if "breakStartTime" in data: schedule.break_start_time = data["breakStartTime"]
+    elif "break_start_time" in data: schedule.break_start_time = data["break_start_time"]
     if "breakEndTime" in data: schedule.break_end_time = data["breakEndTime"]
+    elif "break_end_time" in data: schedule.break_end_time = data["break_end_time"]
     
     db.add(schedule)
     await db.commit()
