@@ -429,7 +429,7 @@ export function RegistrationPage() {
       setBusinessId(response.business.id);
 
       // Open Telegram bot with provider subscription link (using business ID)
-      window.open(`https://t.me/citakz_bot?start=provider_${response.business.id}`, '_blank');
+      window.open(`https://t.me/comodapp_bot?start=provider_${response.business.id}`, '_blank');
 
       setShowSuccess(true);
     } catch (err) {
@@ -502,7 +502,7 @@ export function RegistrationPage() {
               {businessId && (
                 <div className="flex justify-center mb-6">
                   <a
-                    href={`https://t.me/citakz_bot?start=provider_${businessId}`}
+                    href={`https://t.me/comodapp_bot?start=provider_${businessId}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 px-6 py-3 bg-[#0088cc] text-white rounded-xl hover:bg-[#0077b5] transition-all transform hover:scale-105 shadow-lg font-medium"

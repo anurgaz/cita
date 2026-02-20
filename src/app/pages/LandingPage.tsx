@@ -120,7 +120,7 @@ export function LandingPage() {
               "availableLanguage": ["Russian", "Kazakh"]
             },
             "sameAs": [
-              "https://t.me/citakz_bot"
+              "https://t.me/comodapp_bot"
             ]
           })}
         </script>
