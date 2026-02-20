@@ -1,13 +1,14 @@
 services:
   db:
     image: postgres:16-alpine
+    container_name: cita-dev-db
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-cita_db}
+      POSTGRES_DB: ${POSTGRES_DB:-cita_dev_db}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}" ]
       interval: 5s
@@ -16,6 +17,7 @@ services:
 
   backend:
     build: .
+    container_name: cita-dev-backend
     restart: always
     depends_on:
       db:
@@ -23,12 +25,9 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-cita_db}
-      TELEGRAM_BOT_TOKEN: "7634912115:AAHXvWmWqBwSK6yCoamybxkUrNLnAfpbVh4"
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-cita_dev_db}
     ports:
-      - "8000:8000"
+      - "8001:8000"
 
 volumes:
-  postgres_data:
-
-
+  postgres_dev_data:
