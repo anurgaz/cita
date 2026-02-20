@@ -14,7 +14,7 @@ def generate_qr_code_with_text(url: str, business_name: str, slug: str) -> Bytes
     """
     Generate a QR code image with text below it.
     Text: "Возьмите ситу у {business_name}"
-           "cita.kz/{slug}"
+           f"{settings.DOMAIN}/{slug}"
     Returns a BytesIO object containing the PNG image.
     """
     # Generate QR code
@@ -41,7 +41,7 @@ def generate_qr_code_with_text(url: str, business_name: str, slug: str) -> Bytes
 
     # Text to add
     line1 = f"Возьмите ситу у {business_name}"
-    line2 = f"cita.kz/{slug}"
+    line2 = ff"{settings.DOMAIN}/{slug}"
 
     # Calculate text size
     dummy_img = Image.new('RGB', (1, 1))

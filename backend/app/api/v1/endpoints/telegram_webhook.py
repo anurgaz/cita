@@ -97,8 +97,8 @@ async def test_handler(business_id: str, db: AsyncSession = Depends(get_db)):
         # 3. Test message format
         msg = (
             f"✅ Уведомления для *{business.name}* подключены!\n\n"
-            f"📱 Ваш кабинет: https://cita.kz/my/{business.slug}\n"
-            f"🔗 Ссылка для клиентов: https://cita.kz/{business.slug}"
+            f"📱 Ваш кабинет: https://{settings.DOMAIN}/my/{business.slug}\n"
+            f"🔗 Ссылка для клиентов: https://{settings.DOMAIN}/{business.slug}"
         )
         result["steps"].append({"step": "format_message", "ok": True, "message": msg})
 
@@ -117,7 +117,7 @@ async def set_telegram_webhook():
     """
     import httpx
 
-    webhook_url = "https://api.cita.kz/api/v1/telegram/webhook"
+    webhook_url = f"https://{settings.DOMAIN}/api/v1/telegram/webhook"
 
     async with httpx.AsyncClient() as client:
         try:

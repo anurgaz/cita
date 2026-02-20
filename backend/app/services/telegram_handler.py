@@ -60,10 +60,10 @@ class TelegramHandler:
                     "👋 *Добро пожаловать в Cita.kz!*\n\n"
                     "Единый бот для уведомлений о записях.\n\n"
                     "*Для клиентов:*\n"
-                    "После записи на cita.kz нажмите «Подписаться в Telegram» — и все уведомления будут приходить сюда.\n\n"
+                    "f"После записи на {settings.DOMAIN} нажмите «Подписаться в Telegram» — и все уведомления будут приходить сюда.\n\n"
                     "*Для владельцев бизнеса:*\n"
                     "Нажмите «Уведомления в Telegram» в панели управления — и вы будете получать заявки с кнопками подтверждения.\n\n"
-                    "Сайт: [cita.kz](https://cita.kz)"
+                    "f"Сайт: [{settings.DOMAIN}](https://{settings.DOMAIN})"
                 )
 
         elif text == "/help":
@@ -76,11 +76,11 @@ class TelegramHandler:
                 "/status - Проверить статус подписки\n"
                 "/help - Показать эту справку\n\n"
                 "*Для клиентов:*\n"
-                "1. Создайте запись на cita.kz\n"
+                "1. f"Создайте запись на {settings.DOMAIN}\n"
                 "2. Нажмите «Подписаться в Telegram»\n"
                 "3. Получайте уведомления о статусе!\n\n"
                 "*Для владельцев бизнеса:*\n"
-                "1. Откройте панель управления на cita.kz\n"
+                "1. f"Откройте панель управления на {settings.DOMAIN}\n"
                 "2. Нажмите «Уведомления в Telegram»\n"
                 "3. Получайте заявки с кнопками!"
             )
@@ -214,7 +214,7 @@ class TelegramHandler:
             await bot_service.send_message(
                 chat_id,
                 f"❌ Бизнес не найден.\n\n"
-                "Убедитесь, что вы зарегистрировались на сайте cita.kz"
+                "f"Убедитесь, что вы зарегистрировались на сайте {settings.DOMAIN}"
             )
             return
 
@@ -251,14 +251,14 @@ class TelegramHandler:
         await bot_service.send_message(
             chat_id,
             f"✅ Уведомления для *{business.name}* подключены!\n\n"
-            f"📱 Ваш кабинет: https://cita.kz/my/{business.slug}\n"
-            f"🔗 Ссылка для клиентов: https://cita.kz/{business.slug}"
+            f"📱 Ваш кабинет: https://{settings.DOMAIN}/my/{business.slug}\n"
+            f"🔗 Ссылка для клиентов: https://{settings.DOMAIN}/{business.slug}"
         )
 
         # Generate and send QR code with text
         try:
             from app.services.qr_service import generate_qr_code_with_text
-            booking_url = f"https://cita.kz/{business.slug}"
+            booking_url = f"https://{settings.DOMAIN}/{business.slug}"
             qr_image = generate_qr_code_with_text(booking_url, business.name, business.slug)
             await bot_service.send_photo(
                 chat_id,

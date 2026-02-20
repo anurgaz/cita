@@ -272,7 +272,7 @@ async def register(
                 "slug": business.slug,
                 "name": business.name
             },
-            bookingUrl=f"https://cita.kz/{slug}"
+            bookingUrl=f"https://{settings.DOMAIN}/{slug}"
         )
     except HTTPException:
         await db.rollback()
