@@ -423,7 +423,7 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                 {activeTab === 'link' && business?.slug && (
                     <div className="max-w-2xl mx-auto">
                         <QRCodeBlock
-                            url={`https://cita.kz/${business.slug}`}
+                            url={`${window.location.origin}/${business.slug}`}
                             title={t('settings.qrCode.title')}
                             description={t('settings.qrCode.description')}
                         />
@@ -803,8 +803,8 @@ export function AdminSettings({ onBack, onLogout }: AdminSettingsProps) {
                                 {business?.slug && (
                                     <div className="p-4 bg-gray-50 rounded-lg">
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Ссылка для клиентов</label>
-                                        <a href={`https://cita.kz/${business.slug}`} target="_blank" rel="noopener noreferrer" className="text-[#ff3131] hover:underline">
-                                            https://cita.kz/{business.slug}
+                                        <a href={`${window.location.origin}/${business.slug}`} target="_blank" rel="noopener noreferrer" className="text-[#ff3131] hover:underline">
+                                            {window.location.host}/{business.slug}
                                         </a>
                                     </div>
                                 )}

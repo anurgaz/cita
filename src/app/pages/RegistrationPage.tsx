@@ -469,30 +469,30 @@ export function RegistrationPage() {
                 <div className="bg-gray-50 rounded-lg p-4">
                   <p className="text-sm text-gray-500 mb-1">{t('success.yourDashboard')}</p>
                   <a
-                    href={`https://cita.kz/my/${bookingSlug}`}
+                    href={`${window.location.origin}/my/${bookingSlug}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#ff3131] font-medium hover:underline"
                   >
-                    cita.kz/my/{bookingSlug}
+                    {window.location.host}/my/{bookingSlug}
                   </a>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
                   <p className="text-sm text-gray-500 mb-1">{t('success.linkForClients')}</p>
                   <a
-                    href={`https://cita.kz/${bookingSlug}`}
+                    href={`${window.location.origin}/${bookingSlug}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#ff3131] font-medium hover:underline"
                   >
-                    cita.kz/{bookingSlug}
+                    {window.location.host}/{bookingSlug}
                   </a>
                 </div>
               </div>
 
               <div className="flex justify-center mb-6">
                 <QRCodeBlock
-                  url={`https://cita.kz/${bookingSlug}`}
+                  url={`${window.location.origin}/${bookingSlug}`}
                   title={t('success.qrTitle')}
                   description={t('success.qrDescription')}
                 />

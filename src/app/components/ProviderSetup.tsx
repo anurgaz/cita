@@ -345,7 +345,7 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
 
       // Store the booking slug from response (strip any URL prefix if present)
       let slug = response.bookingUrl || formatPhoneForUrl(businessPhone);
-      // Remove URL prefix if the API returns full URL like "https://cita.kz/..."
+      // Remove URL prefix if the API returns full URL like "https://{window.location.host}/..."
       slug = slug.replace(/^https?:\/\/[^/]+\//, '');
       setBookingSlug(slug);
 
@@ -407,7 +407,7 @@ export function ProviderSetup({ onClose }: ProviderSetupProps) {
                 </p>
                 <div className="flex items-center justify-center gap-2 mb-4">
                   <span className="text-2xl font-bold text-[#ff3131]">
-                    cita.kz/
+                    {window.location.host}/
                     {bookingSlug || formatPhoneForUrl(businessPhone) || "ваш-номер-телефона"}
                   </span>
                 </div>
