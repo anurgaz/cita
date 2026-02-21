@@ -334,7 +334,7 @@ export function AdminDashboard({
                 <span className="font-medium">{t('navigation.configs')}</span>
               </button>
               <a
-                href={`https://t.me/comodapp_bot?start=provider_${businessId || ''}`}
+                href={`https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'comodapp_bot'}?start=provider_${businessId || ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-left"

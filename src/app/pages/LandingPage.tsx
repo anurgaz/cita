@@ -120,7 +120,7 @@ export function LandingPage() {
               "availableLanguage": ["Russian", "Kazakh"]
             },
             "sameAs": [
-              "https://t.me/comodapp_bot"
+              import.meta.env.VITE_TELEGRAM_BOT_USERNAME ? `https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME}` : "https://t.me/comodapp_bot"
             ]
           })}
         </script>

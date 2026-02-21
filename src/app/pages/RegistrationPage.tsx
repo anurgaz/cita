@@ -429,7 +429,7 @@ export function RegistrationPage() {
       setBusinessId(response.business.id);
 
       // Open Telegram bot with provider subscription link (using business ID)
-      window.open(`https://t.me/comodapp_bot?start=provider_${response.business.id}`, '_blank');
+      window.open(`https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'comodapp_bot'}?start=provider_${response.business.id}`, '_blank');
 
       setShowSuccess(true);
     } catch (err) {
@@ -502,7 +502,7 @@ export function RegistrationPage() {
               {businessId && (
                 <div className="flex justify-center mb-6">
                   <a
-                    href={`https://t.me/comodapp_bot?start=provider_${businessId}`}
+                    href={`https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'comodapp_bot'}?start=provider_${businessId}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 px-6 py-3 bg-[#0088cc] text-white rounded-xl hover:bg-[#0077b5] transition-all transform hover:scale-105 shadow-lg font-medium"
@@ -589,13 +589,12 @@ export function RegistrationPage() {
                     key={step}
                     onClick={() => canClick && handleStepClick(step)}
                     disabled={!canClick}
-                    className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center text-xl font-bold transition-all shadow-sm ${
-                      step === stepNumber
+                    className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center text-xl font-bold transition-all shadow-sm ${step === stepNumber
                         ? "bg-[#ff3131] text-white transform scale-105"
                         : step < stepNumber
-                        ? "bg-white text-[#ff3131] cursor-pointer hover:bg-[#ff3131]/10"
-                        : "bg-white text-[#ff3131] opacity-50"
-                    }`}
+                          ? "bg-white text-[#ff3131] cursor-pointer hover:bg-[#ff3131]/10"
+                          : "bg-white text-[#ff3131] opacity-50"
+                      }`}
                   >
                     {step}
                   </button>
@@ -616,243 +615,243 @@ export function RegistrationPage() {
 
         {/* Content */}
         <div className="relative bg-gray-50 min-h-[600px] flex flex-col p-6">
-        {/* Business Info Tab */}
-        {activeTab === "business" && (
-          <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
-            <h2 className="text-xl font-bold text-gray-800">{t('businessInfoTitle')}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.businessName.label')} *</label>
-                <input
-                  type="text"
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value.slice(0, 20))}
-                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessName.length > 0 && (businessName.length < 3 || businessName.length > 20)
-                    ? 'border-red-400 bg-red-50'
-                    : 'border-gray-300'
-                    }`}
-                  placeholder={t('fields.businessName.placeholder')}
-                  maxLength={20}
-                />
-                {businessName.length > 0 && businessName.length < 3 && (
-                  <p className="text-red-500 text-xs mt-1">{t('fields.businessName.minLength')}</p>
-                )}
-                {businessName.length > 0 && (
-                  <p className="text-gray-400 text-xs mt-1">{businessName.length}/20 {t('fields.businessName.charCounter')}</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.phone.label')} *</label>
-                <input
-                  type="tel"
-                  value={businessPhone}
-                  onChange={(e) => setBusinessPhone(formatPhoneInput(e.target.value))}
-                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessPhone.length > 0 && !isValidPhone(businessPhone)
-                    ? 'border-red-400 bg-red-50'
-                    : 'border-gray-300'
-                    }`}
-                  placeholder={t('fields.phone.placeholder')}
-                />
-                {businessPhone.length > 0 && !isValidPhone(businessPhone) && (
-                  <p className="text-red-500 text-xs mt-1">{t('fields.phone.invalid')}</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.email.label')} *</label>
-                <input
-                  type="email"
-                  value={businessEmail}
-                  onChange={(e) => setBusinessEmail(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                  placeholder={t('fields.email.placeholder')}
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.city.label')} *</label>
-              <CityAutocomplete
-                value={businessCity}
-                onChange={(city) => {
-                  setSelectedCity(city);
-                  setBusinessCity(city?.name || "");
-                  setBusinessAddress(""); // Clear address when city changes
-                }}
-                placeholder={t('fields.city.placeholder')}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.address.label')}</label>
-              <AddressAutocomplete
-                value={businessAddress}
-                city={selectedCity}
-                onChange={(address) => setBusinessAddress(address)}
-                placeholder={t('fields.address.placeholder')}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.password.label')} *</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                placeholder={t('fields.password.placeholder')}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.confirmPassword.label')} *</label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                placeholder={t('fields.confirmPassword.placeholder')}
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.description.label')}</label>
-              <textarea
-                value={businessDescription}
-                onChange={(e) => setBusinessDescription(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
-                placeholder={t('fields.description.placeholder')}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Catalog Tab */}
-        {activeTab === "catalog" && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-[#ff3131]">
-              <h3 className="text-lg font-semibold text-gray-800">{t('catalog.title')}</h3>
-              <p className="text-gray-600">{t('catalog.subtitle')}</p>
-            </div>
-
-            <CatalogTab
-              services={services}
-              masters={masters}
-              categories={categories}
-              onUpdateService={handleUpdateService}
-              onCreateService={handleCreateService}
-              onDeleteService={handleDeleteService}
-              onUpdateMaster={handleUpdateMaster}
-              onCreateMaster={handleCreateMaster}
-              onDeleteMaster={handleDeleteMaster}
-              onCreateCategory={handleCreateCategory}
-              onUpdateCategory={handleUpdateCategory}
-              onDeleteCategory={handleDeleteCategory}
-            />
-          </div>
-        )}
-
-        {/* Schedule Tab */}
-        {activeTab === "schedule" && (
-          <>
-          <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-800">{t('schedule.title')}</h2>
-              {masters.length > 0 && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setSelectedMasterForSchedule(null)}
-                    className={`px-3 py-1 rounded-lg text-sm transition-colors ${!selectedMasterForSchedule ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
-                  >
-                    {t('schedule.general')}
-                  </button>
-                  {masters.map(m => (
-                    <button
-                      key={m.id}
-                      onClick={() => {
-                        if (!masterSchedules[m.id]) {
-                          // Initialize with General Schedule if empty
-                          setMasterSchedules(prev => ({ ...prev, [m.id]: [...workingHours] }));
-                        }
-                        setSelectedMasterForSchedule(m.id);
-                      }}
-                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${selectedMasterForSchedule === m.id ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="p-4 bg-yellow-50 rounded-lg mb-4 text-sm text-yellow-800">
-              {selectedMasterForSchedule
-                ? `${t('schedule.masterScheduleInfo')} ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
-                : t('schedule.generalScheduleInfo')}
-            </div>
-
-            {/* Apply to all days button */}
-            <button
-              onClick={applyToAllDays}
-              className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
-            >
-              <Clock className="w-4 h-4" />
-              {t('schedule.applyToAllDays')}
-            </button>
-
-            <div className="space-y-2">
-              {(selectedMasterForSchedule ? (masterSchedules[selectedMasterForSchedule] || workingHours) : workingHours).map((wh, index) => (
-                <div key={index} className="bg-gray-50 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-4">
-                  <label className="flex items-center gap-2 min-w-[120px]">
-                    <input
-                      type="checkbox"
-                      checked={wh.enabled}
-                      onChange={(e) => updateWorkingHours(index, "enabled", e.target.checked)}
-                      className="w-4 h-4 text-[#ff3131] rounded focus:ring-[#ff3131]"
-                    />
-                    <span className="font-medium text-sm">{t(`common:days.${wh.day}`)}</span>
-                  </label>
-                  {wh.enabled ? (
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="time"
-                          value={wh.start}
-                          onChange={(e) => updateWorkingHours(index, "start", e.target.value)}
-                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                        />
-                        <span className="text-gray-500">—</span>
-                        <input
-                          type="time"
-                          value={wh.end}
-                          onChange={(e) => updateWorkingHours(index, "end", e.target.value)}
-                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-                        <span className="text-xs text-gray-500">{t('schedule.breakLabel')}</span>
-                        <input
-                          type="time"
-                          value={wh.breakStart || ''}
-                          onChange={(e) => updateWorkingHours(index, "breakStart", e.target.value)}
-                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="Start"
-                        />
-                        <span className="text-gray-500">—</span>
-                        <input
-                          type="time"
-                          value={wh.breakEnd || ''}
-                          onChange={(e) => updateWorkingHours(index, "breakEnd", e.target.value)}
-                          className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
-                          placeholder="End"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-gray-400 italic">{t('schedule.closed')}</span>
+          {/* Business Info Tab */}
+          {activeTab === "business" && (
+            <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
+              <h2 className="text-xl font-bold text-gray-800">{t('businessInfoTitle')}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.businessName.label')} *</label>
+                  <input
+                    type="text"
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value.slice(0, 20))}
+                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessName.length > 0 && (businessName.length < 3 || businessName.length > 20)
+                      ? 'border-red-400 bg-red-50'
+                      : 'border-gray-300'
+                      }`}
+                    placeholder={t('fields.businessName.placeholder')}
+                    maxLength={20}
+                  />
+                  {businessName.length > 0 && businessName.length < 3 && (
+                    <p className="text-red-500 text-xs mt-1">{t('fields.businessName.minLength')}</p>
+                  )}
+                  {businessName.length > 0 && (
+                    <p className="text-gray-400 text-xs mt-1">{businessName.length}/20 {t('fields.businessName.charCounter')}</p>
                   )}
                 </div>
-              ))}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.phone.label')} *</label>
+                  <input
+                    type="tel"
+                    value={businessPhone}
+                    onChange={(e) => setBusinessPhone(formatPhoneInput(e.target.value))}
+                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] ${businessPhone.length > 0 && !isValidPhone(businessPhone)
+                      ? 'border-red-400 bg-red-50'
+                      : 'border-gray-300'
+                      }`}
+                    placeholder={t('fields.phone.placeholder')}
+                  />
+                  {businessPhone.length > 0 && !isValidPhone(businessPhone) && (
+                    <p className="text-red-500 text-xs mt-1">{t('fields.phone.invalid')}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.email.label')} *</label>
+                  <input
+                    type="email"
+                    value={businessEmail}
+                    onChange={(e) => setBusinessEmail(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                    placeholder={t('fields.email.placeholder')}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.city.label')} *</label>
+                <CityAutocomplete
+                  value={businessCity}
+                  onChange={(city) => {
+                    setSelectedCity(city);
+                    setBusinessCity(city?.name || "");
+                    setBusinessAddress(""); // Clear address when city changes
+                  }}
+                  placeholder={t('fields.city.placeholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.address.label')}</label>
+                <AddressAutocomplete
+                  value={businessAddress}
+                  city={selectedCity}
+                  onChange={(address) => setBusinessAddress(address)}
+                  placeholder={t('fields.address.placeholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.password.label')} *</label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                  placeholder={t('fields.password.placeholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.confirmPassword.label')} *</label>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                  placeholder={t('fields.confirmPassword.placeholder')}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('fields.description.label')}</label>
+                <textarea
+                  value={businessDescription}
+                  onChange={(e) => setBusinessDescription(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff3131] h-24"
+                  placeholder={t('fields.description.placeholder')}
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          </>
-        )}
+          {/* Catalog Tab */}
+          {activeTab === "catalog" && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-[#ff3131]">
+                <h3 className="text-lg font-semibold text-gray-800">{t('catalog.title')}</h3>
+                <p className="text-gray-600">{t('catalog.subtitle')}</p>
+              </div>
+
+              <CatalogTab
+                services={services}
+                masters={masters}
+                categories={categories}
+                onUpdateService={handleUpdateService}
+                onCreateService={handleCreateService}
+                onDeleteService={handleDeleteService}
+                onUpdateMaster={handleUpdateMaster}
+                onCreateMaster={handleCreateMaster}
+                onDeleteMaster={handleDeleteMaster}
+                onCreateCategory={handleCreateCategory}
+                onUpdateCategory={handleUpdateCategory}
+                onDeleteCategory={handleDeleteCategory}
+              />
+            </div>
+          )}
+
+          {/* Schedule Tab */}
+          {activeTab === "schedule" && (
+            <>
+              <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-bold text-gray-800">{t('schedule.title')}</h2>
+                  {masters.length > 0 && (
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setSelectedMasterForSchedule(null)}
+                        className={`px-3 py-1 rounded-lg text-sm transition-colors ${!selectedMasterForSchedule ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
+                      >
+                        {t('schedule.general')}
+                      </button>
+                      {masters.map(m => (
+                        <button
+                          key={m.id}
+                          onClick={() => {
+                            if (!masterSchedules[m.id]) {
+                              // Initialize with General Schedule if empty
+                              setMasterSchedules(prev => ({ ...prev, [m.id]: [...workingHours] }));
+                            }
+                            setSelectedMasterForSchedule(m.id);
+                          }}
+                          className={`px-3 py-1 rounded-lg text-sm transition-colors ${selectedMasterForSchedule === m.id ? 'bg-[#ff3131] text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
+                        >
+                          {m.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 bg-yellow-50 rounded-lg mb-4 text-sm text-yellow-800">
+                  {selectedMasterForSchedule
+                    ? `${t('schedule.masterScheduleInfo')} ${masters.find(m => m.id === selectedMasterForSchedule)?.name}`
+                    : t('schedule.generalScheduleInfo')}
+                </div>
+
+                {/* Apply to all days button */}
+                <button
+                  onClick={applyToAllDays}
+                  className="mb-4 px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-2"
+                >
+                  <Clock className="w-4 h-4" />
+                  {t('schedule.applyToAllDays')}
+                </button>
+
+                <div className="space-y-2">
+                  {(selectedMasterForSchedule ? (masterSchedules[selectedMasterForSchedule] || workingHours) : workingHours).map((wh, index) => (
+                    <div key={index} className="bg-gray-50 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-4">
+                      <label className="flex items-center gap-2 min-w-[120px]">
+                        <input
+                          type="checkbox"
+                          checked={wh.enabled}
+                          onChange={(e) => updateWorkingHours(index, "enabled", e.target.checked)}
+                          className="w-4 h-4 text-[#ff3131] rounded focus:ring-[#ff3131]"
+                        />
+                        <span className="font-medium text-sm">{t(`common:days.${wh.day}`)}</span>
+                      </label>
+                      {wh.enabled ? (
+                        <div className="flex flex-wrap items-center gap-4">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="time"
+                              value={wh.start}
+                              onChange={(e) => updateWorkingHours(index, "start", e.target.value)}
+                              className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                            />
+                            <span className="text-gray-500">—</span>
+                            <input
+                              type="time"
+                              value={wh.end}
+                              onChange={(e) => updateWorkingHours(index, "end", e.target.value)}
+                              className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
+                            <span className="text-xs text-gray-500">{t('schedule.breakLabel')}</span>
+                            <input
+                              type="time"
+                              value={wh.breakStart || ''}
+                              onChange={(e) => updateWorkingHours(index, "breakStart", e.target.value)}
+                              className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                              placeholder="Start"
+                            />
+                            <span className="text-gray-500">—</span>
+                            <input
+                              type="time"
+                              value={wh.breakEnd || ''}
+                              onChange={(e) => updateWorkingHours(index, "breakEnd", e.target.value)}
+                              className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#ff3131]"
+                              placeholder="End"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-gray-400 italic">{t('schedule.closed')}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            </>
+          )}
         </div>
 
         {/* Footer */}

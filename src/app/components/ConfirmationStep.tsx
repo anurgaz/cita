@@ -35,12 +35,14 @@ export function ConfirmationStep({ masterData, dateTimeData, onConfirm, onBack, 
   // Generate telegram subscribe link (booking-based deep link)
   const getTelegramSubscribeLink = () => {
     if (bookingId) {
-      return `https://t.me/comodapp_bot?start=client_${bookingId}`;
+      const botUsername = import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'comodapp_bot';
+      return `https://t.me/${botUsername}?start=client_${bookingId}`;
     }
     // Fallback to phone-based subscription
     // Use current state 'phone' which holds the user input
     const currentPhone = phone ? normalizePhone(phone) : (customerPhone ? normalizePhone(customerPhone) : '');
-    return `https://t.me/comodapp_bot?start=subscribe_${currentPhone}`;
+    const botUsername = import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'comodapp_bot';
+    return `https://t.me/${botUsername}?start=subscribe_${currentPhone}`;
   };
 
   // Poll for status updates when booking is created
