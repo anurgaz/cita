@@ -85,15 +85,16 @@ async def create_master_schedule(
 
     # Create 7 days default
     new_schedules = []
-    for day in range(1, 8):
-        # Default: 10:00 - 21:00, inactive on Sunday (? just assumption)
+    for day in range(7):
+        # Default: Mon-Fri 09:00-18:00, Sat-Sun off
+        is_active = day < 5
         sch = Schedule(
             business_id=current_user.business_id,
             master_id=master_id,
             day_of_week=day,
-            start_time="10:00",
-            end_time="21:00",
-            is_active=True # Default active
+            start_time="09:00",
+            end_time="18:00",
+            is_active=is_active
         )
         db.add(sch)
         new_schedules.append(sch)
