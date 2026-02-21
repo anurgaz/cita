@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     SUPERADMIN_PASSWORD: str = "admin123"
     SUPERADMIN_JWT_SECRET: str = "SUPERADMIN_CHANGE_THIS_SECRET"
 
+    # ClickHouse
+    CLICKHOUSE_HOST: str = "localhost"
+    CLICKHOUSE_PORT: int = 8123
+    CLICKHOUSE_USER: str = "default"
+    CLICKHOUSE_PASSWORD: str = ""
+
     model_config = {"env_file": str(ENV_FILE), "extra": "ignore"}
 
 settings = Settings()
