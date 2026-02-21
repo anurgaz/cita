@@ -8,7 +8,7 @@ import { useTelegram } from '@/hooks/useTelegram';
 
 export default function HomePage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading, error, role } = useAuthStore();
+  const { login, isAuthenticated, isLoading, error, role, telegramUser } = useAuthStore();
   const { tg } = useTelegram();
 
   useEffect(() => {
@@ -18,10 +18,7 @@ export default function HomePage() {
         return;
       }
 
-      if (!isTelegramEnv()) {
-        // Not in Telegram — show fallback
-        return;
-      }
+      if (!isTelegramEnv()) return;
 
       const initData = getInitData();
       const startParam = getStartParam();
@@ -31,6 +28,20 @@ export default function HomePage() {
         useAuthStore.getState().setTelegramUser(tgUser);
       }
 
+      // For customers: we don't strictly need /auth/telegram
+      // Just set the telegramUser and route to /customer
+      // The /public/my-bookings endpoint uses telegram_id directly
+      if (tgUser && !startParam) {
+        // No start_param = likely a client checking their bookings
+        useAuthStore.setState({
+          role: 'customer',
+          isAuthenticated: true,
+          businessSlug: null,
+        });
+        return;
+      }
+
+      // If start_param exists, try full auth (provider/admin deep link)
       await login(initData, startParam);
     }
     init();
@@ -59,30 +70,33 @@ export default function HomePage() {
 
   if (!isTelegramEnv()) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6">
-        <div className="text-6xl mb-4">📱</div>
-        <h1 className="text-xl font-semibold mb-2">Cita Mini App</h1>
-        <p className="text-tg-hint text-center">
-          Откройте это приложение через Telegram
-        </p>
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 max-w-sm text-center">
+          <div className="text-6xl mb-4">📱</div>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Cita Mini App</h1>
+          <p className="text-gray-400 text-sm">
+            Откройте это приложение через Telegram
+          </p>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6">
-        <div className="text-5xl mb-4">❌</div>
-        <h1 className="text-lg font-semibold mb-2">Ошибка</h1>
-        <p className="text-tg-hint text-center text-sm">{error}</p>
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 max-w-sm text-center">
+          <div className="text-5xl mb-4">❌</div>
+          <h1 className="text-lg font-semibold text-gray-900 mb-2">Ошибка</h1>
+          <p className="text-gray-400 text-sm">{error}</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-10 w-10 border-4 border-tg-button border-t-transparent"></div>
-      <p className="mt-4 text-tg-hint text-sm">Загрузка...</p>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#ff3131] border-t-transparent"></div>
     </div>
   );
 }

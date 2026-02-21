@@ -7,10 +7,76 @@ from datetime import date, datetime, timedelta
 
 from app.db.session import get_db
 from app.models import Business, Service, Master, Client, Booking, Schedule
+from app.models.notification import Subscription, SubscriptionContextType
 from app.schemas import public as schemas
 from app.services.availability import AvailabilityService
 
 router = APIRouter()
+
+@router.get("/my-bookings")
+async def get_my_bookings(
+    telegram_id: str = Query(..., description="Telegram chat ID"),
+    db: AsyncSession = Depends(get_db)
+) -> Any:
+    """
+    Get all bookings for a client identified by their Telegram peer ID.
+    Looks up phone numbers via subscriptions table, then finds all bookings.
+    """
+    from sqlalchemy import desc
+
+    # 1. Find all phone numbers linked to this telegram_id
+    sub_stmt = select(Subscription.context_ref).where(
+        Subscription.telegram_chat_id == telegram_id,
+        Subscription.context_type == SubscriptionContextType.CLIENT_PHONE,
+        Subscription.is_active == True,
+    )
+    sub_result = await db.execute(sub_stmt)
+    phones = [row[0] for row in sub_result.all()]
+
+    if not phones:
+        return []
+
+    # 2. Find all bookings with these phone numbers
+    booking_stmt = (
+        select(Booking)
+        .options(
+            selectinload(Booking.service),
+            selectinload(Booking.master),
+            selectinload(Booking.business),
+        )
+        .where(Booking.phone.in_(phones))
+        .order_by(desc(Booking.start_at))
+    )
+    result = await db.execute(booking_stmt)
+    bookings = result.scalars().all()
+
+    return [
+        {
+            "id": b.id,
+            "firstName": b.first_name,
+            "phone": b.phone,
+            "startAt": b.start_at.isoformat() if b.start_at else None,
+            "endAt": b.end_at.isoformat() if b.end_at else None,
+            "status": b.status.value if b.status else "pending",
+            "priceSnapshot": b.price_snapshot,
+            "service": {
+                "id": b.service.id,
+                "name": b.service.name,
+                "duration": b.service.duration,
+                "price": b.service.price,
+            } if b.service else None,
+            "master": {
+                "id": b.master.id,
+                "name": b.master.name,
+            } if b.master else None,
+            "business": {
+                "name": b.business.name,
+                "slug": b.business.slug,
+                "address": b.business.address,
+            } if b.business else None,
+        }
+        for b in bookings
+    ]
 
 @router.get("/{slug}", response_model=schemas.BusinessFullResponse)
 async def get_business_public(slug: str, db: AsyncSession = Depends(get_db)):
