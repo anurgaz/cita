@@ -99,7 +99,7 @@ async def seed():
     
     await engine.dispose()
     print("✅ Seeding Complete!")
-    print(f"🌍 Public API ready at: http://localhost:8000/api/v1/public/{slug}")
+    print(f"🌍 Public API ready at: https://{settings.DOMAIN}/api/v1/public/{slug}")
 
 if __name__ == "__main__":
     asyncio.run(seed())

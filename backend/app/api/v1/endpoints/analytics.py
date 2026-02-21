@@ -4,7 +4,8 @@ import clickhouse_connect
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
-from app.models.auth import User
+from sqlalchemy import select
+from app.models.auth import User, Business
 from app.api import deps
 from app.schemas.analytics import AnalyticsResponse, AnalyticsStats, AnalyticsChartPoint
 from datetime import datetime, timedelta
@@ -28,7 +29,10 @@ async def get_analytics(
     current_user: User = Depends(deps.get_current_user)
 ) -> Any:
     # Verify access (user must own the business with `slug`)
-    if not current_user.business or current_user.business.slug != slug:
+    stmt = select(Business).where(Business.id == current_user.business_id)
+    result = await db.execute(stmt)
+    business = result.scalars().first()
+    if not business or business.slug != slug:
         raise HTTPException(status_code=403, detail="Not authorized for this business")
     
     business_id = current_user.business_id
