@@ -69,7 +69,7 @@ async def get_busy_slots(
         if master_id:
             # Specific Master
             schedule = await AvailabilityService.get_day_schedule(db, business_id, master_id, date)
-            if not schedule:
+            if not schedule or not schedule.is_active:
                 # Master not working
                 return SlotsResponse(work_start="00:00", work_end="00:00", busy_intervals=[])
 

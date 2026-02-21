@@ -32,8 +32,7 @@ class AvailabilityService:
             stmt = select(Schedule).where(
                 Schedule.business_id == business_id,
                 Schedule.master_id == master_id,
-                Schedule.day_of_week == day_of_week,
-                Schedule.is_active == True
+                Schedule.day_of_week == day_of_week
             )
             result = await db.execute(stmt)
             schedule = result.scalars().first()
@@ -46,8 +45,7 @@ class AvailabilityService:
         stmt = select(Schedule).where(
             Schedule.business_id == business_id,
             Schedule.master_id.is_(None),
-            Schedule.day_of_week == day_of_week,
-            Schedule.is_active == True
+            Schedule.day_of_week == day_of_week
         )
         result = await db.execute(stmt)
         return result.scalars().first()
@@ -109,7 +107,7 @@ class AvailabilityService:
         3. Bookings
         """
         schedule = await cls.get_day_schedule(db, business_id, master_id, query_date)
-        if not schedule:
+        if not schedule or not schedule.is_active:
             return [] # Or indicate closed?
 
         bookings = await cls.get_bookings_for_date(db, master_id, query_date)
@@ -172,7 +170,7 @@ class AvailabilityService:
         if not masters:
             # Fallback to business default logic
             sched = await cls.get_day_schedule(db, business_id, None, query_date)
-            if not sched:
+            if not sched or not sched.is_active:
                 return "00:00", "00:00", []
             busy = []
             if sched.break_start_time and sched.break_end_time:
@@ -191,7 +189,7 @@ class AvailabilityService:
         for m in masters:
             # Get Schedule
             schedule = await cls.get_day_schedule(db, business_id, m.id, query_date)
-            if not schedule:
+            if not schedule or not schedule.is_active:
                 continue
 
             has_working_master = True

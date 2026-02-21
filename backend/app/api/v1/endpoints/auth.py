@@ -175,23 +175,6 @@ async def register(
         for master in master_by_name.values():
             await db.refresh(master)
 
-        # 6.5 Create default schedules for each master
-        for master in master_by_name.values():
-            for day in range(7):
-                is_active = day < 5  # Mon-Fri active
-                schedule = Schedule(
-                    business_id=business.id,
-                    master_id=master.id,
-                    day_of_week=day,
-                    start_time="09:00",
-                    end_time="18:00",
-                    break_start_time="13:00",
-                    break_end_time="14:00",
-                    is_active=is_active
-                )
-                db.add(schedule)
-        await db.flush()
-
         # 7. Create services with category linking
         for service_in in user_in.services:
             clean_name = service_in.name.strip()
