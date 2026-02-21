@@ -9,6 +9,7 @@ from app.models.booking import Booking, RescheduleProposal, RescheduleStatus
 from app.models.auth import Business
 from app.models.catalog import Schedule
 from app.services.telegram_bot import bot_service
+from app.core.config import settings
 from datetime import datetime, timedelta
 import uuid
 
