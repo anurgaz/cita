@@ -38,8 +38,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
     full_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    telegram_id: Mapped[Optional[str]] = mapped_column(String, unique=True, nullable=True, index=True)
     
-    role: Mapped[str] = mapped_column(String, default="ADMIN") # OWNER, ADMIN, STAFF
+    role: Mapped[str] = mapped_column(String, default="ADMIN") # OWNER, ADMIN, STAFF, CUSTOMER
 
     business_id: Mapped[Optional[str]] = mapped_column(ForeignKey("businesses.id"))
     business: Mapped[Optional["Business"]] = relationship(back_populates="users")

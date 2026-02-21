@@ -47,6 +47,123 @@ async def login(login_data: LoginRequest, db: AsyncSession = Depends(get_db)):
             business_slug=user.business.slug if user.business else None
         )
     )
+
+@router.post("/telegram")
+async def telegram_auth(data: dict = Body(...), db: AsyncSession = Depends(get_db)):
+    """
+    Authenticate via Telegram WebApp initData.
+    Validates HMAC-SHA256 signature, finds or creates user, returns JWT.
+    """
+    import hashlib
+    import hmac
+    import json
+    from urllib.parse import parse_qs, unquote
+    from datetime import datetime, timedelta
+
+    init_data = data.get("initData", "")
+    start_param = data.get("startParam")  # business slug from deep link
+
+    if not init_data:
+        raise HTTPException(status_code=400, detail="initData is required")
+
+    # 1. Parse initData and validate HMAC signature
+    # https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+    parsed = parse_qs(init_data)
+    received_hash = parsed.get("hash", [None])[0]
+    if not received_hash:
+        raise HTTPException(status_code=401, detail="Missing hash in initData")
+
+    # Build data_check_string: sort all key=value pairs except hash
+    data_pairs = []
+    for chunk in init_data.split("&"):
+        if chunk.startswith("hash="):
+            continue
+        data_pairs.append(chunk)
+    data_pairs.sort()
+    data_check_string = "\n".join(data_pairs)
+
+    # Compute secret key and HMAC
+    secret_key = hmac.new(
+        b"WebAppData", settings.TELEGRAM_BOT_TOKEN.encode(), hashlib.sha256
+    ).digest()
+    computed_hash = hmac.new(
+        secret_key, data_check_string.encode(), hashlib.sha256
+    ).hexdigest()
+
+    if computed_hash != received_hash:
+        raise HTTPException(status_code=401, detail="Invalid initData signature")
+
+    # 2. Check auth_date freshness (allow 5 minutes)
+    auth_date_str = parsed.get("auth_date", [None])[0]
+    if auth_date_str:
+        auth_time = datetime.utcfromtimestamp(int(auth_date_str))
+        if datetime.utcnow() - auth_time > timedelta(minutes=5):
+            raise HTTPException(status_code=401, detail="initData expired")
+
+    # 3. Extract user info from initData
+    user_json = parsed.get("user", [None])[0]
+    if not user_json:
+        raise HTTPException(status_code=400, detail="No user data in initData")
+
+    tg_user = json.loads(unquote(user_json))
+    telegram_id = str(tg_user.get("id"))
+    first_name = tg_user.get("first_name", "")
+    username = tg_user.get("username", "")
+
+    # 4. Find existing user by telegram_id
+    stmt = select(User).options(selectinload(User.business)).where(
+        User.telegram_id == telegram_id
+    )
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+
+    business_slug = None
+
+    if user:
+        # Existing user — determine role and business
+        if user.business:
+            business_slug = user.business.slug
+    else:
+        # New user — create as CUSTOMER
+        # If start_param provided, link to that business
+        linked_business_id = None
+        if start_param:
+            biz_stmt = select(Business).where(Business.slug == start_param)
+            biz_result = await db.execute(biz_stmt)
+            biz = biz_result.scalars().first()
+            if biz:
+                linked_business_id = biz.id
+                business_slug = biz.slug
+
+        # Generate a unique placeholder email (Telegram users don't have email)
+        placeholder_email = f"tg_{telegram_id}@telegram.mini.app"
+
+        user = User(
+            email=placeholder_email,
+            password_hash="",  # No password for Telegram-only users
+            full_name=first_name,
+            telegram_id=telegram_id,
+            role="CUSTOMER",
+            business_id=linked_business_id,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+    # 5. Generate JWT
+    access_token = create_access_token(subject=user.id)
+
+    return {
+        "token": access_token,
+        "role": user.role.lower(),
+        "businessSlug": business_slug or start_param,
+        "user": {
+            "id": user.id,
+            "name": user.full_name,
+            "telegramId": telegram_id,
+        },
+    }
+
 @router.post("/register", response_model=RegisterResponse)
 async def register(
     user_in: schemas.RegisterRequest,
