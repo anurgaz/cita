@@ -246,6 +246,14 @@ export const authAPI = {
             body: JSON.stringify(payload),
         });
 
+        // Save auth token so post-registration calls (schedule updates etc.) are authenticated
+        if (response.token) {
+            localStorage.setItem('auth_token', response.token);
+        }
+        if (response.admin) {
+            localStorage.setItem('admin_user', JSON.stringify(response.admin));
+        }
+
         return response;
     },
 
