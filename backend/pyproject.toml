@@ -27,6 +27,7 @@ dependencies = [
     "qrcode[pil]>=7.4.0",
     "pillow>=10.0.0",
     "pyjwt>=2.8.0",
+    "clickhouse-connect>=0.7.0",
 ]
 
 [build-system]

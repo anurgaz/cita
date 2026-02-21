@@ -27,5 +27,20 @@ services:
     ports:
       - "8001:8000"
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    restart: always
+    ports:
+      - "8124:8123"
+      - "9001:9000"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ''
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_dev_data:/var/lib/clickhouse
+
 volumes:
   postgres_dev_data:
+  clickhouse_dev_data:
