@@ -39,9 +39,10 @@ def generate_qr_code_with_text(url: str, business_name: str, slug: str) -> Bytes
         font_large = ImageFont.load_default()
         font_small = ImageFont.load_default()
 
+    from app.core.config import settings
     # Text to add
     line1 = f"Возьмите ситу у {business_name}"
-    line2 = ff"{settings.DOMAIN}/{slug}"
+    line2 = f"{settings.DOMAIN}/{slug}"
 
     # Calculate text size
     dummy_img = Image.new('RGB', (1, 1))
