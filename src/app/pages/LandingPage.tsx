@@ -167,7 +167,7 @@ export function LandingPage() {
             <p className="text-gray-600 text-sm font-medium">{t('landing:demoLabel')}</p>
             <div className="flex flex-wrap gap-3 justify-center">
               <a
-                href="https://cita.kz/7017017001"
+                href="https://cita.kz/7017221893"
                 onClick={() => analytics.trackDemoClick('client')}
                 className="px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl text-sm font-medium text-blue-700 flex items-center gap-2 hover:bg-blue-100 transition-colors"
               >
@@ -175,7 +175,7 @@ export function LandingPage() {
                 {t('landing:demoClient')}
               </a>
               <a
-                href="https://cita.kz/my/7017017001?email=anuar@gmail.com&password=111111"
+                href="https://cita.kz/my/7017221893?email=demo@cita.kz&password=demo123"
                 onClick={() => analytics.trackDemoClick('provider')}
                 className="px-4 py-2 bg-green-50 border border-green-200 rounded-xl text-sm font-medium text-green-700 flex items-center gap-2 hover:bg-green-100 transition-colors"
               >
