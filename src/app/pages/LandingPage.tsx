@@ -131,20 +131,23 @@ export function LandingPage() {
 
         {/* ── Scattered Feature Stickers ── */}
         {[
-          { text: '📅 Расписание мастера', top: '3%', left: '2%', rotate: '-6deg', bg: 'bg-violet-50', border: 'border-violet-200', text_c: 'text-violet-600' },
-          { text: '✂️ Услуги мастера', top: '8%', right: '3%', rotate: '4deg', bg: 'bg-pink-50', border: 'border-pink-200', text_c: 'text-pink-600' },
-          { text: '📂 Категории услуг', top: '18%', left: '1%', rotate: '3deg', bg: 'bg-sky-50', border: 'border-sky-200', text_c: 'text-sky-600' },
-          { text: '✨ Услуги без категорий', top: '25%', right: '1%', rotate: '-5deg', bg: 'bg-amber-50', border: 'border-amber-200', text_c: 'text-amber-600' },
-          { text: '🕐 Общее расписание', top: '60%', left: '1%', rotate: '-3deg', bg: 'bg-emerald-50', border: 'border-emerald-200', text_c: 'text-emerald-600' },
-          { text: '🔔 Telegram уведомления', top: '66%', right: '1%', rotate: '5deg', bg: 'bg-blue-50', border: 'border-blue-200', text_c: 'text-blue-600' },
-          { text: '🗺️ Интеграция 2GIS', top: '73%', left: '2%', rotate: '4deg', bg: 'bg-teal-50', border: 'border-teal-200', text_c: 'text-teal-600' },
-          { text: '📱 Telegram Mini App', top: '79%', right: '2%', rotate: '-4deg', bg: 'bg-indigo-50', border: 'border-indigo-200', text_c: 'text-indigo-600' },
-          { text: '🚀 Без регистрации', top: '86%', left: '3%', rotate: '-2deg', bg: 'bg-rose-50', border: 'border-rose-200', text_c: 'text-rose-500' },
-          { text: '💚 Без установок', top: '91%', right: '3%', rotate: '3deg', bg: 'bg-lime-50', border: 'border-lime-200', text_c: 'text-lime-600' },
+          { text: '📅 Расписание мастера', top: '2%', left: '2%', rotate: '-6deg', bg: 'bg-violet-50', border: 'border-violet-200', text_c: 'text-violet-600' },
+          { text: '✂️ Услуги мастера', top: '5%', right: '4%', rotate: '4deg', bg: 'bg-pink-50', border: 'border-pink-200', text_c: 'text-pink-600' },
+          { text: '📂 Категории услуг', top: '12%', left: '1%', rotate: '3deg', bg: 'bg-sky-50', border: 'border-sky-200', text_c: 'text-sky-600' },
+          { text: '✨ Услуги без категорий', top: '16%', right: '1%', rotate: '-5deg', bg: 'bg-amber-50', border: 'border-amber-200', text_c: 'text-amber-600' },
+          { text: '📊 Аналитика', top: '22%', left: '3%', rotate: '5deg', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200', text_c: 'text-fuchsia-600' },
+          { text: '📋 История посещений', top: '27%', right: '2%', rotate: '-3deg', bg: 'bg-cyan-50', border: 'border-cyan-200', text_c: 'text-cyan-600' },
+          { text: '🕐 Общее расписание', top: '55%', left: '1%', rotate: '-3deg', bg: 'bg-emerald-50', border: 'border-emerald-200', text_c: 'text-emerald-600' },
+          { text: '🔔 Telegram уведомления', top: '60%', right: '1%', rotate: '5deg', bg: 'bg-blue-50', border: 'border-blue-200', text_c: 'text-blue-600' },
+          { text: '🗺️ Интеграция 2GIS', top: '67%', left: '2%', rotate: '4deg', bg: 'bg-teal-50', border: 'border-teal-200', text_c: 'text-teal-600' },
+          { text: '📱 Telegram Mini App', top: '72%', right: '2%', rotate: '-4deg', bg: 'bg-indigo-50', border: 'border-indigo-200', text_c: 'text-indigo-600' },
+          { text: '🔄 Перенос времени', top: '78%', left: '1%', rotate: '-2deg', bg: 'bg-orange-50', border: 'border-orange-200', text_c: 'text-orange-600' },
+          { text: '🚀 Без регистрации', top: '84%', right: '3%', rotate: '3deg', bg: 'bg-rose-50', border: 'border-rose-200', text_c: 'text-rose-500' },
+          { text: '💚 Без установок', top: '90%', left: '3%', rotate: '2deg', bg: 'bg-lime-50', border: 'border-lime-200', text_c: 'text-lime-600' },
         ].map((s, i) => (
           <div
             key={i}
-            className={`absolute ${s.bg} ${s.border} border ${s.text_c} px-2.5 py-1.5 rounded-lg text-[10px] font-semibold shadow-sm pointer-events-none select-none hidden sm:block`}
+            className={`absolute ${s.bg} ${s.border} border ${s.text_c} px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[9px] sm:text-[10px] font-semibold shadow-sm pointer-events-none select-none whitespace-nowrap`}
             style={{
               top: s.top,
               left: s.left,
@@ -156,27 +159,6 @@ export function LandingPage() {
             {s.text}
           </div>
         ))}
-
-        {/* Mobile stickers — smaller subset, inline below hero */}
-        <div className="sm:hidden flex flex-wrap gap-2 justify-center px-4 py-3">
-          {[
-            { text: '📅 Расписание', bg: 'bg-violet-50', border: 'border-violet-200', text_c: 'text-violet-600' },
-            { text: '✂️ Услуги мастера', bg: 'bg-pink-50', border: 'border-pink-200', text_c: 'text-pink-600' },
-            { text: '🔔 TG уведомления', bg: 'bg-blue-50', border: 'border-blue-200', text_c: 'text-blue-600' },
-            { text: '🗺️ 2GIS', bg: 'bg-teal-50', border: 'border-teal-200', text_c: 'text-teal-600' },
-            { text: '📱 Mini App', bg: 'bg-indigo-50', border: 'border-indigo-200', text_c: 'text-indigo-600' },
-            { text: '🚀 Без регистрации', bg: 'bg-rose-50', border: 'border-rose-200', text_c: 'text-rose-500' },
-            { text: '📂 Категории', bg: 'bg-sky-50', border: 'border-sky-200', text_c: 'text-sky-600' },
-            { text: '💚 Без установок', bg: 'bg-lime-50', border: 'border-lime-200', text_c: 'text-lime-600' },
-          ].map((s, i) => (
-            <span
-              key={i}
-              className={`${s.bg} ${s.border} border ${s.text_c} px-2 py-1 rounded-md text-[10px] font-semibold`}
-            >
-              {s.text}
-            </span>
-          ))}
-        </div>
 
         {/* Language Switcher */}
         <div className="flex justify-end px-6 pt-4 relative z-10">
