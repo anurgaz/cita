@@ -51,6 +51,10 @@ jobs:
           ssh root@159.69.28.60 "mkdir -p /var/www/cita/dist"
           rsync -avz --delete ./dist/ root@159.69.28.60:/var/www/cita/dist/
 
+      - name: Remove Syrve stack (frees ports 80/443/8000)
+        run: |
+          ssh root@159.69.28.60 "docker ps -aq --filter 'label=com.docker.compose.project=syrve-deploy' | xargs -r docker rm -f; docker network rm syrve-deploy_default 2>/dev/null || true"
+
       - name: Configure Nginx (Host)
         run: |
           # Ensure Nginx is installed and directories exist
