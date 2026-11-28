@@ -60,10 +60,13 @@ jobs:
           rsync -avz nginx-config.conf root@159.69.28.60:/etc/nginx/sites-available/cita
 
           # Enable site, start Nginx (restart works even if stopped)
-          ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl enable nginx && systemctl restart nginx"
+          ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl enable nginx && (systemctl restart nginx || true)"
+
+          # Diagnostics: why nginx may not be running
+          ssh root@159.69.28.60 "systemctl status nginx --no-pager -l | head -30; echo '--- journalctl'; journalctl -xeu nginx.service --no-pager | tail -40; echo '--- listening ports'; (ss -tlnp | grep -E ':(80|443)\\b') || true; echo '--- docker'; docker ps --format '{{.Names}} {{.Ports}}' | head -20 || true"
 
           # Renew SSL certificates if due (reinstall does NOT renew an expired cert)
-          ssh root@159.69.28.60 "certbot renew --nginx --non-interactive || true && systemctl reload nginx || true"
+          ssh root@159.69.28.60 "certbot renew --nginx --non-interactive || true && nginx -t && systemctl reload nginx || true"
 
       - name: Deploy FastAPI Backend
         run: |
