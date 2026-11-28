@@ -59,11 +59,11 @@ jobs:
           # Copy config to server
           rsync -avz nginx-config.conf root@159.69.28.60:/etc/nginx/sites-available/cita
 
-          # Enable site and reload Nginx
-          ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl reload nginx"
+          # Enable site, start Nginx (restart works even if stopped)
+          ssh root@159.69.28.60 "ln -sf /etc/nginx/sites-available/cita /etc/nginx/sites-enabled/cita && nginx -t && systemctl enable nginx && systemctl restart nginx"
 
-          # Re-apply SSL certificates (certbot will update nginx config)
-          ssh root@159.69.28.60 "certbot --nginx -d cita.kz -d www.cita.kz --non-interactive --agree-tos -m admin@cita.kz --reinstall || true"
+          # Renew SSL certificates if due (reinstall does NOT renew an expired cert)
+          ssh root@159.69.28.60 "certbot renew --nginx --non-interactive || true && systemctl reload nginx || true"
 
       - name: Deploy FastAPI Backend
         run: |
