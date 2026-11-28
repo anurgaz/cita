@@ -94,3 +94,7 @@ jobs:
 
           # Restart FastAPI services
           ssh root@159.69.28.60 "cd ~/cita-backend-v2 && docker compose up -d --build"
+
+      - name: Smoke test
+        run: |
+          ssh root@159.69.28.60 "curl -fsS https://cita.kz/health && echo && curl -fsS https://cita.kz/ | head -c 200; echo; echo | openssl s_client -connect cita.kz:443 -servername cita.kz 2>/dev/null | openssl x509 -noout -dates -subject"
